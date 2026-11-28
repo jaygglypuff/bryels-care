@@ -1,8 +1,8 @@
 ---
 key: procurement.buying
 title: Buy what is short, follow the delivery
-version: 1
-updated_at: 2026-11-08
+version: 2
+updated_at: 2026-11-28
 sop: Not yet mapped. The QA document controller enters the SOP number in the SOP register (docs/training-plan.md §4)
 ---
 
@@ -27,5 +27,11 @@ Buying goes: what to buy → ask to buy → manager OK → purchase order → se
 
 ## Delivery problems
 
-1. When the warehouse writes down a delivery as less than ordered, damaged or a wrong item, you get a message and it shows under **Buy & stock → Buying → Delivery problems**.
-2. Choose what was agreed with the supplier: **The supplier sends the rest** (the order stays open), **Ask the supplier for money back** (finance is told to expect it) or **Not needed – close the rest**. Type what was agreed. The message clears.
+1. When the warehouse writes down a delivery as less than ordered, damaged or a wrong item, you get a message, your Home shows **Delivery problems to decide**, and it shows under **Buying → Delivery problems**.
+2. Choose what was agreed with the supplier: **The supplier sends the rest** (the order stays open), **Ask the supplier for money back** (finance is told to expect it) or **Not needed – close the rest**. Type what was agreed. The message clears. This one decision also accepts the problem on the delivery, so QA may check the lot right after it (there is no second "accept" on the delivery page). Whoever received the goods does not decide it.
+
+## New supplier: QA checks it
+
+1. You add the supplier under **Suppliers → New supplier**. It starts as **New – QA to check**; the form has no QA status.
+2. QA opens the supplier and chooses **Approved**, **Approved with conditions** (with the conditions) or **Stopped: do not buy** (with the reason). The person who added the supplier does not decide it.
+3. Then suggest the items you may buy from them; QA says yes or no to each item.

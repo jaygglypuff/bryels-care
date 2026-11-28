@@ -757,7 +757,7 @@ As built in `src/db/schema/identity.ts` (minimal changes) and `src/db/schema/ide
 | `contact_name`, `email`, `phone`, `address_line1`, `city`, `country` | text | yes | | |
 | `payment_terms_days`, `default_lead_time_days` | int | yes | | |
 | `tax_identifier` | text | yes | | configuration reference, sensitive (`docs/modules/finance.md` §5; masking per `docs/permissions-matrix.md` §6) |
-| `quality_status` | text | no | ck in (`approved`,`conditional`,`suspended`,`new`) default `new` | receiving from `suspended` needs exception |
+| `quality_status` | text | no | ck in (`approved`,`conditional`,`suspended`,`new`) default `new` | receiving from `suspended` needs exception; set only by QA (`masterdata.supplier.approve`) through `decideSupplierQuality`, transitions in `SUPPLIER_QUALITY_TRANSITIONS` (statemachine.supplier_quality, ADR-142) |
 | **`supplier_materials`** · P2 · M · `std +soft` | | | | approved-supplier list |
 | `supplier_id`, `material_id` | uuid | no | `uq (supplier_id, material_id)` partial | |
 | `supplier_part_number` | text | yes | | |

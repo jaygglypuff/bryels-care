@@ -150,7 +150,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
           gr.can.post
             ? "Saving makes one lot per item. The lots wait for the QA check. The receipt gets its number."
             : waitingQa.length > 0
-              ? `Next: leave the ${waitingQa.length === 1 ? "sacks" : "sacks of every item"} in the QA waiting area, each with its label. QA is told and checks ${waitingQa.length === 1 ? "the lot" : `the ${waitingQa.length} lots`}; then they come back to the warehouse to put away.`
+              ? `Next: leave ${waitingQa.length === 1 ? "it" : "every item"} in the QA waiting area, each sack or carton with its label. QA is told and checks ${waitingQa.length === 1 ? "the lot" : `the ${waitingQa.length} lots`}; then they come back to the warehouse to put away.`
               : canPutAway
                 ? `Next: QA said OK. Put ${releasedLots.length === 1 ? "the lot" : "the lots"} away on the shelf.`
                 : undefined
