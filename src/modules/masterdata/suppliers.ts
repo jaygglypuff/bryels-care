@@ -6,7 +6,7 @@ import { audit } from "@/lib/audit";
 import type { AuthContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
 import { toCsv } from "./csv";
-import { SUPPLIER_QUALITY_STATUSES, SupplierCreateSchema, SupplierInputSchema, parseOrThrow, type SupplierCreateInput, type SupplierInput } from "./supplier-schemas";
+import { SUPPLIER_QUALITY_STATUSES, SUPPLIER_QUALITY_TRANSITIONS, SupplierCreateSchema, SupplierInputSchema, parseOrThrow, type SupplierCreateInput, type SupplierInput, type SupplierQualityStatus } from "./supplier-schemas";
 import { assignMasterCode } from "@/lib/numbering";
 import { assertMayDeleteDraft, assertNeverSubmittedDraft, hardDeleteDraft } from "@/lib/draft-delete";
 import { runInTx, type InTx } from "@/lib/tx";
@@ -109,6 +109,11 @@ async function assertUnique(ctx: AuthContext, v: { code: string; name: string },
 export async function createSupplier(ctx: AuthContext, input: SupplierCreateInput, opts?: InTx) {
   ctx.require("masterdata.supplier.create");
   const parsed = parseOrThrow(SupplierCreateSchema, input);
+  // QA6 W-04: a new supplier starts "new"; only QA sets another status. A loader file (opts.tx) carries its own
+  // approval by a second person before posting (ADR-053), so imported statuses are kept.
+  if (parsed.qualityStatus !== "new" && !opts?.tx && !ctx.can("masterdata.supplier.approve")) {
+    throw new DomainError("forbidden", "A new supplier starts as “New – QA to check”. QA checks it and sets the status on the supplier page.", { field: "qualityStatus", permission: "masterdata.supplier.approve" });
+  }
   if (parsed.code) await assertUnique(ctx, { code: parsed.code, name: parsed.name }, undefined, opts?.tx);
   return runInTx(opts, async (tx) => {
     // ADR-075: a blank code gets the next SUP-nnnn.
@@ -159,7 +164,13 @@ export async function updateSupplier(ctx: AuthContext, supplierId: string, input
       .for("update")
       .limit(1);
     if (!before) throw new DomainError("not_found", "Supplier not found.");
-    const v = { ...parsed, code: parsed.code ?? before.code };
+    // QA6 W-04: the buyer's form has no QA status; leaving it out keeps QA's status and note. Changing either is QA's
+    // decision (decideSupplierQuality), refused here for anyone without masterdata.supplier.approve.
+    const keepQa = parsed.qualityStatus === undefined;
+    const v = { ...parsed, code: parsed.code ?? before.code, qualityStatus: (parsed.qualityStatus ?? before.qualityStatus) as SupplierQualityStatus, qualityStatusReason: keepQa ? before.qualityStatusReason : parsed.qualityStatusReason };
+    if ((v.qualityStatus !== before.qualityStatus || (v.qualityStatusReason ?? null) !== (before.qualityStatusReason ?? null)) && !ctx.can("masterdata.supplier.approve")) {
+      throw new DomainError("forbidden", "The QA status of a supplier is QA's decision. QA sets it on the supplier page.", { field: "qualityStatus", permission: "masterdata.supplier.approve" });
+    }
     await assertUnique(ctx, v, before.id);
     const category = v.category === undefined ? before.category : await assertLookupValue(tx, ctx.organizationId, "supplier_category", v.category, { field: "category", keep: before.category });
     const [after] = await tx
@@ -182,6 +193,46 @@ export async function updateSupplier(ctx: AuthContext, supplierId: string, input
       after: Object.fromEntries(Object.entries(changed).map(([k, c]) => [k, c.to])),
     });
     return after;
+  });
+}
+
+/**
+ * QA6 W-04: QA decides whether we may buy from a supplier (statemachine.supplier_quality, SUPPLIER_QUALITY_TRANSITIONS).
+ * `masterdata.supplier.approve` only; a reason for "with conditions" and "stopped"; the person who added the supplier
+ * does not decide (A-QA6-SUP-01, QA to confirm). Audited with before and after.
+ */
+export async function decideSupplierQuality(ctx: AuthContext, input: { supplierId: string; status: string; reason?: string | null }) {
+  ctx.require("masterdata.supplier.approve");
+  if (!UUID_RE.test(input.supplierId)) throw new DomainError("not_found", "Supplier not found.");
+  const status = input.status as SupplierQualityStatus;
+  if (!(SUPPLIER_QUALITY_STATUSES as readonly string[]).includes(status) || status === "new") throw new DomainError("validation", "Choose what QA decided.", { field: "status" });
+  const reason = (input.reason ?? "").trim().slice(0, 500) || null;
+  if (status !== "approved" && (!reason || reason.length < 5)) {
+    throw new DomainError("validation", status === "suspended" ? "Say why we stop buying from them (at least 5 characters)." : "Write the conditions (at least 5 characters).", { field: "reason" });
+  }
+  return db.transaction(async (tx) => {
+    const [before] = await tx.select().from(suppliers).where(and(eq(suppliers.id, input.supplierId), eq(suppliers.organizationId, ctx.organizationId))).for("update").limit(1);
+    if (!before) throw new DomainError("not_found", "Supplier not found.");
+    const from = before.qualityStatus as SupplierQualityStatus;
+    if (!SUPPLIER_QUALITY_TRANSITIONS[from]?.includes(status)) throw new DomainError("state", from === status ? "The supplier already has this QA status." : "This QA status cannot be chosen now.", { field: "status" });
+    const sodWords = "You added this supplier, so another QA person checks it (separation of duties).";
+    if (ctx.sodBlocks(before.createdBy === ctx.userId, sodWords)) throw new DomainError("separation_of_duties", sodWords, ctx.refusalDetails());
+    const [after] = await tx
+      .update(suppliers)
+      .set({ qualityStatus: status, qualityStatusReason: reason, updatedAt: new Date(), updatedBy: ctx.userId })
+      .where(eq(suppliers.id, before.id))
+      .returning();
+    await audit(tx, ctx, {
+      action: "masterdata.supplier.quality_decided",
+      entityType: "supplier",
+      entityId: after.id,
+      entityNumber: after.code,
+      siteId: null,
+      reason,
+      before: { qualityStatus: from, qualityStatusReason: before.qualityStatusReason },
+      after: { qualityStatus: status, qualityStatusReason: reason },
+    });
+    return { supplierId: after.id, status };
   });
 }
 

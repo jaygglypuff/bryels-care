@@ -390,7 +390,8 @@ const OWNER_AREAS: readonly AreaSpec[] = [
     label: "Buy & stock",
     icon: "boxes",
     tabs: ["/inventory", "/procurement/reorder", "/procurement/orders", "/procurement/expected", "/procurement/suppliers"],
-    more: ["/procurement/requests", "/inventory/receive", "/inventory/receipts", "/inventory/receive/put-away", "/inventory/move", "/inventory/take-out", "/inventory/take-outs", "/warehouse", "/inventory/counts", "/inventory/adjustments", "/inventory/lots/expiry", "/inventory/availability", "/inventory/locations"],
+    // QA6 W-03: the buyer's decisions on deliveries and returns to suppliers are in the manager's menu too.
+    more: ["/procurement/requests", "/procurement/delivery-problems", "/procurement/returns", "/inventory/receive", "/inventory/receipts", "/inventory/receive/put-away", "/inventory/move", "/inventory/take-out", "/inventory/take-outs", "/warehouse", "/inventory/counts", "/inventory/adjustments", "/inventory/lots/expiry", "/inventory/availability", "/inventory/locations"],
   },
   { label: "Money", icon: "money", tabs: ["/finance", "/finance/invoices", "/finance/bills", "/finance/payments", "/analytics"], more: ["/finance/statements", "/finance/credit-notes", "/finance/expenses", "/analytics/overview", "/reports"] },
 ];
@@ -407,7 +408,7 @@ const SALES_AREAS: readonly AreaSpec[] = [
 /** Purchasing (C report): buying appears once, for everyone who buys. */
 const PURCHASING_AREAS: readonly AreaSpec[] = [
   HOME_AREA,
-  { label: "Buying", icon: "boxes", tabs: ["/procurement/reorder", "/procurement/requests", "/procurement/orders", "/procurement/expected", "/inventory/receipts"], more: ["/procurement/returns", "/procurement", "/procurement/forecast", "/inventory"] },
+  { label: "Buying", icon: "boxes", tabs: ["/procurement/reorder", "/procurement/requests", "/procurement/orders", "/procurement/expected", "/inventory/receipts"], more: ["/procurement/delivery-problems", "/procurement/returns", "/procurement", "/procurement/forecast", "/inventory"] },
   { label: "Suppliers", icon: "supplier", tabs: ["/procurement/suppliers", "/procurement/performance"] },
 ];
 
@@ -438,7 +439,8 @@ const OPERATOR_AREAS: readonly AreaSpec[] = [
 ];
 const WAREHOUSE_AREAS: readonly AreaSpec[] = [
   HOME_AREA,
-  { label: "Receiving", icon: "receive", tabs: ["/inventory/receive", "/inventory/receive/put-away", "/inventory/receipts", "/procurement/expected"] },
+  // QA6 W-09: the warehouse takes customer returns in at the dock.
+  { label: "Receiving", icon: "receive", tabs: ["/inventory/receive", "/inventory/receive/put-away", "/inventory/receipts", "/procurement/expected", "/sales/returns"] },
   { label: "Packing and sending", icon: "truck", tabs: ["/sales/picking", "/sales/dispatch", "/sales/shipments", "/warehouse/packs"], more: ["/warehouse/repack", "/quality/label-verification"] },
   { label: "Stock", icon: "boxes", tabs: ["/inventory", "/inventory/move", "/inventory/counts", "/inventory/adjustments", "/inventory/scan"], more: ["/inventory/take-out", "/inventory/take-out/count", "/inventory/take-outs", "/warehouse", "/inventory/locations", "/inventory/containers", "/inventory/lots/expiry", "/inventory/lots/reservations", "/inventory/movements", "/inventory/availability"] },
 ];

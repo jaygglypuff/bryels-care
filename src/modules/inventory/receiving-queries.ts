@@ -23,7 +23,7 @@ import type { AuthContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
 import { enterableUnits, reasonCodeOptions, reasonLabels, sectionForItem, sectionSql, toCsv } from "@/modules/masterdata";
 import { isUuid } from "./lots";
-import { DISCREPANCY_LABELS, expiryRequired, receiptLocationKinds, supplierLotRequired, type DiscrepancyKind } from "./receiving-state";
+import { DISCREPANCY_LABELS, discrepancyWaitWords, expiryRequired, isDeliveryProblem, receiptLocationKinds, supplierLotRequired, type DiscrepancyKind } from "./receiving-state";
 
 type Q = Tx | typeof db;
 
@@ -246,7 +246,7 @@ export async function getReceiptDocument(ctx: AuthContext, receiptId: string) {
     if (l.expiresOn && l.expiresOn <= today) flags.push(l.discrepancyKind ? "Out of date (or goes out of date today): QA will likely say not OK." : "Out of date (or goes out of date today): write down the problem before saving.");
     if (r.requiresCoa && !hasCoa) flags.push(gr.status === "draft" ? "The supplier's test paper (CoA) is needed: add it before saving, or QA cannot say OK to this lot." : "The supplier's test paper (CoA) is missing: QA cannot say OK to this lot until it is added.");
     if (r.storageConditions && !l.storageConditionsConfirmed) flags.push(`Storage needs not ticked as checked (${r.storageConditions}).`);
-    if (l.discrepancyKind && !l.discrepancyApprovedBy) flags.push(`${DISCREPANCY_LABELS[l.discrepancyKind as DiscrepancyKind]}: waiting for purchasing to accept it.`);
+    if (l.discrepancyKind && !l.discrepancyApprovedBy) flags.push(`${DISCREPANCY_LABELS[l.discrepancyKind as DiscrepancyKind]}: ${isDeliveryProblem({ kind: l.discrepancyKind, onPurchaseOrder: !!l.purchaseOrderLineId, posted: gr.status === "posted" }) ? "waiting for purchasing to decide on Delivery problems" : "waiting for purchasing to accept it"}.`);
     return {
       ...l,
       materialCode: r.materialCode,
@@ -368,7 +368,7 @@ export async function lotReleaseBlockers(q: Q, lotId: string): Promise<string[]>
     if (r.receipt.status === "reversed") out.push(`Receipt ${label} was reversed; this lot has no received stock.`);
     if (!r.receipt.supplierId) out.push(`Receipt ${label} names a supplier that is not in the supplier list ("${r.receipt.supplierName}"); procurement must link it first.`);
     if (r.line.discrepancyKind && !r.line.discrepancyApprovedBy) {
-      out.push(`${DISCREPANCY_LABELS[r.line.discrepancyKind as DiscrepancyKind]} recorded on receipt ${label} line ${r.line.lineNo ?? ""} is not yet approved by procurement.`.replace(" line  is", " is"));
+      out.push(discrepancyWaitWords({ receiptLabel: label, lineNo: r.line.lineNo, kind: r.line.discrepancyKind, onPurchaseOrder: !!r.line.purchaseOrderLineId, posted: r.receipt.status === "posted" }));
     }
     if (r.requiresCoa) {
       const [coa] = await q

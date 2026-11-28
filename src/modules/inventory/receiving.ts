@@ -37,6 +37,7 @@ import {
   type DiscrepancyKind,
   supplierLotRequired,
   expiryRequired,
+  isDeliveryProblem,
 } from "./receiving-state";
 
 // Read side lives in receiving-queries.ts; re-exported here for existing callers (receipt and label pages).
@@ -606,11 +607,13 @@ async function postInTx(tx: Tx, ctx: AuthContext, gr: typeof goodsReceipts.$infe
   }
 
   // W4A (US-6-03): PO receipts check V-OVER and move the PO lines and the PO state in this transaction.
+  // QA6 W-15: the number first, so the buyer's message names the delivery (GR-26-00006), never "draft 62b107ed".
+  // A refusal below rolls the whole transaction back, the number too.
+  const receiptNumber = await nextNumber(tx, ctx.organizationId, "GR");
   if (gr.purchaseOrderId) {
-    await receivingPoHooks().onPost(tx, ctx, { receiptId: gr.id, receiptLabel: receiptLabel(gr), purchaseOrderId: gr.purchaseOrderId, siteId: gr.siteId, lines: poLinesOf(rows, lines) });
+    await receivingPoHooks().onPost(tx, ctx, { receiptId: gr.id, receiptLabel: receiptNumber, purchaseOrderId: gr.purchaseOrderId, siteId: gr.siteId, lines: poLinesOf(rows, lines) });
   }
 
-  const receiptNumber = await nextNumber(tx, ctx.organizationId, "GR");
   const correlationId = uuidv7();
   const created: { lineNo: number; lotNumber: string; material: string; qty: string; uom: string; location: string; status: string; documentMissing: boolean }[] = [];
   const forQa: { material: string; status: string; documentMissing: boolean; lotId: string; lotNumber: string }[] = [];
@@ -922,6 +925,11 @@ export async function approveLineDiscrepancy(ctx: AuthContext, input: { lineId: 
     if (!line.discrepancyKind) throw new DomainError("state", "This line has no discrepancy to approve.");
     if (line.discrepancyApprovedBy) throw new DomainError("state", "This discrepancy is already approved.");
     if (gr.status !== "draft" && gr.status !== "posted") throw new DomainError("state", `Receipt ${receiptLabel(gr)} is ${gr.status}.`);
+    // QA6 W-02: one decision per problem. A posted line against a purchase order is decided on Delivery problems,
+    // which also accepts it here; a second "accept" on the receipt would be a second decision for the same event.
+    if (isDeliveryProblem({ kind: line.discrepancyKind, onPurchaseOrder: !!line.purchaseOrderLineId, posted: gr.status === "posted" })) {
+      throw new DomainError("state", "Decide this problem on Delivery problems: the supplier sends the rest, money back, or the rest is not needed. That also lets QA check the lot.", { rule: "one_decision", link: "/procurement/delivery-problems" });
+    }
     const excluded = new Set([gr.receivedBy, gr.createdBy, line.discrepancyRecordedBy, line.createdBy].filter(Boolean) as string[]);
     if (ctx.sodBlocks(excluded.has(ctx.userId), "You received these goods or recorded this discrepancy, so another procurement user must approve it (separation of duties).")) {
       throw new DomainError("separation_of_duties", "You received these goods or recorded this discrepancy, so another procurement user must approve it (separation of duties).", ctx.refusalDetails());

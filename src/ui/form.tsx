@@ -33,11 +33,45 @@ export function SubmitButton({ children, pendingText = "Saving…", onClick, ...
   );
 }
 
+/**
+ * QA6 W-05: keep what the person typed after a server error.
+ *
+ * React 19 resets every form whose `action` is a function once the action's transition commits, by calling the
+ * native `form.reset()` after the new DOM is in place. `reset()` fires a cancelable `reset` event first, so one
+ * document listener cancels it when the committed form now shows an error: the server's message
+ * (`FormMessage`, role="alert") or a field error (`data-field-error`). A successful save still resets the form
+ * (React's default, so "add another" forms come back empty). A form that must always reset may opt out with
+ * `data-keep-typed="off"`; a form that calls `reset()` itself clears its old message first.
+ */
+export const KEEP_TYPED_ERROR_SELECTOR = '[role="alert"], [data-form-error], [data-field-error]';
+
+/** Whether a reset of this form must be cancelled (exported for the unit test; takes the DOM form). */
+export function keepTypedOnReset(form: Pick<HTMLFormElement, "getAttribute" | "querySelector">): boolean {
+  if (form.getAttribute("data-keep-typed") === "off") return false;
+  return form.querySelector(KEEP_TYPED_ERROR_SELECTOR) != null;
+}
+
+let keepTypedInstalled = false;
+function installKeepTyped() {
+  if (keepTypedInstalled || typeof document === "undefined") return;
+  keepTypedInstalled = true;
+  document.addEventListener(
+    "reset",
+    (e) => {
+      const form = e.target;
+      if (typeof HTMLFormElement !== "undefined" && form instanceof HTMLFormElement && keepTypedOnReset(form)) e.preventDefault();
+    },
+    true,
+  );
+}
+installKeepTyped();
+
 export function FormMessage({ state }: { state: ActionState }) {
   if (!state?.message) return null;
   return (
     <div
       role={state.ok ? "status" : "alert"}
+      data-form-error={state.ok ? undefined : ""}
       data-tone={state.ok ? "ok" : (state.tone ?? "bad")}
       className={cx(
         "rounded-[6px] border px-3 py-2",

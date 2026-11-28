@@ -32,6 +32,7 @@ import { fmtDateTime } from "@/lib/qty";
 import { fmtFriendly, parseQtyText } from "@/lib/units";
 import { qtyInputToBase } from "./units";
 import { postMovement } from "./ledger";
+import { assertPlaceFitsItems } from "./section-fit";
 import { allowedDestinationKinds, isUuid } from "./lots";
 import { claimIdempotencyKey, storeIdempotentResult } from "./command-kit";
 import { assertLocationsNotFrozen } from "./freeze";
@@ -273,6 +274,8 @@ export async function scanMove(ctx: AuthContext, input: ScanMoveInput): Promise<
       throw new DomainError("validation", `${to.code} is at another site. Use an inter-site transfer, which needs stock-move rights at both sites.`, { rule: "inter_site" });
     }
     for (const lot of lots) await assertDestinationAllowed(tx, lot, to);
+    // QA6 W-07: never raw material on the online shop shelf; another section's shelf needs a reason (kept on the transfer).
+    await assertPlaceFitsItems(tx, lots, to, input.reason);
     await assertHoldAllowsMove(tx, from, to);
     await assertLocationsNotFrozen(tx, [from.id, to.id]);
 

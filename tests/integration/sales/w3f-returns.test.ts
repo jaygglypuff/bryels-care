@@ -100,12 +100,14 @@ describe("US-4-16 customer returns received by scan into quarantine", () => {
     expect((await listCustomerReturns(warehouseRvs, {})).find((x) => x.id === ret.id)).toBeUndefined();
   });
 
-  it("authz.role_escalation + SoD: the submitter cannot approve; warehouse and sales cannot approve or post", async () => {
+  it("authz.role_escalation + SoD: the submitter cannot approve; warehouse and sales cannot approve; sales cannot post", async () => {
     const [ret] = await db.select().from(customerReturns).where(eq(customerReturns.idempotencyKey, "w3f-rt-1"));
     await submitCustomerReturn(warehouse, { returnId: ret.id });
     await expectCode(approveCustomerReturn(warehouse, { returnId: ret.id }), "forbidden");
     await expectCode(approveCustomerReturn(sales, { returnId: ret.id }), "forbidden");
-    await expectCode(postCustomerReturn(warehouse, { returnId: ret.id, idempotencyKey: "x" }), "forbidden");
+    await expectCode(postCustomerReturn(sales, { returnId: ret.id, idempotencyKey: "x" }), "forbidden");
+    // QA6 W-09: the warehouse takes the goods in, but only after approval.
+    await expectCode(postCustomerReturn(warehouse, { returnId: ret.id, idempotencyKey: "x" }), "state");
     // A manager who also submitted cannot approve their own (SoD by user id).
     const r2 = await createCustomerReturn(warehouse, { shipmentId: shipped.shipment.id, reasonCode: "customer_refused" });
     await addReturnLine(warehouse, { returnId: r2.returnId, code: shipped.lots[0].lotNumber, qty: "1", condition: "unknown" });
@@ -126,7 +128,8 @@ describe("US-4-16 customer returns received by scan into quarantine", () => {
     const before = await shipmentReturnState(db, shipped.shipment.id);
     expect(before.state).toBe("not_returned");
     // Two concurrent posts with the same key: one posting.
-    const [a, b] = await Promise.all([postCustomerReturn(manager, { returnId: ret.id, idempotencyKey: "w3f-post-1" }), postCustomerReturn(manager, { returnId: ret.id, idempotencyKey: "w3f-post-1" })]);
+    // QA6 W-09: the warehouse person who receives the goods posts them (not only the site manager).
+    const [a, b] = await Promise.all([postCustomerReturn(warehouse, { returnId: ret.id, idempotencyKey: "w3f-post-1" }), postCustomerReturn(warehouse, { returnId: ret.id, idempotencyKey: "w3f-post-1" })]);
     expect([a.replayed, b.replayed].sort()).toEqual([false, true]);
     const lines = await db.select().from(customerReturnLines).where(eq(customerReturnLines.customerReturnId, ret.id));
     expect(lines).toHaveLength(1);
@@ -143,7 +146,7 @@ describe("US-4-16 customer returns received by scan into quarantine", () => {
     expect(Number(bal.qtyBase)).toBe(6);
     const [after] = await db.select().from(customerReturns).where(eq(customerReturns.id, ret.id));
     expect(after.status).toBe("received");
-    expect(after.receivedBy).toBe(manager.userId);
+    expect(after.receivedBy).toBe(warehouse.userId);
     const st = await shipmentReturnState(db, shipped.shipment.id);
     expect(st.state).toBe("partially_returned");
     const evs = await db.select().from(auditEvents).where(eq(auditEvents.entityId, ret.id));

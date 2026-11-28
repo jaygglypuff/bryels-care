@@ -3,19 +3,19 @@ import Link from "next/link";
 import { requireContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
 import { fmtDateTime } from "@/lib/qty";
-import { getSupplierReturn, procurementNextActors, returnableLots } from "@/modules/procurement";
+import { getSupplierReturn, procurementNextActors, returnReasonOptions, returnableLots } from "@/modules/procurement";
 import { NextApprover } from "@/ui/next-approver";
-import { Card, CardTitle, Dl, EmptyState, Field, Input, LinkButton, Textarea } from "@/ui/core";
+import { Card, CardTitle, Dl, EmptyState, Input, LinkButton, Textarea } from "@/ui/core";
 import { RecordHeader } from "@/ui/record";
 import { ActionForm } from "@/ui/form";
 import { Explain, MoreDetails, NextStep, PageIntro } from "@/ui/guide";
 import { MoreMenu } from "@/ui/more-menu";
 import { NextStepBox } from "@/ui/next-step-box";
 import { Banner, StatusChip } from "@/ui/status";
-import { ScanOrPick } from "@/ui/scan-or-pick";
+import { AddReturnLineForm } from "../return-forms";
 import { Forbidden } from "../../../forbidden";
 import { waitingFor } from "../../../waiting-for";
-import { addReturnLineAction, cancelReturnAction, decideReturnAction, postReturnAction, removeReturnLineAction, submitReturnAction } from "../../actions";
+import { cancelReturnAction, decideReturnAction, postReturnAction, removeReturnLineAction, submitReturnAction } from "../../actions";
 import { Amount, History, SrChip, Steps, SubNav, fmtBase, money } from "../../_ui";
 
 export const metadata = { title: "Sent back to supplier" };
@@ -42,6 +42,7 @@ export default async function SupplierReturnPage({ params }: { params: Promise<{
   }
   const { sr, can } = v;
   const lots = can.edit ? (await returnableLots(ctx, v.supplier.id)).filter((l) => l.returnable) : [];
+  const reasonLabel = (await returnReasonOptions(ctx)).find((r) => r.code === sr.reasonCode)?.label ?? sr.reasonCode.replace(/_/g, " ");
   return (
     <>
       <RecordHeader
@@ -130,36 +131,11 @@ export default async function SupplierReturnPage({ params }: { params: Promise<{
               {lots.length === 0 ? (
                 <p className="text-[14px] text-fg-2">No lot of this supplier marked “Not OK” has stock here. QA marks a lot “Not OK” first; ask QA.</p>
               ) : (
-                <ActionForm action={addReturnLineAction} hidden={{ returnId: sr.id }} submit="Add this lot" variant="secondary">
-                  {(fe) => (
-                    <>
-                      <ScanOrPick
-                        kind="lot"
-                        name="lotLocation"
-                        label="Which lot?"
-                        hint="Tap it, or scan its lot label."
-                        candidates={lots.map((l) => ({ value: `${l.lotId}|${l.locationId}`, title: l.materialName, detail: `${fmtBase(l.qty, l.baseUom)} on ${l.locationCode} · lot ${l.lotNumber}`, code: l.lotNumber, codes: [l.lotNumber] }))}
-                        defaultValue={lots.length === 1 ? `${lots[0].lotId}|${lots[0].locationId}` : null}
-                        onlyCandidates
-                        required
-                        error={fe.lotId ?? fe.lotLocation}
-                      />
-                      <Field label="How much goes back" htmlFor="qty" error={fe.qty} hint="In the lot's unit (for example 25000 g), or type it with the unit: 25 kg.">
-                        <Input id="qty" name="qty" inputMode="decimal" required />
-                      </Field>
-                      <MoreDetails>
-                        <Field label="Unit (if not typed above)" htmlFor="uom" hint="Empty = the lot's own unit.">
-                          <Input id="uom" name="uom" />
-                        </Field>
-                        {can.seePrices && (
-                          <Field label="Money back expected (₱)" htmlFor="creditExpectedAmount" hint="Empty = worked out from the order price.">
-                            <Input id="creditExpectedAmount" name="creditExpectedAmount" inputMode="decimal" />
-                          </Field>
-                        )}
-                      </MoreDetails>
-                    </>
-                  )}
-                </ActionForm>
+                <AddReturnLineForm
+                  returnId={sr.id}
+                  seePrices={can.seePrices}
+                  lots={lots.map((l) => ({ value: `${l.lotId}|${l.locationId}`, title: l.materialName ?? l.materialCode, detail: `${fmtBase(l.qty, l.baseUom)} on ${l.locationCode} · lot ${l.lotNumber}`, code: l.lotNumber }))}
+                />
               )}
             </div>
           )}
@@ -167,7 +143,7 @@ export default async function SupplierReturnPage({ params }: { params: Promise<{
         <MoreDetails title="Details, approvals and history">
           <Dl
             items={[
-              ["Why", `${sr.reasonCode.replace(/_/g, " ")}${sr.reasonNote ? ` — ${sr.reasonNote}` : ""}`],
+              ["Why", `${reasonLabel}${sr.reasonNote ? ` — ${sr.reasonNote}` : ""}`],
               ["From delivery", v.receipt ? <Link key="r" className="text-primary-text hover:underline" href={`/inventory/receive/${v.receipt.id}`}>{v.receipt.receiptNumber}</Link> : "—"],
               ["Purchase order", v.po ? <Link key="p" className="text-primary-text hover:underline" href={`/procurement/orders/${v.po.id}`}>{v.po.poNumber}</Link> : "—"],
               ["Supplier's return number", sr.supplierRmaReference ?? "—"],

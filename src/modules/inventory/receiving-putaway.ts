@@ -14,6 +14,7 @@ import { allowedDestinationKinds, isUuid } from "./lots";
 import { fmtStock } from "./low-stock";
 import { looseQty } from "./moves";
 import { moveBoxesWithLot } from "./containers";
+import { assertPlaceFitsItems } from "./section-fit";
 import { SECTION_LABELS, SECTION_ORDER, isSection, sectionForItem, sectionSql, type LocationSection } from "@/modules/masterdata";
 
 /**
@@ -74,7 +75,8 @@ export async function putAwayOptions(ctx: AuthContext, lotRef: string) {
  * screen for gram/millilitre lots (kg = 1,000 g, L = 1,000 mL). Any other unit is refused.
  */
 /** `locationVia`: how the shelf was given ("scan", "typed": its code typed off the label, "tap"); kept in the movement meta (A-SCAN-TYPED-01). */
-export type PutAwayInput = { lotRef: string; locationRef: string; locationVia?: "scan" | "typed" | "tap" | null; fromLocationId?: string | null; qty?: string | null; qtyUom?: string | null; idempotencyKey: string };
+/** `reason`: why it goes to a shelf of another section (V-SECTION, QA6 W-07); refused without one. */
+export type PutAwayInput = { lotRef: string; locationRef: string; locationVia?: "scan" | "typed" | "tap" | null; fromLocationId?: string | null; qty?: string | null; qtyUom?: string | null; reason?: string | null; idempotencyKey: string };
 
 const FRIENDLY_UNITS: Record<string, { base: string; factor: number }> = { kg: { base: "g", factor: 1000 }, L: { base: "mL", factor: 1000 } };
 
@@ -127,6 +129,9 @@ export async function putAwayLot(ctx: AuthContext, input: PutAwayInput) {
     }
     const holdOnTo = held.find((h) => h.locationId === to.id);
     if (holdOnTo) throw new DomainError("blocked_lot", `Location ${to.code} is blocked by QA hold ${holdOnTo.holdNumber}. Choose another location.`, { rule: "V-LOC", holdNumber: holdOnTo.holdNumber });
+    // QA6 W-07: never raw material on the online shop shelf; another section's shelf needs a reason.
+    const fit = await assertPlaceFitsItems(tx, [lot], to, input.reason);
+    const outsideReason = fit.outside ? input.reason!.trim().slice(0, 300) : null;
 
     const bals = await tx
       .select({ locationId: inventoryBalances.locationId, qty: inventoryBalances.qtyBase, kind: locations.kind, code: locations.code })
@@ -167,9 +172,9 @@ export async function putAwayLot(ctx: AuthContext, input: PutAwayInput) {
         qtyBase: from.qty,
         sourceDocumentType: "put_away",
         sourceDocumentNumber: number,
-        reason: "Put-away",
+        reason: outsideReason ? `Put-away outside its section: ${outsideReason}` : "Put-away",
         idempotencyKey: key,
-        meta: { fromCode: from.code, toCode: to.code, withBoxes: true, scanned: { lot: input.lotRef.startsWith("BC:"), location: input.locationRef.startsWith("BC:") || input.locationVia === "scan" }, locationVia: input.locationVia ?? null },
+        meta: { fromCode: from.code, toCode: to.code, withBoxes: true, outsideSectionReason: outsideReason, scanned: { lot: input.lotRef.startsWith("BC:"), location: input.locationRef.startsWith("BC:") || input.locationVia === "scan" }, locationVia: input.locationVia ?? null },
       });
       const boxes = await moveBoxesWithLot(tx, ctx, { lotId: lot.id, fromLocationId: from.locationId, toLocationId: to.id, reason: `Put-away ${number}` });
       return { movementId: movement.id as string | null, number, lotNumber: lot.lotNumber, replayed: false, toCode: to.code as string | null, boxes };
@@ -200,9 +205,9 @@ export async function putAwayLot(ctx: AuthContext, input: PutAwayInput) {
       qtyBase: qty,
       sourceDocumentType: "put_away",
       sourceDocumentNumber: number,
-      reason: "Put-away",
+      reason: outsideReason ? `Put-away outside its section: ${outsideReason}` : "Put-away",
       idempotencyKey: key,
-      meta: { fromCode: from.code, toCode: to.code, scanned: { lot: input.lotRef.startsWith("BC:"), location: input.locationRef.startsWith("BC:") || input.locationVia === "scan" }, locationVia: input.locationVia ?? null },
+      meta: { fromCode: from.code, toCode: to.code, outsideSectionReason: outsideReason, scanned: { lot: input.lotRef.startsWith("BC:"), location: input.locationRef.startsWith("BC:") || input.locationVia === "scan" }, locationVia: input.locationVia ?? null },
     });
     return { movementId: movement.id as string | null, number, lotNumber: lot.lotNumber, replayed: false, toCode: to.code as string | null, boxes };
   });

@@ -125,7 +125,11 @@ export function Field({ label, htmlFor, error, hint, children }: { label: string
       </label>
       {children}
       {hint && !error && <p className="text-[12px] text-muted">{hint}</p>}
-      {error && <p className="text-[12px] text-[var(--bad-fg)]">{error}</p>}
+      {error && (
+        <p data-field-error="" className="text-[12px] text-[var(--bad-fg)]">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

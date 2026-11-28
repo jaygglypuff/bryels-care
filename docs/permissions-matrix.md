@@ -802,7 +802,7 @@ at their site.
 | shipment | v x* | – | v c e p o x | – | – | v c e p | v | – | v x | v x | – | v x* | portal only |
 | over_shipment | a* | – | a | – | – | – | – | – | – | – | – | – | – |
 | delivery_receipt | v x* | – | v c x | – | – | v c x | – | – | v x | v x | – | v x* | portal only |
-| customer_return | v a* | – | v a p | – | – | v c s | v a | – | v c s | v | – | v* | – |
+| customer_return | v a* | – | v a p | – | – | v c s p (QA6 W-09) | v a | – | v c s | v | – | v* | – |
 | portal_user | – | v m* | – | – | – | – | – | – | v m | – | – | v* | – |
 | portal_catalog | v* | – | – | – | – | – | – | – | v m | – | – | v* | – |
 

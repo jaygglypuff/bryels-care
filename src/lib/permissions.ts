@@ -1163,7 +1163,8 @@ for (const [role, grants] of Object.entries(W3E_GRANTS)) {
 // matrix keeps system_admin away from both and gives owner_director view plus return approval only.
 const W3F_GRANTS: Record<string, readonly Permission[]> = {
   site_manager: ["sales.customer_return.approve", "sales.customer_return.post"],
-  warehouse_operator: ["sales.customer_return.view", "sales.customer_return.create", "sales.customer_return.submit"],
+  // QA6 W-09: the warehouse physically takes the goods in, so it also posts the approved return into the returns area.
+  warehouse_operator: ["sales.customer_return.view", "sales.customer_return.create", "sales.customer_return.submit", "sales.customer_return.post"],
   qa_qc: ["quality.complaint.create", "quality.complaint.submit", "quality.complaint.approve", "sales.customer_return.approve"],
   sales_cs: ["quality.complaint.view", "quality.complaint.create", "quality.complaint.submit", "sales.customer_return.view", "sales.customer_return.create", "sales.customer_return.submit"],
 };
