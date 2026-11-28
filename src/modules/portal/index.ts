@@ -26,6 +26,7 @@ export {
   listPortalOrders,
   placePortalOrder,
   portalAddresses,
+  portalDeliveryChoices,
   portalStatusLabel,
   portalStatusTone,
   reorderCart,

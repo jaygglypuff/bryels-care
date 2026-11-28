@@ -7,8 +7,10 @@ import { db } from "@/db/client";
 import {
   customerAddresses,
   customerPortalTenants,
+  customers,
   deliveryReceipts,
   idempotencyKeys,
+  invoices,
   products,
   salesOrderLines,
   salesOrderStateTransitions,
@@ -276,6 +278,12 @@ export async function getPortalOrder(ctx: PortalAuthContext, orderId: string) {
     .leftJoin(deliveryReceipts, and(eq(deliveryReceipts.shipmentId, shipments.id), inArray(deliveryReceipts.status, ["issued", "acknowledged"])))
     .where(and(eq(shipments.salesOrderId, o.id), inArray(shipments.status, ["dispatched", "delivered", "returned"])))
     .orderBy(asc(shipments.dispatchedAt));
+  // ADR-139: the invoices of this order's deliveries (saved to the books only), linked to their portal copy.
+  const invs = await db
+    .select({ id: invoices.id, number: invoices.invoiceNumber, status: invoices.status, dueDate: invoices.dueDate })
+    .from(invoices)
+    .where(and(eq(invoices.salesOrderId, o.id), eq(invoices.customerId, ctx.customerId), inArray(invoices.status, ["issued", "partially_paid", "paid", "closed"])))
+    .orderBy(asc(invoices.issueDate));
   let shipTo = o.shipToText;
   if (!shipTo && o.shipToAddressId) {
     const [a] = await db.select().from(customerAddresses).where(eq(customerAddresses.id, o.shipToAddressId)).limit(1);
@@ -318,6 +326,9 @@ export async function getPortalOrder(ctx: PortalAuthContext, orderId: string) {
       trackingNumber: r.s.trackingNumber,
       documentHref: r.drId ? portalDocumentHref("delivery_receipt", r.drId) : null,
     })),
+    invoices: ctx.can("portal.document.view")
+      ? invs.filter((i) => i.number).map((i) => ({ number: i.number!, href: portalDocumentHref("invoice", i.id), paid: i.status === "paid" || i.status === "closed", dueDate: i.dueDate }))
+      : [],
     canReorder: ctx.can("portal.order.create") && lines.length > 0,
   };
 }
@@ -351,4 +362,16 @@ export async function portalAddresses(ctx: PortalAuthContext) {
     .where(and(eq(customerAddresses.customerId, ctx.customerId), eq(customerAddresses.organizationId, ctx.organizationId), sql`${customerAddresses.deletedAt} is null`))
     .orderBy(desc(customerAddresses.isDefaultShipTo), asc(customerAddresses.label));
   return rows.map((a) => ({ id: a.id, label: a.label, text: formatAddress(a), isDefault: a.isDefaultShipTo }));
+}
+
+/**
+ * ADR-139: where the goods go, always in words. The saved delivery addresses to choose from, else the customer's
+ * delivery address written on the customer record (the same fallback the order service uses), else null (the form
+ * then says Bryel's Care will call to agree the address).
+ */
+export async function portalDeliveryChoices(ctx: PortalAuthContext) {
+  const addresses = await portalAddresses(ctx);
+  if (addresses.length) return { addresses, fallbackText: null as string | null };
+  const [c] = await db.select({ text: customers.shipToAddress }).from(customers).where(and(eq(customers.id, ctx.customerId), eq(customers.organizationId, ctx.organizationId))).limit(1);
+  return { addresses, fallbackText: c?.text?.trim() || null };
 }

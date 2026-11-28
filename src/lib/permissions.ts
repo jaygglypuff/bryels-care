@@ -1514,7 +1514,8 @@ for (const [role, grants] of Object.entries(W4E_GRANTS)) {
   if (ROLE_BUNDLES[role]) ROLE_BUNDLES[role].permissions = [...new Set([...ROLE_BUNDLES[role].permissions, ...grants])];
 }
 const W4E_EXCLUDE: Record<string, readonly Permission[]> = {
-  owner_director: ["sales.portal_user.view", "sales.portal_user.admin", "sales.portal_catalog.admin"],
+  // ADR-139: the owner sees who has portal access (view, S) but neither invites nor changes it (admin stays with SM and SA).
+  owner_director: ["sales.portal_user.admin", "sales.portal_catalog.admin"],
   system_admin: ["sales.portal_catalog.view", "sales.portal_catalog.admin"],
   site_manager: ["sales.portal_catalog.view", "sales.portal_catalog.admin"],
   qa_qc: ["sales.portal_user.view", "sales.portal_user.admin", "sales.portal_catalog.view", "sales.portal_catalog.admin"],

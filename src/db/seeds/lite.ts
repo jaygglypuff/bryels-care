@@ -32,7 +32,7 @@
  * start and "ready at" times are moved two days back after it was started through the service, as if the
  * batch had been made two days ago; nothing else is written around the services.
  */
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { hash } from "@node-rs/argon2";
 import Decimal from "decimal.js";
@@ -500,6 +500,9 @@ export async function seedLiteDemo(): Promise<string[]> {
   await runTakeoutReminders({ organizationId: A.orgId });
   notes.push(`take a few out: boxes ${partBox.number} and ${fullBox.number} on the online shop shelf, 3 take-outs (Shopee, TikTok Shop, a sample for Isla Spa); box ${quietBox.number} open and not counted for 4 days`);
 
+  /* ---------------------------------------------------------------- the customer portal (ADR-139) */
+  notes.push(await seedLitePortal(A, { soap: soap.id, lotion: lotion.id }));
+
   // Completeness marker read by `pnpm db:demo auto` (src/db/demo.ts): written last, with the profile and version.
   await db.insert(s.auditEvents).values({ organizationId: A.orgId, actorLabel: "system:demo.seed", action: "platform.demo.seeded", entityType: "organization", entityId: A.orgId, entityNumber: LITE_ORG_NAME, after: { fictional: true, profile: "lite", seedVersion: DEMO_SEED_VERSION } });
   return notes;
@@ -645,6 +648,83 @@ async function addCheckPlans(A: Setup, soapId: string, lotionId: string) {
     await db.update(s.inspectionPlans).set({ status: "approved", effectiveFrom: manilaDay(-30), submittedBy: U["qa.nfd@bryels-care.test"], submittedAt: new Date(), approvedBy: U["qa.lead@bryels-care.test"], approvedAt: new Date() }).where(eq(s.inspectionPlans.id, plan.id));
     await db.insert(s.approvalDecisions).values({ organizationId: A.orgId, recordType: "inspection_plan", recordId: plan.id, step: 1, decision: "approved", decidedBy: U["qa.lead@bryels-care.test"], note: "Demo approval of a placeholder specification" });
   }
+}
+
+/**
+ * The customer portal of the lite demo (ADR-139; owner 2026-11-28 "I do not see log in for clients"). Both demo
+ * customers can sign in at /portal/sign-in with one click on the sign-in pages (demo addresses, password demo1234):
+ *
+ *   | Customer                 | Person        | Email                                   | May                     |
+ *   |--------------------------|---------------|-----------------------------------------|-------------------------|
+ *   | Isla Spa Supplies        | Marco Tan     | portal.islaspa@bryels-care.test         | order and view (Buyer)  |
+ *   | Isla Spa Supplies        | Lorna Cruz    | portal.islaspa.viewer@bryels-care.test  | view only (Viewer)      |
+ *   | Isla Spa Supplies        | Ivy Garcia    | portal.islaspa.new@bryels-care.test     | invited, not set up yet |
+ *   | Luntian Wellness Stores  | Bea Ramos     | portal.luntian@bryels-care.test         | order and view (Buyer)  |
+ *   | Luntian Wellness Stores  | Tess Aquino   | portal.luntian.viewer@bryels-care.test  | view only (Viewer)      |
+ *
+ * Through the services: each customer gets its own approved prices (Mara writes them, Ana approves; Isla Spa's lotion
+ * has a lower price from 96 pieces), Isla Spa's lotion a minimum order of 24 pieces (one box; Mara writes it, Ana
+ * approves), and the portal is turned on by Dino (site manager, `sales.portal_user.admin`). The people are written
+ * directly, like the W4E seed: the invitation service would email @bryels-care.test addresses through a real email
+ * provider on a live demo. No order is placed, so the storyline above is unchanged; the customers see their own order
+ * (Isla Spa: the lotion order, Luntian: the soap order) and, once the demo carries the lotion order to the invoice,
+ * the delivery receipt, the invoice and the statement.
+ */
+async function seedLitePortal(A: Setup, P: { soap: string; lotion: string }): Promise<string> {
+  const c = A.ctx;
+  const sales = await import("../../modules/sales");
+  const portal = await import("../../modules/portal/admin");
+  const from = manilaDay(-30);
+  const prices = async (customer: string, lines: { productId: string; minQtyUnits?: string; unitAmount: string }[]) => {
+    const pl = await sales.createPriceList(c.sales, { partyKind: "customer", customerId: A.customers[customer], effectiveFrom: from, changeSummary: "Agreed prices for the customer portal (demo)", lines });
+    await sales.submitPriceList(c.sales, pl.id);
+    await sales.approvePriceList(c.owner, pl.id, "Prices agreed with the customer (demo)");
+  };
+  await prices("Isla Spa Supplies", [
+    { productId: P.lotion, unitAmount: "185.00" },
+    { productId: P.lotion, minQtyUnits: "96", unitAmount: "175.00" },
+    { productId: P.soap, unitAmount: "72.00" },
+  ]);
+  await prices("Luntian Wellness Stores", [
+    { productId: P.soap, unitAmount: "70.00" },
+    { productId: P.soap, minQtyUnits: "240", unitAmount: "66.00" },
+    { productId: P.lotion, unitAmount: "190.00" },
+  ]);
+  const moq = await sales.draftRequirement(c.sales, { customerId: A.customers["Isla Spa Supplies"], productId: P.lotion, requirementKind: "moq", valueNumeric: "24", effectiveFrom: from, changeSummary: "One box at least (demo)" });
+  await sales.submitRequirement(c.sales, moq.id);
+  await sales.approveRequirement(c.owner, moq.id, "Agreed with the customer (demo)");
+
+  // Dino turns the portal on: a restricted change, so his session has just confirmed the password (step-up).
+  const dino = (await buildContextForUser(A.users["manager.nfd@bryels-care.test"], A.siteId, { session: { id: randomUUID(), reauthenticatedAt: new Date(), mfaVerifiedAt: null, privileged: true } }))!;
+  const isla = await portal.enablePortal(dino, A.customers["Isla Spa Supplies"], { siteId: A.siteId, catalogMode: "customer_price_list" });
+  const luntian = await portal.enablePortal(dino, A.customers["Luntian Wellness Stores"], { siteId: A.siteId, catalogMode: "all_priced" });
+
+  const pw = await hash(DEMO_PASSWORD, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
+  const dinoId = A.users["manager.nfd@bryels-care.test"];
+  const daysAgo = (n: number) => new Date(Date.now() - n * DAY);
+  const person = async (tenantId: string, email: string, displayName: string, portalRole: "portal_buyer" | "portal_viewer", invited = false) => {
+    const [u] = await db
+      .insert(s.portalUsers)
+      .values({ organizationId: A.orgId, tenantId, email, displayName, portalRole, passwordHash: invited ? "!" : pw, status: invited ? "invited" : "active", passwordChangedAt: invited ? null : daysAgo(6), createdBy: dinoId, createdAt: daysAgo(7), updatedAt: daysAgo(6) })
+      .returning();
+    // The invitation (accepted, or still open for 2 more days). Its token is random and never stored: "Send a new link" makes a usable one.
+    const tokenHash = createHash("sha256").update(randomBytes(32).toString("base64url")).digest("hex");
+    await db.insert(s.portalInvitations).values({ organizationId: A.orgId, tenantId, portalUserId: u.id, email, tokenHash, expiresAt: invited ? new Date(Date.now() + 2 * DAY) : daysAgo(4), acceptedAt: invited ? null : daysAgo(6), createdBy: dinoId, createdAt: invited ? daysAgo(1) : daysAgo(7) });
+    await db.insert(s.auditEvents).values({ organizationId: A.orgId, siteId: A.siteId, actorId: dinoId, action: "sales.portal_user.invited", entityType: "portal_user", entityId: u.id, entityNumber: email, after: { tenantId, portalRole, demo: true }, occurredAt: invited ? daysAgo(1) : daysAgo(7) });
+    if (!invited) await db.insert(s.auditEvents).values({ organizationId: A.orgId, actorLabel: `portal_user:${u.id}`, action: "sales.portal_user.invitation_accepted", entityType: "portal_user", entityId: u.id, entityNumber: email, after: { status: "active" }, occurredAt: daysAgo(6) });
+  };
+  await person(isla.tenantId, "portal.islaspa@bryels-care.test", "Marco Tan", "portal_buyer");
+  await person(isla.tenantId, "portal.islaspa.viewer@bryels-care.test", "Lorna Cruz", "portal_viewer");
+  await person(isla.tenantId, "portal.islaspa.new@bryels-care.test", "Ivy Garcia", "portal_buyer", true);
+  await person(luntian.tenantId, "portal.luntian@bryels-care.test", "Bea Ramos", "portal_buyer");
+  await person(luntian.tenantId, "portal.luntian.viewer@bryels-care.test", "Tess Aquino", "portal_viewer");
+
+  // The approval hand-offs of the prices and the minimum are done: their messages are read, as after the real job.
+  const { listMyNotifications, markNotificationRead } = await import("../../modules/platform/notifications");
+  for (const who of Object.values(c)) {
+    for (const n of await listMyNotifications(who)) if (n.entityType === "price_list" || n.entityType === "customer_requirement") await markNotificationRead(who, n.id);
+  }
+  return "customer portal: Isla Spa (Marco Tan buyer, Lorna Cruz viewer, Ivy Garcia invited) and Luntian (Bea Ramos buyer, Tess Aquino viewer); own approved prices; Isla Spa lotion minimum 24 pcs";
 }
 
 /** The approved-supplier list through the services: procurement proposes, QA approves. */

@@ -7,6 +7,9 @@ import {
   auditEvents,
   batches,
   containers,
+  customerPortalTenants,
+  customers,
+  portalUsers,
   stockTakeouts,
   equipment,
   formulaRevisions,
@@ -284,6 +287,77 @@ describe("the demo can go on: order 4 gets its materials and is weighed", () => 
     const lot = card.lots[0];
     await prod.recordDispense(operator, { batchId: b.id, batchMaterialId: card.batchMaterialId, lotRef: lot.lotId, locationRef: lot.locationId, lotPreselected: true, lotConfirm: lot.last4, qty: card.target, equipmentRef: "SC-01" }, { checker });
     expect((await prod.getWeighView(operator, b.id)).cards.find((c) => c.batchMaterialId === card.batchMaterialId)!.done).toBe(true);
+  });
+});
+
+describe("ADR-139: both demo customers can sign in to the customer portal", () => {
+  const ISLA = ["portal.islaspa@bryels-care.test", "portal.islaspa.viewer@bryels-care.test"];
+  const LUNTIAN = ["portal.luntian@bryels-care.test", "portal.luntian.viewer@bryels-care.test"];
+
+  it("each customer has an active portal at the plant, a buyer and a viewer; Isla Spa has one invitation waiting", async () => {
+    const O = (await demoOrg()).id;
+    const rows = await db
+      .select({ customer: customers.name, mode: customerPortalTenants.catalogMode, tenant: customerPortalTenants.status, email: portalUsers.email, role: portalUsers.portalRole, status: portalUsers.status })
+      .from(portalUsers)
+      .innerJoin(customerPortalTenants, eq(customerPortalTenants.id, portalUsers.tenantId))
+      .innerJoin(customers, eq(customers.id, customerPortalTenants.customerId))
+      .where(eq(portalUsers.organizationId, O))
+      .orderBy(asc(portalUsers.email));
+    expect(rows.map((r) => [r.customer, r.email, r.role, r.status, r.tenant])).toEqual([
+      ["Isla Spa Supplies", "portal.islaspa.new@bryels-care.test", "portal_buyer", "invited", "active"],
+      ["Isla Spa Supplies", "portal.islaspa.viewer@bryels-care.test", "portal_viewer", "active", "active"],
+      ["Isla Spa Supplies", "portal.islaspa@bryels-care.test", "portal_buyer", "active", "active"],
+      ["Luntian Wellness Stores", "portal.luntian.viewer@bryels-care.test", "portal_viewer", "active", "active"],
+      ["Luntian Wellness Stores", "portal.luntian@bryels-care.test", "portal_buyer", "active", "active"],
+    ]);
+    // Portal people never share an address with staff (A-W4E-02).
+    const staff = (await db.select({ e: users.email }).from(users)).map((u) => u.e);
+    expect(rows.some((r) => staff.includes(r.email))).toBe(false);
+  });
+
+  it("the sign-in pages list the four demo customer accounts (demo mode) and one click signs in", { timeout: 60_000 }, async () => {
+    const prev = process.env.DEMO_MODE;
+    process.env.DEMO_MODE = "true";
+    try {
+      const { listPortalDemoAccounts, signInPortalAsDemo } = await import("@/modules/portal");
+      const list = await listPortalDemoAccounts();
+      expect(list?.map((a) => a.email).sort()).toEqual([...ISLA, ...LUNTIAN].sort());
+      expect(list?.find((a) => a.email === ISLA[0])).toMatchObject({ displayName: "Marco Tan", customerName: "Isla Spa Supplies", roleName: "Buyer" });
+      const r = await signInPortalAsDemo({ email: ISLA[0], ip: "10.139.0.1" });
+      expect(r.kind).toBe("ok");
+    } finally {
+      process.env.DEMO_MODE = prev;
+    }
+  });
+
+  it("the buyer sees the approved prices, the minimum, the own order only; the viewer cannot order", { timeout: 60_000 }, async () => {
+    const { registerAppHooks } = await import("@/modules/wiring");
+    registerAppHooks();
+    const { signInPortal, buildPortalContext, portalCatalogue, listPortalOrders, placePortalOrder, portalDeliveryChoices } = await import("@/modules/portal");
+    const ctxOf = async (email: string) => {
+      const r = await signInPortal({ email, password: "demo1234", ip: "10.139.0.2" });
+      if (r.kind !== "ok") throw new Error(`${email}: ${r.kind}`);
+      return (await buildPortalContext(r.token))!;
+    };
+    const marco = await ctxOf(ISLA[0]);
+    const cat = await portalCatalogue(marco);
+    const lotion = cat.find((i) => i.name === "Aloe Hand Lotion 250 mL")!;
+    expect(lotion.priceBreaks).toEqual([
+      { minQty: "0", unitAmount: "185.00" },
+      { minQty: "96", unitAmount: "175.00" },
+    ]);
+    expect(lotion.moq).toBe("24");
+    expect(cat.find((i) => i.name === "Acapulco Soap 135 g")?.priceBreaks[0].unitAmount).toBe("72.00");
+    const isla = await listPortalOrders(marco);
+    expect(isla.map((o) => [o.status, o.totalAmount])).toEqual([["confirmed", "8880.00"]]);
+    expect((await portalDeliveryChoices(marco)).fallbackText).toBe("88 Osmeña Blvd., Cebu City");
+    const bea = await ctxOf(LUNTIAN[0]);
+    expect((await listPortalOrders(bea)).map((o) => o.status)).toEqual(["allocated"]);
+    expect((await portalCatalogue(bea)).map((i) => i.priceBreaks[0].unitAmount).sort()).toEqual(["190.00", "70.00"]);
+    const tess = await ctxOf(LUNTIAN[1]);
+    expect((await listPortalOrders(tess)).length).toBe(1);
+    const soap = (await portalCatalogue(tess))[0].productId;
+    await expect(placePortalOrder(tess, { lines: [{ productId: soap, qty: "24" }], requestedDeliveryOn: "2099-01-01" })).rejects.toMatchObject({ code: "forbidden" });
   });
 });
 

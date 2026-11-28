@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import Decimal from "decimal.js";
 import { db } from "@/db/client";
-import { deliveryReceipts, products, quoteLines, quotes, salesOrders, shipments } from "@/db/schema";
+import { deliveryReceipts, invoiceLines, invoices, paymentRecords, products, quoteLines, quotes, salesOrders, shipments } from "@/db/schema";
 import { DomainError } from "@/lib/errors";
 import { fmtDate, fmtDateTime } from "@/lib/qty";
 import { deliveryReceiptData } from "@/modules/sales";
@@ -129,7 +129,7 @@ const quotationSource: PortalDocumentSource = {
         ["Valid until", fmtDate(q.validUntil)],
         ["Currency", q.currency],
       ],
-      columns: [{ header: "SKU" }, { header: "Product" }, { header: "Quantity", numeric: true }, { header: "Unit price", numeric: true }, { header: "Amount", numeric: true }],
+      columns: [{ header: "Code" }, { header: "Product" }, { header: "Quantity", numeric: true }, { header: "Price each", numeric: true }, { header: "Amount", numeric: true }],
       rows: lines.map((l) => [l.sku, l.name, `${new Decimal(l.qty).toString()} pcs`, money(l.unit, l.currency), money(new Decimal(l.qty).times(l.unit), l.currency)]),
       totals: [
         ["Subtotal", money(q.subtotalAmount, q.currency)],
@@ -187,10 +187,148 @@ const deliveryReceiptSource: PortalDocumentSource = {
       title: `Delivery receipt ${r.dr.drNumber ?? ""}`.trim(),
       statusLabel: DR_LABEL[r.dr.status] ?? null,
       facts,
-      columns: [{ header: "SKU" }, { header: "Product" }, { header: "Lot" }, { header: "Expiry" }, { header: "Shipped", numeric: true }, { header: "Ordered", numeric: true }, { header: "Still to come", numeric: true }],
+      columns: [{ header: "Code" }, { header: "Product" }, { header: "Lot" }, { header: "Expiry" }, { header: "Shipped", numeric: true }, { header: "Ordered", numeric: true }, { header: "Still to come", numeric: true }],
       rows: d.lines.map((l) => [l.sku, l.productName, l.lotNumber, l.expiresText ?? "—", l.shippedText, l.orderedText, l.remainingText]),
       totals: [["Total shipped", d.totals.unitsText]],
       notes: d.statutoryText ? [d.statutoryText] : [],
+    };
+  },
+};
+
+/*
+ * ADR-139: invoices and the statement of account (docs/permissions-matrix.md §7 `portal.document.view` "DR, invoice,
+ * statement"). Only invoices saved to the books (issued, partly paid, paid, closed) of the context's customer; never a
+ * draft, a cancelled or a voided one. The portal copy is a copy for the customer's records, not the official invoice
+ * (its legal wording is the accountant's to set, A-PORTAL-04): no approval notes, posting staff, tax configuration
+ * references or internal notes.
+ */
+const INVOICE_VISIBLE = ["issued", "partially_paid", "paid", "closed"] as const;
+const INVOICE_LABEL: Record<string, string> = { issued: "To pay", partially_paid: "Partly paid", paid: "Paid", closed: "Paid" };
+const OPEN_INVOICE = ["issued", "partially_paid"] as const;
+const COPY_NOTE = "This is a copy for your records. The official invoice is the one Bryel's Care gave you. Questions about it? Contact your Bryel's Care sales representative.";
+const openOf = (i: { totalAmount: string; paidAmount: string; creditedAmount: string }) => new Decimal(i.totalAmount).minus(i.paidAmount).minus(i.creditedAmount);
+
+const invoiceSource: PortalDocumentSource = {
+  kind: "invoice",
+  label: "Invoices",
+  capability: "portal.document.view",
+  async list(ctx) {
+    const rows = await db
+      .select({ i: invoices, orderNumber: salesOrders.orderNumber })
+      .from(invoices)
+      .innerJoin(salesOrders, eq(salesOrders.id, invoices.salesOrderId))
+      .where(and(eq(invoices.customerId, ctx.customerId), eq(invoices.organizationId, ctx.organizationId), inArray(invoices.status, [...INVOICE_VISIBLE])))
+      .orderBy(desc(invoices.issueDate));
+    return rows
+      .filter((r) => r.i.invoiceNumber)
+      .map((r) => ({
+        kind: "invoice",
+        id: r.i.id,
+        number: r.i.invoiceNumber!,
+        title: `Invoice ${r.i.invoiceNumber}`,
+        date: r.i.issueDate,
+        statusLabel: INVOICE_LABEL[r.i.status] ?? null,
+        reference: `order ${r.orderNumber} · ${money(r.i.totalAmount, r.i.currency)}${OPEN_INVOICE.includes(r.i.status as (typeof OPEN_INVOICE)[number]) ? ` · pay by ${fmtDate(r.i.dueDate)}` : ""}`,
+        href: portalDocumentHref("invoice", r.i.id),
+      }));
+  },
+  async view(ctx, id) {
+    const [r] = await db
+      .select({ i: invoices, orderNumber: salesOrders.orderNumber })
+      .from(invoices)
+      .innerJoin(salesOrders, eq(salesOrders.id, invoices.salesOrderId))
+      .where(and(eq(invoices.id, id), eq(invoices.customerId, ctx.customerId), eq(invoices.organizationId, ctx.organizationId), inArray(invoices.status, [...INVOICE_VISIBLE])))
+      .limit(1);
+    if (!r || !r.i.invoiceNumber) return null;
+    const i = r.i;
+    const lines = await db
+      .select({ sku: products.skuCode, description: invoiceLines.description, qty: invoiceLines.qty, uom: invoiceLines.uom, unit: invoiceLines.unitAmount, total: invoiceLines.totalAmount })
+      .from(invoiceLines)
+      .innerJoin(products, eq(products.id, invoiceLines.productId))
+      .where(eq(invoiceLines.invoiceId, i.id))
+      .orderBy(asc(invoiceLines.lineNo));
+    const paid = new Decimal(i.paidAmount).plus(i.creditedAmount);
+    return {
+      kind: "invoice",
+      kindLabel: "Invoice",
+      number: i.invoiceNumber!,
+      title: `Invoice ${i.invoiceNumber}`,
+      statusLabel: INVOICE_LABEL[i.status] ?? null,
+      facts: [
+        ["Customer", ctx.customerName],
+        ...(i.billToText ? ([["Bill to", i.billToText]] as [string, string][]) : []),
+        ["Invoice date", fmtDate(i.issueDate)],
+        ["Pay by", fmtDate(i.dueDate)],
+        ["Order", r.orderNumber],
+        ...(i.customerPoNumber ? ([["Your PO", i.customerPoNumber]] as [string, string][]) : []),
+      ],
+      columns: [{ header: "Code" }, { header: "Product" }, { header: "Quantity", numeric: true }, { header: "Price each", numeric: true }, { header: "Amount", numeric: true }],
+      rows: lines.map((l) => [l.sku, l.description, `${new Decimal(l.qty).toString()} ${l.uom}`, money(l.unit, i.currency), money(l.total, i.currency)]),
+      totals: [
+        ["Subtotal", money(i.subtotalAmount, i.currency)],
+        ["Tax", money(i.taxAmount, i.currency)],
+        ["Total", money(i.totalAmount, i.currency)],
+        ["Paid", money(paid, i.currency)],
+        ["Still to pay", money(Decimal.max(openOf(i), 0), i.currency)],
+      ],
+      notes: [COPY_NOTE],
+    };
+  },
+};
+
+/** Statement of account as of today: one document per customer, its id is the customer id (checked against the context). */
+const statementSource: PortalDocumentSource = {
+  kind: "statement",
+  label: "Statements",
+  capability: "portal.document.view",
+  async list(ctx) {
+    const posted = await db
+      .select({ i: invoices })
+      .from(invoices)
+      .where(and(eq(invoices.customerId, ctx.customerId), eq(invoices.organizationId, ctx.organizationId), inArray(invoices.status, [...INVOICE_VISIBLE])));
+    if (posted.length === 0) return [];
+    const open = posted.filter((r) => OPEN_INVOICE.includes(r.i.status as (typeof OPEN_INVOICE)[number]));
+    const total = open.reduce((s, r) => s.plus(openOf(r.i)), new Decimal(0));
+    const currency = posted[0].i.currency;
+    return [{ kind: "statement", id: ctx.customerId, number: "SOA", title: "Statement of account", date: new Date(), statusLabel: open.length ? "Open" : "Nothing to pay", reference: `today · still to pay ${money(total, currency)}`, href: portalDocumentHref("statement", ctx.customerId) }];
+  },
+  async view(ctx, id) {
+    if (id !== ctx.customerId) return null;
+    const posted = await db
+      .select()
+      .from(invoices)
+      .where(and(eq(invoices.customerId, ctx.customerId), eq(invoices.organizationId, ctx.organizationId), inArray(invoices.status, [...INVOICE_VISIBLE])))
+      .orderBy(asc(invoices.dueDate));
+    if (posted.length === 0) return null;
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const open = posted.filter((i) => OPEN_INVOICE.includes(i.status as (typeof OPEN_INVOICE)[number]) && i.invoiceNumber);
+    const currency = posted[0].currency;
+    const totalOpen = open.reduce((s, i) => s.plus(openOf(i)), new Decimal(0));
+    const pays = await db
+      .select({ amount: paymentRecords.amount, withheld: paymentRecords.withheldAmount, applied: paymentRecords.appliedAmount })
+      .from(paymentRecords)
+      .where(and(eq(paymentRecords.customerId, ctx.customerId), eq(paymentRecords.organizationId, ctx.organizationId), inArray(paymentRecords.status, ["recorded", "reconciled"])));
+    const ahead = pays.reduce((s, p) => s.plus(new Decimal(p.amount).plus(p.withheld).minus(p.applied)), new Decimal(0));
+    const daysLate = (due: string | null) => (due && due < today ? Math.round((Date.parse(today) - Date.parse(due)) / 86_400_000) : 0);
+    return {
+      kind: "statement",
+      kindLabel: "Statement of account",
+      number: "SOA",
+      title: "Statement of account",
+      statusLabel: open.length ? "Open" : "Nothing to pay",
+      facts: [
+        ["Customer", ctx.customerName],
+        ["As of", fmtDate(today)],
+        ["Open invoices", String(open.length)],
+      ],
+      columns: [{ header: "Invoice" }, { header: "Invoice date" }, { header: "Pay by" }, { header: "Total", numeric: true }, { header: "Paid", numeric: true }, { header: "Still to pay", numeric: true }, { header: "Days late", numeric: true }],
+      rows: open.map((i) => [i.invoiceNumber!, fmtDate(i.issueDate), fmtDate(i.dueDate), money(i.totalAmount, i.currency), money(new Decimal(i.paidAmount).plus(i.creditedAmount), i.currency), money(openOf(i), i.currency), String(daysLate(i.dueDate))]),
+      totals: [
+        ["Open invoices", money(totalOpen, currency)],
+        ...(ahead.gt(0) ? ([["Paid ahead, not yet matched to an invoice", `− ${money(ahead, currency)}`]] as [string, string][]) : []),
+        ["Still to pay", money(Decimal.max(totalOpen.minus(ahead), 0), currency)],
+      ],
+      notes: ["Paid invoices are not listed. If a payment you made is missing, send the proof of payment to your Bryel's Care sales representative."],
     };
   },
 };
@@ -199,4 +337,6 @@ function ensureBuiltIns() {
   const r = registry();
   if (!r.has("quotation")) r.set("quotation", quotationSource);
   if (!r.has("delivery_receipt")) r.set("delivery_receipt", deliveryReceiptSource);
+  if (!r.has("invoice")) r.set("invoice", invoiceSource);
+  if (!r.has("statement")) r.set("statement", statementSource);
 }

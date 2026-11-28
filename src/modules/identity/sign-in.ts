@@ -1,7 +1,7 @@
 import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { auditEvents, mfaSecrets, sessions, users } from "@/db/schema";
+import { auditEvents, mfaSecrets, portalUsers, sessions, users } from "@/db/schema";
 import type { AuthContext } from "@/lib/auth/context";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { type DeviceClass, type SessionRow, createSessionRecord, promoteMfaSession, rotateSessionToken, validateSessionToken } from "@/lib/auth/session-store";
@@ -18,18 +18,24 @@ let dummyHash: Promise<string> | null = null;
 export type SignInResult =
   | { kind: "ok"; token: string; session: SessionRow }
   | { kind: "mfa"; pendingToken: string; session: SessionRow }
-  | { kind: "failed"; message: string };
+  | { kind: "failed"; message: string; wrongDoor?: "portal" };
 
 const GENERIC = "Email or password is incorrect.";
+/** ADR-139: said only when the password is right for a customer portal account (no account enumeration). */
+export const CUSTOMER_ON_STAFF_PAGE = "This is a customer account. Customers sign in on the customer sign-in page: tap “Customer sign-in” below.";
 
 export async function signInWithPassword(input: { email: string; password: string; ip?: string | null; userAgent?: string | null; deviceClass?: DeviceClass }, now: Date = new Date()): Promise<SignInResult> {
   // Per-IP limits run once, in the sign-in action, against the shared store (src/lib/rate-limit limitLoginIp, ADR-038).
   const email = input.email.trim().toLowerCase();
   const [user] = await db.select().from(users).where(sql`lower(${users.email}) = ${email}`).limit(1);
   if (!user) {
-    // Same work as a real check so response time does not reveal whether the email exists.
+    // ADR-139: a customer who came to the staff page. One password check either way (the customer's hash, else the
+    // dummy), so the time does not reveal whether the email exists; nothing is counted, no session of either kind.
+    const [customer] = await db.select({ hash: portalUsers.passwordHash, status: portalUsers.status }).from(portalUsers).where(sql`lower(${portalUsers.email}) = ${email}`).limit(1);
     dummyHash ??= hashPassword("dummy-password-for-timing");
-    await verifyPassword(await dummyHash, input.password);
+    const real = !!customer && customer.hash.startsWith("$argon2");
+    const ok = await verifyPassword(real ? customer.hash : await dummyHash, input.password);
+    if (real && ok && customer.status !== "suspended") return { kind: "failed", message: CUSTOMER_ON_STAFF_PAGE, wrongDoor: "portal" };
     return { kind: "failed", message: GENERIC };
   }
   if (user.status === "locked") return { kind: "failed", message: "This account is locked. Ask a system administrator to unlock it." };

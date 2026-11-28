@@ -2,7 +2,7 @@ import "server-only";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import QRCode from "qrcode";
 import { db, type Tx } from "@/db/client";
-import { customerPortalTenants, customers, portalInvitations, portalUsers } from "@/db/schema";
+import { customerPortalTenants, customers, portalInvitations, portalUsers, users } from "@/db/schema";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { passwordProblem } from "@/lib/auth/password-policy";
 import { decryptSecret, encryptSecret, newTotpSecret, otpauthUri, verifyTotp } from "@/lib/auth/totp";
@@ -22,13 +22,15 @@ import { limitPortalUnauthenticated, portalActor, portalAudit } from "./support"
  * Answers never reveal whether an email has an account (one generic message, same work done).
  */
 const GENERIC = "Email or password is incorrect.";
+/** ADR-139: said only when the password is right for a Bryel's Care staff account (no account enumeration). */
+export const STAFF_ON_PORTAL_PAGE = "This is a Bryel's Care staff account. Staff sign in on the staff sign-in page: tap “Staff sign-in” below.";
 let dummyHash: Promise<string> | null = null;
 const dummy = () => (dummyHash ??= hashPassword("dummy-portal-password-for-timing"));
 
 export type PortalSignInResult =
   | { kind: "ok"; token: string; session: PortalSessionRow }
   | { kind: "mfa"; pendingToken: string; session: PortalSessionRow }
-  | { kind: "failed"; message: string; retryAfterSeconds?: number };
+  | { kind: "failed"; message: string; retryAfterSeconds?: number; wrongDoor?: "staff" };
 
 type PortalUserRow = typeof portalUsers.$inferSelect;
 
@@ -49,7 +51,16 @@ export async function signInPortal(input: { email: string; password: string; ip?
   const email = String(input.email ?? "").trim().toLowerCase().slice(0, 200);
   const password = String(input.password ?? "").slice(0, 256);
   const row = /^[^\s@]+@[^\s@]+$/.test(email) ? await findByEmail(email) : null;
-  if (!row || !row.u.passwordHash.startsWith("$argon2") || (row.u.status !== "active" && row.u.status !== "locked")) {
+  if (!row) {
+    // ADR-139: staff who came to the customer page. One password check either way (the staff hash, else the dummy);
+    // the staff account is never counted, locked or signed in from here.
+    const [staff] = /^[^\s@]+@[^\s@]+$/.test(email) ? await db.select({ hash: users.passwordHash, status: users.status }).from(users).where(sql`lower(${users.email}) = ${email}`).limit(1) : [];
+    const real = !!staff && staff.hash.startsWith("$argon2");
+    const ok = await verifyPassword(real ? staff.hash : await dummy(), password);
+    if (real && ok && staff.status === "active") return { kind: "failed", message: STAFF_ON_PORTAL_PAGE, wrongDoor: "staff" };
+    return { kind: "failed", message: GENERIC };
+  }
+  if (!row.u.passwordHash.startsWith("$argon2") || (row.u.status !== "active" && row.u.status !== "locked")) {
     await verifyPassword(row?.u.passwordHash.startsWith("$argon2") ? row.u.passwordHash : await dummy(), password);
     return { kind: "failed", message: GENERIC };
   }
