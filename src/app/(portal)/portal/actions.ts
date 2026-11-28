@@ -39,8 +39,11 @@ async function originOk() {
   return !(process.env.APP_ORIGIN && origin && origin !== process.env.APP_ORIGIN);
 }
 
-async function finish(r: PortalSignInResult): Promise<ActionState> {
-  if (r.kind === "failed") return { ok: false, message: r.message };
+/** ADR-139: a refused sign-in keeps the typed email (React empties the form after an action). */
+export type SignInState = (ActionState & { email?: string }) | null;
+
+async function finish(r: PortalSignInResult, email?: string): Promise<SignInState> {
+  if (r.kind === "failed") return { ok: false, message: r.message, email };
   if (r.kind === "mfa") {
     await setPortalMfaCookie(r.pendingToken, r.session.expiresAt);
     redirect("/portal/sign-in/verify");
@@ -49,15 +52,15 @@ async function finish(r: PortalSignInResult): Promise<ActionState> {
   redirect("/portal");
 }
 
-export async function portalSignIn(_: ActionState, fd: FormData): Promise<ActionState> {
+export async function portalSignIn(_: SignInState, fd: FormData): Promise<SignInState> {
   if (!(await originOk())) return { ok: false, message: "Request origin not allowed." };
   const email = String(fd.get("email") ?? "");
   const password = String(fd.get("password") ?? "");
-  if (!email.trim() || !password) return { ok: false, message: "Enter your email and password." };
+  if (!email.trim() || !password) return { ok: false, message: "Type your email and your password.", email: email.slice(0, 200) };
   const h = await headers();
   const r = await signInPortal({ email, password, ip: clientIp(h), userAgent: h.get("user-agent") });
   if (r.kind === "failed" && r.retryAfterSeconds) logger.warn("portal sign-in rate limited", { module: "portal", command: "portal.session.sign_in", outcome: "rate_limited" });
-  return finish(r);
+  return finish(r, email.slice(0, 200));
 }
 
 /** "Sign in as …" for demo portal accounts (demo mode only; the service checks both rules again). */
@@ -181,7 +184,7 @@ export async function portalConfirmTotp(_: ActionState, fd: FormData): Promise<A
     return toActionState(e);
   }
   refreshCurrentPage();
-  return { ok: true, message: "Two-step sign-in is on. Next time you sign in, enter the code from your app." };
+  return { ok: true, message: "The extra code is on. Next time you sign in, type the code from your app." };
 }
 
 export async function portalDisableTotp(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -192,5 +195,5 @@ export async function portalDisableTotp(_: ActionState, fd: FormData): Promise<A
     return toActionState(e);
   }
   refreshCurrentPage();
-  return { ok: true, message: "Two-step sign-in is off." };
+  return { ok: true, message: "The extra sign-in code is off." };
 }

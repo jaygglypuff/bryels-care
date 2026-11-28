@@ -9,6 +9,7 @@ import {
   invitePortalUser,
   removePortalCatalogItem,
   resendPortalInvitation,
+  sendPortalPasswordLink,
   setPortalCatalogMode,
   setPortalTenantStatus,
   type PortalDelivery,
@@ -20,12 +21,13 @@ const done = (message: string): ActionState => {
   refreshCurrentPage();
   return { ok: true, message };
 };
+// ADR-139: say what really happened to the email; when it did not go out, give the link to pass on by hand.
 const deliveryText = (d: PortalDelivery, who: string) =>
   d.status === "sent"
-    ? `Invitation emailed to ${who}. The link works once and expires after the invitation lifetime (72 hours by default).`
+    ? `Email sent to ${who}. The link works once, for 3 days (72 hours). They choose a password, then sign in at Customer sign-in.`
     : d.status === "captured"
-      ? `Development email outbox: the invitation to ${who} was captured, not sent. Link (works once): ${d.manualLink}`
-      : `The email could not be sent (${d.status === "failed" ? "the provider refused it" : "email is not set up"}). Pass this link to ${who} yourself (it works once): ${d.manualLink}`;
+      ? `Test email box: the email to ${who} was kept, not sent. Send them this link yourself (it works once, for 3 days): ${d.manualLink}`
+      : `The email could not be sent (${d.status === "failed" ? "the email service refused it" : "email is not set up"}). Send ${who} this link yourself, for example by message (it works once, for 3 days): ${d.manualLink}`;
 
 export async function enablePortalAction(_: ActionState, fd: FormData): Promise<ActionState> {
   try {
@@ -91,6 +93,10 @@ export async function portalUserCommandAction(_: ActionState, fd: FormData): Pro
     if (command === "resend") {
       const d = await resendPortalInvitation(ctx, id);
       return done(deliveryText(d, s(fd, "email") || "the person"));
+    }
+    if (command === "password_link") {
+      const d = await sendPortalPasswordLink(ctx, id);
+      return done(`Their old password no longer works and they were signed out. ${deliveryText(d, s(fd, "email") || "the person")}`);
     }
     if (command !== "suspend" && command !== "reactivate" && command !== "unlock" && command !== "reset_mfa") return { ok: false, message: "Unknown command." };
     await changePortalUser(ctx, id, command, s(fd, "reason") || null);

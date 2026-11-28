@@ -239,20 +239,26 @@ async function issueInvitation(tx: Tx, ctx: AuthContext, u: { id: string; tenant
   return { token, invitation: inv };
 }
 
-async function sendPortalInvitation(ctx: AuthContext, p: { to: string; displayName: string; customerName: string; token: string; expiresAt: Date }): Promise<PortalDelivery> {
+async function sendPortalInvitation(ctx: AuthContext, p: { to: string; displayName: string; customerName: string; token: string; expiresAt: Date; reset?: boolean }): Promise<PortalDelivery> {
   const link = portalInvitationLink(p.token);
+  // ADR-139: Manila time in the email (the customers' clock), and the sign-in page named for the next time.
+  const until = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(p.expiresAt);
   const r = await sendEmail({
     organizationId: ctx.organizationId,
     to: p.to,
     template: "portal.invitation",
-    subject: "Your Bryel's Care customer portal access",
+    subject: p.reset ? "Choose a new password for the Bryel's Care customer portal" : "Your Bryel's Care customer portal access",
     text: [
       `Hello ${p.displayName},`,
       "",
-      `Bryel's Care has opened customer portal access for ${p.customerName}. In the portal you can see your approved products and prices, place and follow orders and download your delivery receipts and quotations.`,
-      "Open this link to choose your password. It works once and expires on " + p.expiresAt.toISOString().slice(0, 16).replace("T", " ") + " UTC:",
+      p.reset
+        ? `Bryel's Care sent you a link to choose a new password for the customer portal of ${p.customerName}. Your old password no longer works.`
+        : `Bryel's Care has opened the customer portal for ${p.customerName}. There you order at your agreed prices, see where your orders are, and get your delivery receipts, invoices and statements.`,
+      `Open this link to choose your password. It works once, until ${until} (Philippine time):`,
       "",
       link,
+      "",
+      `After that, sign in at ${appUrl("/portal/sign-in")} with this email and your password.`,
       "",
       "If you did not expect this, ignore this email.",
     ].join("\n"),
@@ -311,6 +317,32 @@ export async function resendPortalInvitation(ctx: AuthContext, portalUserId: str
     return { u, token, invitation, customerName: c.name };
   });
   return sendPortalInvitation(ctx, { to: out.u.email, displayName: out.u.displayName, customerName: out.customerName, token: out.token, expiresAt: out.invitation.expiresAt });
+}
+
+/**
+ * ADR-139: a customer forgot the password (there is no self-service reset yet, A-W4E-07). Staff send a password link:
+ * active or locked → invited (state machine), the old password stops working at once, every portal session ends,
+ * open links are withdrawn, and a new single-use link (invitation lifetime) lets the person choose a new password.
+ * Two-step sign-in stays as it was (reset it separately). Suspended people get no link: reactivate them first.
+ */
+export async function sendPortalPasswordLink(ctx: AuthContext, portalUserId: string, now: Date = new Date()): Promise<PortalDelivery> {
+  ctx.require("sales.portal_user.admin");
+  await assertStepUp(ctx, "send a password link", now);
+  const out = await db.transaction(async (tx) => {
+    const { u, t } = await lockPortalUser(tx, ctx, portalUserId);
+    ctx.requireAt("sales.portal_user.admin", t.siteId);
+    if (t.status !== "active") throw new DomainError("state", "Portal access for this customer is paused. Resume it first.");
+    if (u.status === "invited") throw new DomainError("state", "This person has not set a password yet: use “Send a new link”.");
+    if (u.status === "suspended") throw new DomainError("state", "This portal account is suspended. Reactivate it first, then send a password link.");
+    assertPortalUserTransition(u.status, "invited");
+    await tx.update(portalUsers).set({ status: "invited", passwordHash: "!", failedLoginCount: 0, statusReason: "Password link sent by Bryel's Care", updatedAt: now }).where(eq(portalUsers.id, u.id));
+    const revoked = await revokePortalUserSessions(tx, u.id, "password link sent by Bryel's Care", { now });
+    const { token, invitation } = await issueInvitation(tx, ctx, u, now);
+    await audit(tx, ctx, { action: "sales.portal_user.password_link_sent", entityType: "portal_user", entityId: u.id, entityNumber: u.email, siteId: t.siteId, before: { status: u.status }, after: { status: "invited", invitationId: invitation.id, expiresAt: invitation.expiresAt, sessionsRevoked: revoked } });
+    const [c] = await tx.select({ name: customers.name }).from(customers).where(eq(customers.id, t.customerId)).limit(1);
+    return { u, token, invitation, customerName: c.name };
+  });
+  return sendPortalInvitation(ctx, { to: out.u.email, displayName: out.u.displayName, customerName: out.customerName, token: out.token, expiresAt: out.invitation.expiresAt, reset: true });
 }
 
 type UserCommand = "suspend" | "reactivate" | "unlock" | "reset_mfa";

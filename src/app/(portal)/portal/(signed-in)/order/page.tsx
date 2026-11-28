@@ -1,16 +1,17 @@
 import { DomainError } from "@/lib/errors";
 import { manilaToday } from "@/modules/sales";
-import { portalAddresses, portalCatalogue, reorderCart, requirePortalContext } from "@/modules/portal";
+import { portalCatalogue, portalDeliveryChoices, reorderCart, requirePortalContext } from "@/modules/portal";
 import { EmptyState, LinkButton, PageHeader } from "@/ui/core";
+import { Callout } from "@/ui/kit";
 import { Banner } from "@/ui/status";
 import { OrderForm } from "./order-form";
 
 export const metadata = { title: "Place an order" };
 
 /**
- * Place an order (US-8-02): the approved catalogue with the customer's prices; `?from=<order>` prefills
- * the quantities of an earlier order (reorder from history) at today's prices. The server prices every
- * line again from the approved price lists; nothing typed here can change a price.
+ * Place an order (US-8-02, ADR-139 words): the customer's products with the agreed prices, minimums and the usual
+ * days to get ready; `?from=<order>` fills in the quantities of an earlier order (order the same again) at today's
+ * prices. The server prices every line again from the approved prices; nothing typed here can change a price.
  */
 export default async function PortalOrderPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
   const ctx = await requirePortalContext();
@@ -18,14 +19,14 @@ export default async function PortalOrderPage({ searchParams }: { searchParams: 
     return (
       <>
         <PageHeader title="Place an order" />
-        <Banner tone="info" title="Your portal account can view orders but not place them">
-          Ask your Bryel&apos;s Care sales representative if you should be able to order here.
+        <Banner tone="info" title="Your access lets you see orders, not place them" action={<LinkButton href="/portal/orders" variant="secondary">See my orders</LinkButton>}>
+          Only the buyers of {ctx.customerName} can place orders here. Ask your Bryel&apos;s Care sales contact if you should be able to order.
         </Banner>
       </>
     );
   }
   const { from } = await searchParams;
-  const [catalogue, addresses] = await Promise.all([portalCatalogue(ctx), portalAddresses(ctx)]);
+  const [catalogue, delivery] = await Promise.all([portalCatalogue(ctx), portalDeliveryChoices(ctx)]);
   let prefill: Awaited<ReturnType<typeof reorderCart>> | null = null;
   let prefillMissing = false;
   if (from) {
@@ -38,7 +39,10 @@ export default async function PortalOrderPage({ searchParams }: { searchParams: 
   }
   return (
     <>
-      <PageHeader title={prefill ? `Reorder ${prefill.fromOrderNumber}` : "Place an order"} subtitle="Your approved products at your agreed prices. Bryel's Care confirms every order; some need a review first." />
+      <PageHeader
+        title={prefill ? `Order the same as ${prefill.fromOrderNumber}` : "Place an order"}
+        subtitle={prefill ? "The amounts of that order are filled in at today's prices. Change what you need, then send it." : "Type how many pieces you need. Your agreed prices are already there."}
+      />
       {prefillMissing && (
         <div className="mb-4">
           <Banner tone="warn" title="That order could not be found">Start a new order below.</Banner>
@@ -46,22 +50,28 @@ export default async function PortalOrderPage({ searchParams }: { searchParams: 
       )}
       {prefill && prefill.unavailable.length > 0 && (
         <div className="mb-4">
-          <Banner tone="warn" title="Some products are no longer in your catalogue">
-            {prefill.unavailable.map((u) => `${u.sku} ${u.name}`).join(", ")}. Contact your sales representative about them.
+          <Banner tone="warn" title="Some products of that order cannot be ordered here now">
+            {prefill.unavailable.map((u) => u.name).join(", ")}. Ask your Bryel&apos;s Care sales contact about them.
           </Banner>
         </div>
       )}
       {catalogue.length === 0 ? (
-        <EmptyState title="Your catalogue is empty" action={<LinkButton href="/portal" variant="secondary">Back to home</LinkButton>}>
-          No products are approved for ordering in the portal yet. Your Bryel&apos;s Care sales representative sets up your catalogue and prices.
+        <EmptyState title="No products to order yet" action={<LinkButton href="/portal" variant="secondary">Back to home</LinkButton>}>
+          Bryel&apos;s Care has not set up your products and prices here yet. Ask your sales contact; until then, order by message or phone as usual.
         </EmptyState>
       ) : (
-        <OrderForm
-          catalogue={catalogue}
-          addresses={addresses}
-          today={manilaToday()}
-          prefill={prefill ? Object.fromEntries(prefill.lines.map((l) => [l.productId, l.qty])) : {}}
-        />
+        <>
+          <Callout tone="info" label="How it works">
+            1. Type the number of pieces. 2. Choose the day you need them. 3. Tap <span className="font-semibold">Place order</span>. Bryel&apos;s Care checks it and you see it under My orders.
+          </Callout>
+          <OrderForm
+            catalogue={catalogue}
+            addresses={delivery.addresses}
+            fallbackAddress={delivery.fallbackText}
+            today={manilaToday()}
+            prefill={prefill ? Object.fromEntries(prefill.lines.map((l) => [l.productId, l.qty])) : {}}
+          />
+        </>
       )}
     </>
   );

@@ -20,7 +20,7 @@ import { isUuid } from "./support";
  * delivery receipts (`portal.document.view`). Finance registers `invoice` (and statements) with
  * `registerPortalDocumentSource` when invoices exist (Phase 6); nothing else changes.
  */
-export type PortalDocumentSummary = { kind: string; id: string; number: string; title: string; date: Date | string | null; statusLabel: string | null; reference: string | null; href: string };
+export type PortalDocumentSummary = { kind: string; id: string; number: string; title: string; date: Date | string | null; statusLabel: string | null; reference: string | null; href: string; /** Money shown in lists (invoice total, statement still to pay). */ amountText?: string | null };
 
 export type PortalDocumentView = {
   kind: string;
@@ -205,7 +205,7 @@ const deliveryReceiptSource: PortalDocumentSource = {
 const INVOICE_VISIBLE = ["issued", "partially_paid", "paid", "closed"] as const;
 const INVOICE_LABEL: Record<string, string> = { issued: "To pay", partially_paid: "Partly paid", paid: "Paid", closed: "Paid" };
 const OPEN_INVOICE = ["issued", "partially_paid"] as const;
-const COPY_NOTE = "This is a copy for your records. The official invoice is the one Bryel's Care gave you. Questions about it? Contact your Bryel's Care sales representative.";
+const COPY_NOTE = "This is a copy for your records. The official invoice is the one Bryel's Care gave you. Questions about it? Contact your Bryel's Care sales contact.";
 const openOf = (i: { totalAmount: string; paidAmount: string; creditedAmount: string }) => new Decimal(i.totalAmount).minus(i.paidAmount).minus(i.creditedAmount);
 
 const invoiceSource: PortalDocumentSource = {
@@ -228,7 +228,8 @@ const invoiceSource: PortalDocumentSource = {
         title: `Invoice ${r.i.invoiceNumber}`,
         date: r.i.issueDate,
         statusLabel: INVOICE_LABEL[r.i.status] ?? null,
-        reference: `order ${r.orderNumber} · ${money(r.i.totalAmount, r.i.currency)}${OPEN_INVOICE.includes(r.i.status as (typeof OPEN_INVOICE)[number]) ? ` · pay by ${fmtDate(r.i.dueDate)}` : ""}`,
+        reference: `order ${r.orderNumber}${OPEN_INVOICE.includes(r.i.status as (typeof OPEN_INVOICE)[number]) ? ` · pay by ${fmtDate(r.i.dueDate)}` : ""}`,
+        amountText: money(r.i.totalAmount, r.i.currency),
         href: portalDocumentHref("invoice", r.i.id),
       }));
   },
@@ -290,7 +291,7 @@ const statementSource: PortalDocumentSource = {
     const open = posted.filter((r) => OPEN_INVOICE.includes(r.i.status as (typeof OPEN_INVOICE)[number]));
     const total = open.reduce((s, r) => s.plus(openOf(r.i)), new Decimal(0));
     const currency = posted[0].i.currency;
-    return [{ kind: "statement", id: ctx.customerId, number: "SOA", title: "Statement of account", date: new Date(), statusLabel: open.length ? "Open" : "Nothing to pay", reference: `today · still to pay ${money(total, currency)}`, href: portalDocumentHref("statement", ctx.customerId) }];
+    return [{ kind: "statement", id: ctx.customerId, number: "SOA", title: "Statement of account", date: new Date(), statusLabel: open.length ? "Open" : "Nothing to pay", reference: "as of today", amountText: money(total, currency), href: portalDocumentHref("statement", ctx.customerId) }];
   },
   async view(ctx, id) {
     if (id !== ctx.customerId) return null;
@@ -328,7 +329,7 @@ const statementSource: PortalDocumentSource = {
         ...(ahead.gt(0) ? ([["Paid ahead, not yet matched to an invoice", `− ${money(ahead, currency)}`]] as [string, string][]) : []),
         ["Still to pay", money(Decimal.max(totalOpen.minus(ahead), 0), currency)],
       ],
-      notes: ["Paid invoices are not listed. If a payment you made is missing, send the proof of payment to your Bryel's Care sales representative."],
+      notes: ["Paid invoices are not listed. If a payment you made is missing, send the proof of payment to your Bryel's Care sales contact."],
     };
   },
 };

@@ -16,10 +16,14 @@ async function originOk() {
   return !(process.env.APP_ORIGIN && origin && origin !== process.env.APP_ORIGIN);
 }
 
-export async function signIn(_: ActionState, formData: FormData): Promise<ActionState> {
+/** ADR-139: a refused sign-in keeps the typed email (React empties the form after an action). */
+export type SignInState = (ActionState & { email?: string }) | null;
+
+export async function signIn(_: SignInState, formData: FormData): Promise<SignInState> {
   if (!(await originOk())) return { ok: false, message: "Request origin not allowed." };
+  const typed = String(formData.get("email") ?? "").slice(0, 200);
   const parsed = Schema.safeParse({ email: formData.get("email"), password: formData.get("password") });
-  if (!parsed.success) return { ok: false, message: "Enter your email and password." };
+  if (!parsed.success) return { ok: false, message: "Enter your email and password.", email: typed };
   const h = await headers();
   // US-1-25 AC3 / docs/security.md §3.3: per-IP sign-in limits in the shared store (setting platform.rate_limits).
   const limited = await limitLoginIp(limiterClientIp(h));
@@ -33,7 +37,7 @@ export async function signIn(_: ActionState, formData: FormData): Promise<Action
     userAgent: h.get("user-agent"),
     deviceClass: formData.get("sharedDevice") === "on" ? "shared" : "standard",
   });
-  if (r.kind === "failed") return { ok: false, message: r.message };
+  if (r.kind === "failed") return { ok: false, message: r.message, email: typed };
   if (r.kind === "mfa") {
     await setMfaCookie(r.pendingToken, r.session.expiresAt);
     redirect("/sign-in/verify");

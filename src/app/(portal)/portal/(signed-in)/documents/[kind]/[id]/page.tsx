@@ -28,6 +28,7 @@ export default async function PortalDocumentPage({ params }: { params: Promise<{
         <LinkButton href="/portal/documents" variant="secondary">All documents</LinkButton>
         <PrintButton />
       </div>
+      <p className="no-print -mt-2 mb-4 text-right text-[12.5px] text-fg-2">To keep a file: tap Print or save as PDF, then choose “Save as PDF”.</p>
       <Card className="print:shadow-none">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
           <div>

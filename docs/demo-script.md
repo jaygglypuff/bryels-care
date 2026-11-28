@@ -45,6 +45,19 @@ waits for its materials, a supplier delivery waits on the dock, and a customer w
 
 The plant is **North Fields Plant**. There is only this one plant in the small demo.
 
+**Customers (ADR-139).** Customers sign in on their own page: **Customer sign-in** under the staff sign-in form
+(or `/portal/sign-in`). Same password **demo1234**; on the customer page **Try the demo** signs them in with one tap.
+
+| Customer sign-in as | Person (fictional) | Customer | May |
+|---|---|---|---|
+| `portal.islaspa@` | Marco Tan | Isla Spa Supplies | order and see (Buyer) |
+| `portal.islaspa.viewer@` | Lorna Cruz | Isla Spa Supplies | see only (Viewer) |
+| `portal.luntian@` | Bea Ramos | Luntian Wellness Stores | order and see (Buyer) |
+| `portal.luntian.viewer@` | Tess Aquino | Luntian Wellness Stores | see only (Viewer) |
+
+Ivy Garcia (`portal.islaspa.new@`, Isla Spa) is invited but has not set a password: sign in as Dino, open the
+customer Isla Spa, **Customer portal (online ordering)** › **Send a new link**, and open the link it shows.
+
 ### 1.2 Start fresh (always do this before presenting)
 
 Sign in as `owner@`, open **Reset demo data** in the green bar, type `RESET` and confirm. It takes
@@ -158,6 +171,15 @@ so they change from month to month.
 ### Scene 8: The owner sees what happened (1 min). `owner@`
 
 1. Back to Home. The numbers moved: the lotion passed, the soap order moved on.
+
+### Scene 9: The customer orders online (2 min). Customer sign-in as `portal.islaspa@` (phone size is best)
+
+1. On the staff sign-in page tap **Customer sign-in**, then Marco Tan under **Try the demo**.
+2. Home shows Isla Spa's orders. **My orders** › the lotion order: where it is and what happens next. After the
+   invoice of the story is saved, **Documents** has the delivery receipt, the invoice and the statement.
+3. **Order**: type 96 lotion (the lower price from 96 shows), choose a day, **Place order**. The order page says it
+   was sent and whether it is confirmed.
+4. Sign out. Sign in as Lorna Cruz: she sees the same orders and papers but has no **Order** button.
 
 ---
 

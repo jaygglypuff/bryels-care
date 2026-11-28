@@ -19,9 +19,9 @@ export function PortalFrame({ children, below }: { children: ReactNode; below?: 
           <p className="text-[13px] font-semibold uppercase tracking-[0.18em] text-white/75">Customer portal</p>
           <p className="mt-2 font-display text-title-lg">Your products, prices, orders and delivery papers in one place.</p>
           <ul className="mt-6 grid gap-2 text-[14px] text-white/85">
-            <li>• Order from your approved catalogue at your agreed prices</li>
-            <li>• Follow every order from review to delivery</li>
-            <li>• Download your delivery receipts and quotations</li>
+            <li>• Order your products at your agreed prices</li>
+            <li>• See where every order is, from checking to delivery</li>
+            <li>• Get your delivery receipts, invoices and statements</li>
           </ul>
         </div>
         <p className="relative mt-10 text-[12px] text-white/60">Bryel&apos;s Care Corporation · for customers of Bryel&apos;s Care</p>

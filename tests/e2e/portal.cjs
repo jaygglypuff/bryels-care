@@ -56,14 +56,14 @@ async function portalOneClick(page, name) {
     await sp.screenshot({ path: path.join(SHOTS, 'portal-staff-demo-panel.png'), fullPage: true });
     await link.click();
     await sp.waitForURL('**/portal/sign-in?email=*');
-    assert((await sp.getByLabel('Email').inputValue()) === 'portal.mabuhay@bryels-care.test', 'email prefilled');
+    assert((await sp.getByLabel('Your email').inputValue()) === 'portal.mabuhay@bryels-care.test', 'email prefilled');
     log('staff demo panel links to the portal sign-in with the email prefilled');
     await s1.close();
 
     // 2. Joy (Mabuhay, buyer) on a 390 px phone: home, order, tracking, documents, reorder.
     const { context: c1, page: p } = await newPage(browser, { width: 390, height: 844 });
     await portalOneClick(p, 'Joy Castillo');
-    assert(await p.getByRole('heading', { name: /Hello, Joy/ }).isVisible(), 'portal home');
+    assert(await p.getByRole('heading', { name: 'Mabuhay Pharmacy Group' }).isVisible(), 'portal home');
     await noSideScroll(p, 'home');
     await p.screenshot({ path: path.join(SHOTS, 'portal-home-390.png'), fullPage: true });
     await p.getByRole('navigation', { name: 'Customer portal' }).getByRole('link', { name: 'Order', exact: true }).click();
@@ -71,9 +71,9 @@ async function portalOneClick(page, name) {
     assert(await p.getByText('ACS-135').first().isVisible(), 'catalogue shows ACS-135');
     assert(await p.getByText('PHP 72.50').first().isVisible(), 'contract price shown');
     await noSideScroll(p, 'order form');
-    await p.getByLabel(/Quantity of .*/).first().fill('480');
-    await p.getByLabel('Deliver by').fill(inDays(10));
-    await p.getByLabel('Your PO number (optional)').fill('MPG-PO-E2E');
+    await p.getByLabel(/Pieces of .*/).first().fill('480');
+    await p.getByLabel('The day you need it').fill(inDays(10));
+    await p.getByLabel('Your PO number (if you use one)').fill('MPG-PO-E2E');
     await p.screenshot({ path: path.join(SHOTS, 'portal-order-390.png'), fullPage: true });
     await p.getByRole('button', { name: 'Place order' }).click();
     await p.waitForURL('**/portal/orders/*?placed=1', { timeout: 30000 });
@@ -86,9 +86,9 @@ async function portalOneClick(page, name) {
     await p.screenshot({ path: path.join(SHOTS, 'portal-order-placed-390.png'), fullPage: true });
     log('Joy placed an order on a phone; confirmed by the internal rules');
 
-    await p.getByRole('link', { name: 'Reorder' }).first().click();
+    await p.getByRole('link', { name: 'Order the same again' }).first().click();
     await p.waitForURL('**/portal/order?from=*');
-    assert((await p.getByLabel(/Quantity of .*/).first().inputValue()) === '480', 'reorder prefilled');
+    assert((await p.getByLabel(/Pieces of .*/).first().inputValue()) === '480', 'reorder prefilled');
     log('reorder prefills the quantities');
 
     await p.goto(BASE + '/portal/documents');
@@ -107,8 +107,8 @@ async function portalOneClick(page, name) {
     const { context: c2, page: q } = await newPage(browser);
     await portalOneClick(q, 'Carla Dizon');
     await q.goto(BASE + '/portal/order');
-    await q.getByLabel(/Quantity of .*GBS|Quantity of .*/).first().fill('48');
-    await q.getByLabel('Deliver by').fill(inDays(8));
+    await q.getByLabel(/Pieces of .*/).first().fill('48');
+    await q.getByLabel('The day you need it').fill(inDays(8));
     await q.getByRole('button', { name: 'Place order' }).click();
     await q.waitForURL('**/portal/orders/*?placed=1', { timeout: 30000 });
     assert(await q.getByText('Under review').first().isVisible(), 'credit hold order is under review');
@@ -145,10 +145,10 @@ async function portalOneClick(page, name) {
     await st.getByRole('link', { name: 'Mabuhay Pharmacy Group' }).first().click();
     // Customers is a split view: the list opens the customer panel; portal access is on the customer page ("See everything").
     await st.getByRole('link', { name: 'See everything' }).click();
-    await st.getByRole('heading', { name: 'Portal access' }).waitFor({ timeout: 20000 });
+    await st.getByRole('heading', { name: 'Customer portal (online ordering)' }).waitFor({ timeout: 20000 });
     assert(await st.getByText('portal.mabuhay@bryels-care.test').isVisible(), 'portal users listed');
     assert(await st.getByText(/link valid until/).first().isVisible(), 'open invitation shown with its expiry');
-    await st.getByRole('heading', { name: 'Portal access' }).scrollIntoViewIfNeeded();
+    await st.getByRole('heading', { name: 'Customer portal (online ordering)' }).scrollIntoViewIfNeeded();
     await st.screenshot({ path: path.join(SHOTS, 'portal-staff-panel.png'), fullPage: true });
     log('staff panel lists the portal users; portal API 401 with the staff cookie');
     await s2.close();

@@ -1,0 +1,81 @@
+---
+key: portal.customer
+title: The customer portal, step by step
+version: 1
+updated_at: 2026-11-28
+sop: none (customer guide, ADR-139; Sales reviews the words with a real customer before go-live)
+---
+
+The customer portal is a website for the customers of Bryel's Care. Here you order your products at your agreed prices, see where each order is, and get your papers: delivery receipts, invoices and the statement of account.
+
+## The first time
+
+1. Bryel's Care sends you an email with a link. Open it. The link works once and for 3 days.
+2. Choose your password: at least 12 letters or numbers. A short sentence is easy to remember.
+3. Tap **Set password and continue**. You are back on the sign-in page.
+4. Type your email and the password you chose. Tap **Sign in**.
+
+The link did not work, or no email came? Ask your Bryel's Care sales contact to send you a new link.
+
+## Sign in
+
+1. Open the customer sign-in page (**Customer sign-in** on the Bryel's Care sign-in page).
+2. Type your email and your password. Tap **Sign in**.
+3. If you turned on the extra sign-in code, type the 6 numbers from the code app on your phone.
+
+Staff of Bryel's Care sign in on the staff page, not here. A customer account does not work on the staff page.
+
+## Place an order
+
+1. Tap **Order**.
+2. For each product, type how many pieces you need. **+** and **−** add or take away one box.
+3. Look at the price. Some products cost less from a number of pieces; the form says so. It also says your minimum and how many days the product usually needs.
+4. Choose **the day you need it**. The form also shows where the goods go. Another address? Write it in the note.
+5. Type your PO number if you use one.
+6. Check the list under **Check and send**. Tap **Place order** once.
+7. The order page opens. It says if the order is confirmed or if Bryel's Care is still checking it.
+
+Only buyers can order. If you see "Your access lets you see orders, not place them", ask your Bryel's Care sales contact for Buyer access.
+
+## Order the same again
+
+1. Open an earlier order (**My orders**), or tap **Order the same again** on Home.
+2. The amounts of that order are filled in, at today's prices. Change what you need.
+3. Choose the day and tap **Place order**.
+
+## Where is my order?
+
+**My orders** lists every order: the ones you placed here and the ones our sales team entered for you. Open one to see:
+
+- where it is: Received, Confirmed, Being prepared, On its way;
+- what happens next;
+- the products, prices and total;
+- the delivery receipt when the goods leave our warehouse, and the invoice after that.
+
+"Under review" means Bryel's Care is checking the order before it is confirmed. You do not need to do anything.
+
+## Papers
+
+1. Tap **Documents**.
+2. Choose a kind at the top: delivery receipts, invoices, statements, quotations.
+3. Open one. Tap **Print or save as PDF**. To keep a file, choose "Save as PDF".
+
+The invoice here is a copy for your records. The **statement of account** shows the invoices still to pay and how many days late they are.
+
+## Your account
+
+- **Your account** (your name at the top) shows your access: Buyer (can order) or Viewer (can see, cannot order).
+- Change your password there. Your other devices are signed out.
+- You can turn on an **extra sign-in code** from a phone app for more safety.
+- To give a colleague access, or to close yours, ask your Bryel's Care sales contact.
+
+## Sign out
+
+Tap **Sign out** at the top right. On a shared computer, always sign out. The portal also signs you out after 30 minutes without use.
+
+## Something went wrong
+
+- **"Email or password is incorrect."** Check the email. Type the password again. After 5 wrong tries the account locks; Bryel's Care unlocks it.
+- **"This is a Bryel's Care staff account."** You are on the customer page with a staff account. Use **Staff sign-in**.
+- **"This link has expired"** or **"already used"**. Ask for a new link.
+- **"Order not found"** or **"Document not found"**. The order or paper is not one of your company's.

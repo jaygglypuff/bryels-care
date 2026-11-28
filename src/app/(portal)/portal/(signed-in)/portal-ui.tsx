@@ -1,9 +1,10 @@
-import Link from "next/link";
-import { portalStatusTone } from "@/modules/portal";
+import type { ReactNode } from "react";
+import { portalStatusTone, type PortalOrderRow } from "@/modules/portal";
 import { fmtDate } from "@/lib/qty";
 import { Chip } from "@/ui/status";
+import { CellMeta, DataTable, MobileRow } from "@/ui/kit";
 
-/** Customer-facing order status (icon-free chip with words; never colour alone). */
+/** Customer-facing order status (a square badge with words; never colour alone). */
 export function PortalStatus({ status, label }: { status: string; label: string }) {
   return <Chip tone={portalStatusTone(status)}>{label}</Chip>;
 }
@@ -18,30 +19,50 @@ export function pcs(qty: string) {
   return `${qty.replace(/\B(?=(\d{3})+(?!\d))/g, ",")} pcs`;
 }
 
-/** Stacked order cards for phones and tables alike (no horizontal scrolling at 390 px). */
-export function OrderCards({ orders }: { orders: { id: string; orderNumber: string; status: string; statusLabel: string; placedAt: Date; requestedDeliveryOn: string | null; customerPoNumber: string | null; totalAmount: string; currency: string; lineCount: number }[] }) {
+/**
+ * The customer's orders (ADR-136 list pattern, ADR-139): a table on a computer (order, placed, deliver by, status,
+ * total; the whole row opens the order), one row per order on a phone (no sideways scroll at 390 px).
+ */
+export function OrderList({ orders, label = "Your orders", footer }: { orders: PortalOrderRow[]; label?: string; footer?: ReactNode }) {
+  const href = (o: PortalOrderRow) => `/portal/orders/${o.id}`;
   return (
-    <ul className="flex flex-col gap-2">
-      {orders.map((o) => (
-        <li key={o.id}>
-          <Link href={`/portal/orders/${o.id}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-[8px] border border-line bg-surface px-4 py-3 transition-colors hover:border-[var(--brand-300)] hover:bg-[var(--lime-50)]">
-            <span className="min-w-0">
-              <span className="block font-semibold text-fg">{o.orderNumber}</span>
-              <span className="block text-[12px] text-muted">
-                Placed {fmtDate(o.placedAt)} · {o.lineCount} line{o.lineCount === 1 ? "" : "s"}
-                {o.customerPoNumber ? ` · PO ${o.customerPoNumber}` : ""}
-              </span>
-            </span>
-            <span className="flex items-center gap-3">
-              <span className="text-right text-[13px] tabular">
-                <span className="block font-medium">{money(o.totalAmount, o.currency)}</span>
-                <span className="block text-[11.5px] text-muted">deliver {fmtDate(o.requestedDeliveryOn)}</span>
-              </span>
-              <PortalStatus status={o.status} label={o.statusLabel} />
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
+      <DataTable
+        rows={orders}
+        label={label}
+        rowKey={(o) => o.id}
+        rowHref={href}
+        rowTestId="portal-order-row"
+        minWidth={560}
+        footer={footer}
+        columns={[
+          {
+            key: "order",
+            header: "Order",
+            primary: true,
+            cell: (o) => (
+              <>
+                {o.orderNumber}
+                <CellMeta>
+                  {o.lineCount} product{o.lineCount === 1 ? "" : "s"}
+                  {o.customerPoNumber ? ` · your PO ${o.customerPoNumber}` : ""}
+                </CellMeta>
+              </>
+            ),
+          },
+          { key: "placed", header: "Placed", cell: (o) => <>{fmtDate(o.placedAt)}<CellMeta>{o.fromPortal ? "by you here" : "by our sales team"}</CellMeta></> },
+          { key: "deliver", header: "Deliver by", cell: (o) => fmtDate(o.requestedDeliveryOn) },
+          { key: "status", header: "Status", cell: (o) => <PortalStatus status={o.status} label={o.statusLabel} /> },
+          { key: "total", header: "Total", align: "right", cell: (o) => money(o.totalAmount, o.currency) },
+        ]}
+        mobile={(o) => (
+          <MobileRow
+            href={href(o)}
+            title={o.orderNumber}
+            status={<PortalStatus status={o.status} label={o.statusLabel} />}
+            meta={`Placed ${fmtDate(o.placedAt)} · deliver by ${fmtDate(o.requestedDeliveryOn)}`}
+            aside={money(o.totalAmount, o.currency)}
+          />
+        )}
+      />
   );
 }

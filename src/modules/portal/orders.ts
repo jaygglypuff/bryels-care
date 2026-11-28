@@ -98,7 +98,7 @@ function parseInput(raw: PortalOrderInput) {
 /** Checks quantities and the catalogue; returns the lines W3D will price (no browser price ever travels). */
 async function checkLines(ctx: PortalAuthContext, lines: { productId: string; qty: string }[], catalogue: PortalCatalogItem[]) {
   const [maxLines, maxQty] = await Promise.all([getSetting(db, ctx.organizationId, "portal.order.max_lines"), getSetting(db, ctx.organizationId, "portal.order.max_qty_per_line")]);
-  if (lines.length > maxLines) throw new DomainError("validation", `An order from the portal can have at most ${maxLines} lines. Split it, or ask your sales representative.`, { field: "lines" });
+  if (lines.length > maxLines) throw new DomainError("validation", `An order from the portal can have at most ${maxLines} lines. Split it, or ask your Bryel's Care sales contact.`, { field: "lines" });
   const byId = new Map(catalogue.map((c) => [c.productId, c]));
   const seen = new Set<string>();
   const fieldErrors: Record<string, string> = {};
@@ -140,7 +140,7 @@ export async function placePortalOrder(ctx: PortalAuthContext, raw: PortalOrderI
     // W4B tax: a configured sales tax code without a reviewed rate refuses every order (A-W4B-09). The customer
     // gets a plain message, not the staff instruction about Finance → Tax configuration.
     if (e instanceof DomainError && (e.details as { code?: string } | undefined)?.code === "TAX_CONFIG_MISSING") {
-      throw new DomainError("validation", "Online ordering is paused while Bryel's Care updates its price settings. Please try again later or contact your Bryel's Care sales representative.", { code: "TAX_CONFIG_MISSING" });
+      throw new DomainError("validation", "Online ordering is paused while Bryel's Care updates its price settings. Please try again later or contact your Bryel's Care sales contact.", { code: "TAX_CONFIG_MISSING" });
     }
     throw e;
   });

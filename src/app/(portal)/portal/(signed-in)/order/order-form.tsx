@@ -1,14 +1,22 @@
 "use client";
 import Decimal from "decimal.js";
+import { Minus, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { PortalCatalogItem } from "@/modules/portal";
-import { Card, CardTitle, Field, Input, Select, Textarea, cx } from "@/ui/core";
+import { Field, Input, Select, Textarea, cx } from "@/ui/core";
 import { FormMessage, SubmitButton, useInPlaceAction } from "@/ui/form";
+import { Panel } from "@/ui/kit";
 import { portalPlaceOrder } from "../../actions";
 
 type Address = { id: string; label: string; text: string; isDefault: boolean };
 
 const fmt = (d: Decimal, currency: string) => `${currency} ${d.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
+const dateWords = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-PH", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+const addDays = (iso: string, n: number) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
 
 function priceFor(item: PortalCatalogItem, qty: Decimal): Decimal | null {
   const hit = [...item.priceBreaks].reverse().find((b) => new Decimal(b.minQty).lte(qty));
@@ -16,37 +24,45 @@ function priceFor(item: PortalCatalogItem, qty: Decimal): Decimal | null {
 }
 
 /**
- * The order form (ADR-043 pattern: `useInPlaceAction` adds the idempotency key, so a double tap or a
- * retry places one order; the server action redirects to the new order). The estimate is shown with
- * decimal arithmetic for the customer's information only — the server prices the order.
+ * The order form (ADR-043 pattern: `useInPlaceAction` adds the idempotency key, so a double tap or a retry places one
+ * order; the server action opens the new order). ADR-139: each product says its price, lower prices from a number of
+ * pieces, the minimum and the usual days to get ready, with − / + buttons a box at a time; the summary lists what is in
+ * the order, where it goes and what happens next. The estimate uses decimal arithmetic for the customer's information
+ * only — the server prices the order.
  */
-export function OrderForm({ catalogue, addresses, today, prefill }: { catalogue: PortalCatalogItem[]; addresses: Address[]; today: string; prefill: Record<string, string> }) {
+export function OrderForm({ catalogue, addresses, fallbackAddress, today, prefill }: { catalogue: PortalCatalogItem[]; addresses: Address[]; fallbackAddress: string | null; today: string; prefill: Record<string, string> }) {
   const [state, action] = useInPlaceAction(portalPlaceOrder);
   const [qty, setQty] = useState<Record<string, string>>(prefill);
   const fe = state?.fieldErrors ?? {};
   const currency = catalogue[0]?.currency ?? "PHP";
-  const { total, count } = useMemo(() => {
-    let t = new Decimal(0);
-    let n = 0;
+  const chosen = useMemo(() => {
+    const out: { item: PortalCatalogItem; q: Decimal; unit: Decimal | null }[] = [];
     for (const item of catalogue) {
       const raw = (qty[item.productId] ?? "").trim();
-      if (!/^\d+$/.test(raw) || raw === "0") continue;
+      if (!/^\d+$/.test(raw) || /^0+$/.test(raw)) continue;
       const q = new Decimal(raw);
-      const p = priceFor(item, q);
-      if (p) t = t.plus(p.times(q));
-      n += 1;
+      out.push({ item, q, unit: priceFor(item, q) });
     }
-    return { total: t, count: n };
+    return out;
   }, [qty, catalogue]);
+  const total = chosen.reduce((t, c) => (c.unit ? t.plus(c.unit.times(c.q)) : t), new Decimal(0));
+  const leadDays = chosen.reduce((m, c) => Math.max(m, c.item.leadTimeDays ?? 0), 0);
+  const earliest = leadDays > 0 ? addDays(today, leadDays) : today;
   const defaultAddress = addresses.find((a) => a.isDefault)?.id ?? addresses[0]?.id ?? "";
   // Controlled, so a refused order keeps what was typed (React resets uncontrolled fields after an action).
   const [head, setHead] = useState({ requestedDeliveryOn: "", shipToAddressId: defaultAddress, customerPoNumber: "", note: "" });
   const bind = (k: keyof typeof head) => ({ name: k, value: head[k], onChange: (e: { target: { value: string } }) => setHead((h) => ({ ...h, [k]: e.target.value })) });
+  const step = (item: PortalCatalogItem, dir: 1 | -1) => {
+    const box = Math.max(1, item.unitsPerBox || 1);
+    const now = Number((qty[item.productId] ?? "").trim() || "0");
+    const next = dir > 0 ? (Math.floor(now / box) + 1) * box : Math.max(0, (Math.ceil(now / box) - 1) * box);
+    setQty((s) => ({ ...s, [item.productId]: next ? String(next) : "" }));
+  };
+  const early = head.requestedDeliveryOn && head.requestedDeliveryOn < earliest;
 
   return (
     <form action={action} className="grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr]">
-      <Card>
-        <CardTitle>Products</CardTitle>
+      <Panel title="1. How many pieces?" flush>
         <ul className="flex flex-col divide-y divide-line">
           {catalogue.map((item, i) => {
             const raw = (qty[item.productId] ?? "").trim();
@@ -54,51 +70,69 @@ export function OrderForm({ catalogue, addresses, today, prefill }: { catalogue:
             const unit = q && q.gt(0) ? priceFor(item, q) : null;
             const belowMoq = q && q.gt(0) && item.moq && q.lt(item.moq);
             const err = fe[`lines.${i}.qty`] ?? fe[`lines.${i}.productId`];
+            const box = item.unitsPerBox || 0;
             return (
-              <li key={item.productId} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <li key={item.productId} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start sm:justify-between" data-testid="portal-product">
                 <input type="hidden" name={`lines.${i}.productId`} value={item.productId} />
                 <div className="min-w-0">
-                  <p className="font-medium text-fg">{item.name}</p>
-                  <p className="text-[12px] text-muted">
-                    <span className="font-mono">{item.sku}</span>
-                    {item.customerItemCode ? ` · your code ${item.customerItemCode}` : ""} · {item.unitsPerBox} pcs per box
+                  <p className="text-[15px] font-medium text-fg">{item.name}</p>
+                  <p className="text-[12.5px] text-fg-2">
+                    Code {item.sku}
+                    {item.customerItemCode ? ` · your code ${item.customerItemCode}` : ""}
+                    {box ? ` · ${box} pcs in a box` : ""}
                   </p>
-                  <p className="mt-0.5 text-[12.5px] text-fg-2">
-                    {item.priceBreaks.map((b, k) => (
-                      <span key={b.minQty} className={cx(k > 0 && "ml-2")}>
-                        {new Decimal(b.minQty).gt(0) ? `from ${b.minQty} pcs ` : ""}
-                        <span className="font-semibold">{fmt(new Decimal(b.unitAmount), item.currency)}</span>
-                        {k === 0 ? " / pc" : ""}
+                  <p className="mt-1 text-[14px] text-fg">
+                    <span className="font-semibold">{fmt(new Decimal(item.priceBreaks[0]?.unitAmount ?? "0"), item.currency)}</span> a piece
+                    {item.priceBreaks.slice(1).map((b) => (
+                      <span key={b.minQty} className="block text-[13px] text-fg-2">
+                        {fmt(new Decimal(b.unitAmount), item.currency)} a piece when you order {b.minQty} or more
                       </span>
                     ))}
                   </p>
                   {(item.moq || item.leadTimeDays) && (
-                    <p className="text-[11.5px] text-muted">
-                      {item.moq ? `Minimum order ${item.moq} pcs` : ""}
+                    <p className="mt-0.5 text-[13px] text-fg-2">
+                      {item.moq ? `Your minimum: ${item.moq} pcs` : ""}
                       {item.moq && item.leadTimeDays ? " · " : ""}
-                      {item.leadTimeDays ? `lead time ${item.leadTimeDays} days` : ""}
+                      {item.leadTimeDays ? `Usually ready in ${item.leadTimeDays} days` : ""}
                     </p>
                   )}
                 </div>
-                <div className="flex shrink-0 flex-col items-stretch gap-1 sm:w-[150px]">
-                  <label htmlFor={`qty-${i}`} className="sr-only">
-                    Quantity of {item.name} in pieces
+                <div className="flex shrink-0 flex-col items-stretch gap-1 sm:w-[190px]">
+                  <label htmlFor={`qty-${i}`} className="text-[12.5px] font-medium text-fg-2">
+                    Pieces of {item.name}
                   </label>
-                  <Input
-                    id={`qty-${i}`}
-                    name={`lines.${i}.qty`}
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    placeholder="0 pcs"
-                    value={qty[item.productId] ?? ""}
-                    onChange={(e) => setQty((s) => ({ ...s, [item.productId]: e.target.value.replace(/[^0-9]/g, "") }))}
-                    aria-invalid={err ? true : undefined}
-                    aria-describedby={err ? `qty-${i}-err` : undefined}
-                  />
-                  {unit && q && <p className="text-right text-[11.5px] text-muted tabular">{fmt(unit.times(q), item.currency)}</p>}
-                  {belowMoq && !err && <p className="text-[11.5px] text-[var(--warn-fg)]">Below your minimum of {item.moq} pcs</p>}
+                  <div className="flex items-stretch gap-1">
+                    <button type="button" onClick={() => step(item, -1)} aria-label={`Fewer ${item.name}${box ? ` (one box less)` : ""}`} className="flex min-h-[44px] w-11 shrink-0 items-center justify-center rounded-[6px] border border-line-strong bg-surface text-fg hover:bg-surface-2">
+                      <Minus size={16} aria-hidden />
+                    </button>
+                    <Input
+                      id={`qty-${i}`}
+                      name={`lines.${i}.qty`}
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      placeholder="0"
+                      className="min-w-0 text-center tabular"
+                      value={qty[item.productId] ?? ""}
+                      onChange={(e) => setQty((s) => ({ ...s, [item.productId]: e.target.value.replace(/[^0-9]/g, "").slice(0, 7) }))}
+                      aria-invalid={err ? true : undefined}
+                      aria-describedby={err ? `qty-${i}-err` : belowMoq ? `qty-${i}-moq` : undefined}
+                    />
+                    <button type="button" onClick={() => step(item, 1)} aria-label={`More ${item.name}${box ? ` (one box more)` : ""}`} className="flex min-h-[44px] w-11 shrink-0 items-center justify-center rounded-[6px] border border-line-strong bg-surface text-fg hover:bg-surface-2">
+                      <Plus size={16} aria-hidden />
+                    </button>
+                  </div>
+                  {unit && q && (
+                    <p className="text-right text-[12.5px] text-fg-2 tabular">
+                      {fmt(unit, item.currency)} × {q.toString()} = <span className="font-medium text-fg">{fmt(unit.times(q), item.currency)}</span>
+                    </p>
+                  )}
+                  {belowMoq && !err && (
+                    <p id={`qty-${i}-moq`} className="text-[12.5px] text-[var(--warn-fg)]">
+                      Less than your minimum of {item.moq} pcs. You can still send it; Bryel&apos;s Care may call you about it.
+                    </p>
+                  )}
                   {err && (
-                    <p id={`qty-${i}-err`} className="text-[11.5px] text-[var(--bad-fg)]">
+                    <p id={`qty-${i}-err`} role="alert" className="text-[12.5px] text-[var(--bad-fg)]">
                       {err}
                     </p>
                   )}
@@ -107,15 +141,15 @@ export function OrderForm({ catalogue, addresses, today, prefill }: { catalogue:
             );
           })}
         </ul>
-      </Card>
+      </Panel>
       <div className="flex min-w-0 flex-col gap-4">
-        <Card>
-          <CardTitle>Delivery</CardTitle>
+        <Panel title="2. When and where?">
           <div className="flex flex-col gap-3">
-            <Field label="Deliver by" htmlFor="requestedDeliveryOn" error={fe.requestedDeliveryOn}>
+            <Field label="The day you need it" htmlFor="requestedDeliveryOn" error={fe.requestedDeliveryOn} hint={leadDays ? `These products are usually ready in ${leadDays} days: ${dateWords(earliest)} or later.` : "Today or later."}>
               <Input id="requestedDeliveryOn" type="date" min={today} required {...bind("requestedDeliveryOn")} />
             </Field>
-            {addresses.length > 0 && (
+            {early && <p className="-mt-1 text-[12.5px] text-[var(--warn-fg)]">That is sooner than usual. You can still send it; Bryel&apos;s Care tells you if the day cannot be met.</p>}
+            {addresses.length > 0 ? (
               <Field label="Deliver to" htmlFor="shipToAddressId" error={fe.shipToAddressId}>
                 <Select id="shipToAddressId" {...bind("shipToAddressId")}>
                   {addresses.map((a) => (
@@ -125,29 +159,53 @@ export function OrderForm({ catalogue, addresses, today, prefill }: { catalogue:
                   ))}
                 </Select>
               </Field>
+            ) : (
+              <div className="text-[13px]">
+                <p className="font-medium text-fg">Deliver to</p>
+                <p className="text-fg-2" data-testid="portal-deliver-to">
+                  {fallbackAddress ?? "Bryel's Care calls you to agree the address."}
+                </p>
+                {fallbackAddress && <p className="mt-0.5 text-[12.5px] text-muted">Another address? Write it in the note below.</p>}
+              </div>
             )}
-            <Field label="Your PO number (optional)" htmlFor="customerPoNumber" error={fe.customerPoNumber}>
+            <Field label="Your PO number (if you use one)" htmlFor="customerPoNumber" error={fe.customerPoNumber}>
               <Input id="customerPoNumber" maxLength={60} autoComplete="off" {...bind("customerPoNumber")} />
             </Field>
-            <Field label="Note to Bryel's Care (optional)" htmlFor="note" error={fe.note}>
+            <Field label="Note to Bryel's Care (if any)" htmlFor="note" error={fe.note}>
               <Textarea id="note" maxLength={500} rows={3} {...bind("note")} />
             </Field>
           </div>
-        </Card>
-        <Card className="lg:sticky lg:top-4">
-          <CardTitle>Summary</CardTitle>
-          <p className="text-[13px] text-muted">
-            {count} product{count === 1 ? "" : "s"} · estimated before tax
+        </Panel>
+        <Panel title="3. Check and send" className="lg:sticky lg:top-4" testId="portal-summary">
+          {chosen.length === 0 ? (
+            <p className="text-[13px] text-fg-2">Nothing yet. Type how many pieces you need on the left (on a phone: above).</p>
+          ) : (
+            <ul className="mb-2 flex flex-col gap-1 text-[13px]">
+              {chosen.map((c) => (
+                <li key={c.item.productId} className="flex justify-between gap-2">
+                  <span className="min-w-0">
+                    {c.q.toString()} × {c.item.name}
+                  </span>
+                  <span className="shrink-0 tabular">{c.unit ? fmt(c.unit.times(c.q), c.item.currency) : "—"}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="flex items-baseline justify-between border-t border-line pt-2 text-[13px] text-fg-2">
+            <span>Total before tax</span>
+            <span className={cx("font-display text-stat tabular", chosen.length ? "text-fg" : "text-muted")}>{fmt(total, currency)}</span>
           </p>
-          <p className="mt-1 font-display text-stat tabular">{fmt(total, currency)}</p>
-          <p className="mb-3 mt-1 text-[12px] text-muted">Prices come from your approved price list. Bryel&apos;s Care checks every order; you see its status under My orders.</p>
+          <p className="mb-3 mt-1 text-[12.5px] text-fg-2">This is an estimate from your agreed prices. The order page shows the final amount.</p>
           <FormMessage state={state} />
           <div className="mt-3">
-            <SubmitButton size="lg" variant="cta" className="w-full" pendingText="Sending your order…" disabled={count === 0}>
+            <SubmitButton size="lg" variant="cta" className="w-full" pendingText="Sending your order…" disabled={chosen.length === 0}>
               Place order
             </SubmitButton>
           </div>
-        </Card>
+          <p className="mt-3 text-[12.5px] text-fg-2">
+            <span className="font-semibold text-fg">What happens next:</span> Bryel&apos;s Care checks your order. Most orders are confirmed at once; some wait for a check. You see it under My orders.
+          </p>
+        </Panel>
       </div>
     </form>
   );

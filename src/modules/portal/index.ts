@@ -45,6 +45,7 @@ export {
   portalInvitationLink,
   removePortalCatalogItem,
   resendPortalInvitation,
+  sendPortalPasswordLink,
   setPortalCatalogMode,
   setPortalTenantStatus,
   type PortalAccessView,

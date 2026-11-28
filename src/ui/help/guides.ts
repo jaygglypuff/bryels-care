@@ -63,6 +63,9 @@ export const GUIDE_FILES: Record<string, string> = {
   "masterdata.lists": "lists.md",
   // ADR-137: writing a recipe: ways of adding an ingredient, packs and mL, custom steps, templates
   "masterdata.recipe": "recipe.md",
+  // ADR-139: the customer portal, for the customer's people (/portal/help) and for staff giving access (customer page)
+  "portal.customer": "customer-portal.md",
+  "sales.portal_access": "portal-access.md",
 };
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");

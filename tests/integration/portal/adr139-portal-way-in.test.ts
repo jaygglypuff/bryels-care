@@ -17,7 +17,9 @@ import { validateSessionToken } from "@/lib/auth/session-store";
 import { signInWithPassword } from "@/modules/identity";
 import {
   buildPortalContext,
+  changePortalUser,
   getPortalAccess,
+  sendPortalPasswordLink,
   getPortalDocument,
   getPortalOrder,
   invitePortalUser,
@@ -187,6 +189,36 @@ describe("viewer, delivery address and the owner", () => {
     expect(v.users?.map((u) => u.email)).toContain("portal.mabuhay@bryels-care.test");
     expect("canAdminUsers" in v && v.canAdminUsers).toBe(false);
     await expectCode(invitePortalUser(w.owner, w.mabuhayTenantId, { email: "portal.owner.try@bryels-care.test", displayName: "Owner Try", portalRole: "portal_buyer" }), "forbidden");
+  });
+
+  it("a forgotten password: the portal admin sends a password link; the old password stops, the link sets a new one", async () => {
+    const email = "portal.salon@bryels-care.test";
+    const u = await portalUserByEmail(email);
+    const { token: oldToken } = await portalSignIn(email);
+    // Only sales.portal_user.admin at the tenant's site, with a fresh step-up.
+    await expectCode(sendPortalPasswordLink(w.salesNoReauth, u.id), "forbidden");
+    await expectCode(sendPortalPasswordLink(w.owner, u.id), "forbidden");
+    await expectCode(sendPortalPasswordLink(w.portalAdminRvs, u.id), "not_found");
+    await expectCode(sendPortalPasswordLink(w.portalAdminNoReauth, u.id), "reauth_required");
+    const prev = process.env.EMAIL_PROVIDER;
+    process.env.EMAIL_PROVIDER = "outbox";
+    try {
+      const d = await sendPortalPasswordLink(w.portalAdmin, u.id);
+      expect(d.status).toBe("captured");
+      expect(d.manualLink).toMatch(/\/portal\/invite#token=/);
+    } finally {
+      process.env.EMAIL_PROVIDER = prev;
+    }
+    const after = await portalUserByEmail(email);
+    expect(after.status).toBe("invited");
+    expect(await buildPortalContext(oldToken)).toBeNull(); // signed out everywhere
+    expect((await signInPortal({ email, password: "demo1234", ip: nextIp() })).kind).toBe("failed");
+    const { acceptAndSignIn } = await import("../../support/w4e");
+    const { ctx } = await acceptAndSignIn(email, "a brand new sentence 2026");
+    expect(ctx.customerId).toBe(w.salonId);
+    // A suspended person gets no link (reactivate first).
+    await changePortalUser(w.portalAdmin, u.id, "suspend", "Left the company (test)");
+    await expectCode(sendPortalPasswordLink(w.portalAdmin, u.id), "state");
   });
 
   it("a suspended portal user's session ends at once (the context is null)", async () => {

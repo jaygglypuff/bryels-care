@@ -43,7 +43,7 @@ export function PortalInviteForm() {
     return (
       <Card>
         <h1 className="font-display text-title">{info.state === "expired" ? "This link has expired" : info.state === "used" ? "This link was already used" : "This link is not valid"}</h1>
-        <p className="mt-2 text-[13px] text-muted">Invitation links work once and for a limited time. Ask your Bryel&apos;s Care sales representative to send a new one.</p>
+        <p className="mt-2 text-[13px] text-muted">Invitation links work once and for a limited time. Ask your Bryel&apos;s Care sales contact to send a new one.</p>
         <Link href="/portal/sign-in" className="mt-4 inline-block text-[14px] font-medium text-primary-text hover:underline">
           Go to the portal sign-in
         </Link>

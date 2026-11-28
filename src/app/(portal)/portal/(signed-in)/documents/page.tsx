@@ -1,52 +1,64 @@
-import Link from "next/link";
 import { fmtDate } from "@/lib/qty";
-import { listPortalDocuments, portalDocumentKinds, requirePortalContext } from "@/modules/portal";
-import { EmptyState, PageHeader, cx } from "@/ui/core";
+import { listPortalDocuments, portalDocumentKinds, requirePortalContext, type PortalDocumentSummary } from "@/modules/portal";
+import { EmptyState, PageHeader } from "@/ui/core";
+import { CellMeta, DataTable, MobileRow, Tabs } from "@/ui/kit";
 import { Chip } from "@/ui/status";
 
 export const metadata = { title: "Documents" };
 
-/** The customer's own documents (US-8-02): quotations and delivery receipts; invoices once finance adds them. */
+const EMPTY: Record<string, string> = {
+  "": "Your papers show here: the delivery receipt when an order leaves our warehouse, the invoice after that, the statement of account once there is an invoice, and quotations our sales team sends you.",
+  delivery_receipt: "A delivery receipt shows here when an order leaves our warehouse.",
+  invoice: "An invoice shows here after a delivery, once Bryel's Care has made it.",
+  statement: "The statement of account shows here once you have an invoice.",
+  quotation: "Quotations show here when our sales team sends you one.",
+};
+
+/** The customer's own documents (US-8-02, ADR-139): delivery receipts, invoices, the statement of account, quotations. */
 export default async function PortalDocumentsPage({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
   const ctx = await requirePortalContext();
   const { kind } = await searchParams;
   const kinds = portalDocumentKinds();
-  const active = kinds.some((k) => k.kind === kind) ? kind : undefined;
-  const docs = await listPortalDocuments(ctx, { kind: active });
+  const active = kinds.some((k) => k.kind === kind) ? kind! : "";
+  const all = await listPortalDocuments(ctx);
+  const docs = active ? all.filter((d) => d.kind === active) : all;
+  const count = (k: string) => all.filter((d) => d.kind === k).length;
   return (
     <>
-      <PageHeader title="Documents" subtitle={`${ctx.customerName} · customer copies you can view and print`} />
-      <div className="mb-4 flex flex-wrap gap-1.5" role="group" aria-label="Filter documents">
-        {[{ kind: undefined as string | undefined, label: "All" }, ...kinds].map((k) => (
-          <Link
-            key={k.kind ?? "all"}
-            href={k.kind ? `/portal/documents?kind=${k.kind}` : "/portal/documents"}
-            aria-current={active === k.kind ? "page" : undefined}
-            className={cx("rounded-[6px] border px-3.5 py-1.5 text-[13px] font-medium", active === k.kind ? "border-transparent bg-[var(--brand-600)] text-white" : "border-line bg-surface text-fg-2 hover:bg-[var(--lime-100)]")}
-          >
-            {k.label}
-          </Link>
-        ))}
-      </div>
+      <PageHeader title="Documents" subtitle={`Papers of ${ctx.customerName}. Open one to read it, print it or save it as a PDF.`} />
+      <Tabs
+        label="Kinds of document"
+        className="mb-4"
+        active={active}
+        items={[{ key: "", label: "All", href: "/portal/documents", count: all.length }, ...kinds.map((k) => ({ key: k.kind, label: k.label, href: `/portal/documents?kind=${k.kind}`, count: count(k.kind) }))]}
+      />
       {docs.length === 0 ? (
-        <EmptyState title="No documents yet">Delivery receipts appear here when an order is dispatched, quotations when our sales team sends you one.</EmptyState>
+        <EmptyState title="No documents yet">{EMPTY[active] ?? EMPTY[""]}</EmptyState>
       ) : (
-        <ul className="flex flex-col gap-2">
-          {docs.map((d) => (
-            <li key={`${d.kind}:${d.id}`}>
-              <Link href={d.href} className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-line bg-surface px-4 py-3 hover:border-[var(--brand-300)] hover:bg-[var(--lime-50)]">
-                <span className="min-w-0">
-                  <span className="block font-semibold">{d.title}</span>
-                  <span className="block text-[12px] text-muted">
-                    {fmtDate(d.date)}
-                    {d.reference ? ` · ${d.reference}` : ""}
-                  </span>
-                </span>
-                {d.statusLabel && <Chip tone="neu">{d.statusLabel}</Chip>}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <DataTable<PortalDocumentSummary>
+          rows={docs}
+          label="Documents"
+          rowKey={(d) => `${d.kind}:${d.id}`}
+          rowHref={(d) => d.href}
+          rowTestId="portal-document-row"
+          minWidth={520}
+          footer={`${docs.length} document${docs.length === 1 ? "" : "s"}`}
+          columns={[
+            { key: "title", header: "Document", primary: true, cell: (d) => <>{d.title}{d.reference && <CellMeta>{d.reference}</CellMeta>}</> },
+            { key: "date", header: "Date", cell: (d) => fmtDate(d.date) },
+            { key: "status", header: "Status", cell: (d) => (d.statusLabel ? <Chip tone={d.statusLabel === "To pay" || d.statusLabel === "Open" ? "warn" : "neu"}>{d.statusLabel}</Chip> : null) },
+            { key: "amount", header: "Amount", align: "right", cell: (d) => d.amountText ?? "" },
+          ]}
+          mobile={(d) => (
+            <MobileRow
+              href={d.href}
+              title={d.title}
+              status={d.statusLabel ? <Chip tone={d.statusLabel === "To pay" || d.statusLabel === "Open" ? "warn" : "neu"}>{d.statusLabel}</Chip> : undefined}
+              meta={[fmtDate(d.date), d.reference].filter(Boolean).join(" · ")}
+              aside={d.amountText ?? undefined}
+            />
+          )}
+        />
       )}
     </>
   );

@@ -10,7 +10,7 @@ const MODES: [string, string][] = [
   ["curated", "Only the products chosen below (each must have an approved price)"],
 ];
 
-function Toggle({ label, children, variant = "secondary" }: { label: string; children: React.ReactNode; variant?: "secondary" | "ghost" }) {
+function Toggle({ label, children, variant = "secondary" }: { label: string; children: React.ReactNode; variant?: "primary" | "secondary" | "ghost" }) {
   const [open, setOpen] = useState(false);
   return open ? (
     <div className="mt-2 rounded-[8px] border border-line p-3">
@@ -113,7 +113,7 @@ export function CatalogItemRemove({ tenantId, productId, sku }: { tenantId: stri
 
 export function InvitePortalUserForm({ tenantId }: { tenantId: string }) {
   return (
-    <Toggle label="Invite a person of this customer">
+    <Toggle label="Invite a person of this customer" variant="primary">
       <ActionForm action={invitePortalUserAction} hidden={{ tenantId }} submit="Send invitation" pending="Sending…">
         {(fe) => (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -136,7 +136,7 @@ export function InvitePortalUserForm({ tenantId }: { tenantId: string }) {
   );
 }
 
-export function PortalUserCommand({ portalUserId, email, command, label, needsReason, variant = "ghost", confirm }: { portalUserId: string; email: string; command: "resend" | "suspend" | "reactivate" | "unlock" | "reset_mfa"; label: string; needsReason?: boolean; variant?: "ghost" | "secondary" | "danger"; confirm?: string }) {
+export function PortalUserCommand({ portalUserId, email, command, label, needsReason, variant = "ghost", confirm }: { portalUserId: string; email: string; command: "resend" | "password_link" | "suspend" | "reactivate" | "unlock" | "reset_mfa"; label: string; needsReason?: boolean; variant?: "ghost" | "secondary" | "danger"; confirm?: string }) {
   if (!needsReason) return <ActionForm action={portalUserCommandAction} hidden={{ portalUserId, command, email }} submit={label} pending="…" variant={variant} size="sm" confirm={confirm} className="inline-flex flex-col gap-1" messageBelow />;
   return (
     <Toggle label={label} variant="ghost">

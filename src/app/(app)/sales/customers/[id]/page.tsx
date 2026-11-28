@@ -107,6 +107,8 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
               {canQuote && c.status !== "prospect" && <LinkButton href={`/sales/quotations/new?customer=${c.id}`} variant="secondary">Make a price offer</LinkButton>}
               {canOrder && c.status === "prospect" && <LinkButton href={`/sales/new?customer=${c.id}`} variant="secondary">New order</LinkButton>}
               {ctx.can("sales.price_list.edit") && <LinkButton href={`/sales/price-lists/new?customer=${c.id}`} variant="secondary">Set prices for this customer</LinkButton>}
+              {/* ADR-139: the way to the customer's online access (invite people, who has access). */}
+              {(ctx.can("sales.portal_user.view") || ctx.can("sales.portal_catalog.view")) && <LinkButton href="#portal-access" variant="secondary">Online ordering access (customer portal)</LinkButton>}
               {statusOptions.length > 0 && <StatusForm customerId={c.id} options={statusOptions} />}
               {canDelete && (
                 <div>

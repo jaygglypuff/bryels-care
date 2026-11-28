@@ -271,7 +271,9 @@ describe("sessions: idle, absolute, revocation, suspension", () => {
 
   it("statemachine.portal_user: the transition table", () => {
     expect(canPortalUserTransition("invited", "active")).toBe(true);
-    expect(canPortalUserTransition("active", "invited")).toBe(false);
+    // ADR-139: a forgotten password — staff send a password link (active or locked → invited); never from suspended to active by a link.
+    expect(canPortalUserTransition("active", "invited")).toBe(true);
+    expect(canPortalUserTransition("invited", "locked")).toBe(false);
     expect(canPortalUserTransition("locked", "active")).toBe(true);
     for (const to of Object.values(PORTAL_USER_TRANSITIONS).flat()) expect(Object.keys(PORTAL_USER_TRANSITIONS)).toContain(to);
   });

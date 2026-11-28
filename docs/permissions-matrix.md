@@ -803,7 +803,7 @@ at their site.
 | over_shipment | a* | – | a | – | – | – | – | – | – | – | – | – | – |
 | delivery_receipt | v x* | – | v c x | – | – | v c x | – | – | v x | v x | – | v x* | portal only |
 | customer_return | v a* | – | v a p | – | – | v c s | v a | – | v c s | v | – | v* | – |
-| portal_user | – | v m* | – | – | – | – | – | – | v m | – | – | v* | – |
+| portal_user | v (ADR-139) | v m* | v m* (ADR-071) | – | – | – | – | – | v (ADR-071) | – | – | v* | – |
 | portal_catalog | v* | – | – | – | – | – | – | – | v m | – | – | v* | – |
 
 As built (Wave 3 W3E, `src/lib/permissions.ts` block "Wave 3 W3E"): the strings of the rows above
@@ -1214,6 +1214,12 @@ AU v* (both); `sales.portal_user.admin` is R, so every staff change needs step-u
 holder privileged (shorter sessions, TOTP after the grace period). Orders: A-W4E-01. Documents: one link
 function `portalDocumentHref(kind, id)` and a source registry (`registerPortalDocumentSource`);
 quotation and delivery receipt are built in, invoices register with finance.
+
+**ADR-139 (2026-11-28).** Built-in document sources `invoice` (posted only) and `statement` (today's open items),
+both `portal.document.view`. `owner_director` gains `sales.portal_user.view` (OD v for portal_user; admin unchanged,
+the owner override of ADR-091 still applies). New staff command "Send a password link" (`sales.portal_user.admin`,
+R, step-up; portal_user active/locked → invited). Both sign-in pages show the other door; a sign-in with the right
+password at the wrong door is told which page to use, never signed in.
 
 ## 8. Test requirements
 

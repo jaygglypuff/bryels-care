@@ -37,7 +37,7 @@ export function TotpEnrolForm() {
           <FormMessage state={begin} />
           <div>
             <SubmitButton variant="secondary" pendingText="Preparing…">
-              Set up two-step sign-in
+              Turn on the extra code
             </SubmitButton>
           </div>
         </form>
@@ -65,7 +65,7 @@ export function TotpEnrolForm() {
 
 export function TotpDisableForm() {
   return (
-    <ActionForm action={portalDisableTotp} submit="Turn off" pending="Checking…" variant="secondary" confirm="Turn off two-step sign-in?">
+    <ActionForm action={portalDisableTotp} submit="Turn off" pending="Checking…" variant="secondary" confirm="Turn off the extra sign-in code?">
       {(fe) => (
         <Field label="Current 6-digit code" htmlFor="totpOff" error={fe.code}>
           <Input id="totpOff" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required className="font-mono tracking-[.2em]" />

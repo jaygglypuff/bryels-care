@@ -6,7 +6,7 @@ import { Banner } from "@/ui/status";
 export default function PortalSegmentError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <Banner tone="bad" title="This page could not be loaded" action={<Button variant="secondary" onClick={reset}>Try again</Button>}>
-      Nothing was changed. If this keeps happening, contact your Bryel&apos;s Care sales representative.
+      Nothing was changed. If this keeps happening, contact your Bryel&apos;s Care sales contact.
     </Banner>
   );
 }

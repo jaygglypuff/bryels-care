@@ -1,82 +1,126 @@
 import Link from "next/link";
 import { fmtDate } from "@/lib/qty";
-import { listPortalDocuments, listPortalOrders, requirePortalContext } from "@/modules/portal";
-import { Card, CardTitle, EmptyState, Kpi, LinkButton, PageHeader } from "@/ui/core";
-import { OrderCards } from "./portal-ui";
+import { PORTAL_ROLE_BUNDLES, listPortalDocuments, listPortalOrders, requirePortalContext } from "@/modules/portal";
+import { EmptyState, LinkButton, PageHeader } from "@/ui/core";
+import { Callout, KpiTile, Panel, PanelLink, PanelRow } from "@/ui/kit";
+import { PortalStatus, money } from "./portal-ui";
 
 export const metadata = { title: "Customer portal" };
 
 const OPEN = new Set(["draft", "submitted", "pending_approval", "confirmed", "allocated", "picking", "packed", "partially_shipped"]);
 const REVIEW = new Set(["draft", "submitted", "pending_approval"]);
 
-/** Portal home: what is open, what is under review, the latest orders and documents. */
+/**
+ * Portal home (ADR-139): who is signed in and what they may do, three tiles (open orders, being checked, still to pay),
+ * how ordering works in three steps, the latest orders and papers. A viewer is told plainly that ordering is for the
+ * buyers of the company.
+ */
 export default async function PortalHome() {
   const ctx = await requirePortalContext();
+  const canOrder = ctx.can("portal.order.create") && ctx.can("portal.catalog.view");
   const orders = ctx.can("portal.order.view") ? await listPortalOrders(ctx, { limit: 50 }) : [];
   const allDocs = ctx.can("portal.document.view") || ctx.can("portal.quote.view") ? await listPortalDocuments(ctx) : [];
-  const docs = allDocs.slice(0, 4);
+  const docs = allDocs.filter((d) => d.kind !== "statement").slice(0, 5);
+  const statement = allDocs.find((d) => d.kind === "statement");
   const open = orders.filter((o) => OPEN.has(o.status));
   const review = orders.filter((o) => REVIEW.has(o.status));
-  const last = orders[0];
+  const last = orders.find((o) => o.lineCount > 0);
+  const role = PORTAL_ROLE_BUNDLES[ctx.portalRole];
   return (
     <>
       <PageHeader
-        title={`Hello, ${ctx.displayName.split(" ")[0]}`}
-        subtitle={`${ctx.customerName} · customer portal`}
+        title={ctx.customerName}
+        subtitle={`Signed in as ${ctx.displayName} · ${canOrder ? "you can order and see everything" : "you can see orders and papers (you cannot order)"}`}
         actions={
-          ctx.can("portal.order.create") ? (
+          canOrder ? (
             <>
               {last && (
                 <LinkButton href={`/portal/order?from=${last.id}`} variant="secondary">
-                  Reorder {last.orderNumber}
+                  Order {last.orderNumber} again
                 </LinkButton>
               )}
-              <LinkButton href="/portal/order" variant="cta">
+              <LinkButton href="/portal/order" variant="primary">
                 Place an order
               </LinkButton>
             </>
           ) : null
         }
       />
+      {!canOrder && (
+        <Callout tone="info" label="What you can do" testId="viewer-note">
+          Your access is <span className="font-semibold">{role.name}</span>: you can see your company&apos;s orders and papers. To place orders, ask your Bryel&apos;s Care sales contact to give you
+          Buyer access.
+        </Callout>
+      )}
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Kpi label="Open orders" value={open.length} href="/portal/orders" />
-        <Kpi label="Under review" value={review.length} hint={review.length ? "Bryel's Care is checking these" : "Nothing waiting"} tone={review.length ? "warn" : "good"} href="/portal/orders" />
+        <KpiTile label="Open orders" value={open.length} sub={open.length ? "Not delivered yet" : "Nothing on the way"} href="/portal/orders" testId="tile-open" />
+        <KpiTile label="Being checked" value={review.length} sub={review.length ? "Bryel's Care checks these first" : "Nothing waiting"} attention={review.length > 0} href="/portal/orders" testId="tile-review" />
         <div className="col-span-2 sm:col-span-1">
-          <Kpi label="Documents" value={allDocs.length} hint="Quotations and delivery receipts" href="/portal/documents" />
+          <KpiTile
+            label="Still to pay"
+            value={statement?.amountText ?? "Nothing"}
+            sub={statement ? "Open the statement of account" : "No invoices yet"}
+            href={statement?.href ?? "/portal/documents"}
+            testId="tile-pay"
+          />
         </div>
       </div>
+      {canOrder && orders.length < 3 && (
+        <Panel title="How ordering works" className="mb-4" testId="how-it-works" flush>
+          <ol className="grid gap-3 px-4 py-3 text-[14px] sm:grid-cols-3">
+            <li>
+              <span className="font-semibold">1. Place an order.</span> Type how many pieces you need and the day you need them. Your agreed prices are already there.
+            </li>
+            <li>
+              <span className="font-semibold">2. We check it.</span> Bryel&apos;s Care checks every order. Most are confirmed at once; some wait a little while we look.
+            </li>
+            <li>
+              <span className="font-semibold">3. We deliver.</span> Follow it under My orders. The delivery receipt and the invoice appear under Documents.
+            </li>
+          </ol>
+        </Panel>
+      )}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr]">
-        <Card>
-          <CardTitle action={<Link href="/portal/orders" className="text-[13px] font-medium text-primary-text hover:underline">All orders</Link>}>Latest orders</CardTitle>
+        <Panel title="Latest orders" action={<PanelLink href="/portal/orders">All orders</PanelLink>} flush>
           {orders.length === 0 ? (
-            <EmptyState title="No orders yet" action={ctx.can("portal.order.create") ? <LinkButton href="/portal/order">Place your first order</LinkButton> : undefined}>
-              Orders you place here, and orders our sales team enters for you, appear in this list.
-            </EmptyState>
+            <div className="p-4">
+              <EmptyState title="No orders yet" action={canOrder ? <LinkButton href="/portal/order">Place your first order</LinkButton> : undefined}>
+                Orders you place here, and orders our sales team enters for you, show here.
+              </EmptyState>
+            </div>
           ) : (
-            <OrderCards orders={orders.slice(0, 5)} />
+            <ul className="flex flex-col divide-y divide-line" aria-label="Latest orders">
+              {orders.slice(0, 5).map((o) => (
+                <PanelRow
+                  key={o.id}
+                  href={`/portal/orders/${o.id}`}
+                  title={o.orderNumber}
+                  meta={`Deliver by ${fmtDate(o.requestedDeliveryOn)} · ${money(o.totalAmount, o.currency)}`}
+                  aside={<PortalStatus status={o.status} label={o.statusLabel} />}
+                />
+              ))}
+            </ul>
           )}
-        </Card>
-        <Card>
-          <CardTitle action={<Link href="/portal/documents" className="text-[13px] font-medium text-primary-text hover:underline">All documents</Link>}>Latest documents</CardTitle>
+        </Panel>
+        <Panel title="Latest documents" action={<PanelLink href="/portal/documents">All documents</PanelLink>} flush>
           {docs.length === 0 ? (
-            <p className="text-[13px] text-muted">No documents yet. Delivery receipts appear when an order is dispatched; quotations when our sales team sends one.</p>
+            <p className="px-4 py-3 text-[13px] text-fg-2">No documents yet. The delivery receipt shows when an order leaves our warehouse; the invoice after that.</p>
           ) : (
             <ul className="flex flex-col divide-y divide-line">
               {docs.map((d) => (
-                <li key={`${d.kind}:${d.id}`} className="py-2">
+                <li key={`${d.kind}:${d.id}`} className="px-4 py-2.5">
                   <Link href={d.href} className="font-medium text-primary-text hover:underline">
                     {d.title}
                   </Link>
-                  <span className="block text-[12px] text-muted">
+                  <span className="block text-[12.5px] text-fg-2">
                     {fmtDate(d.date)}
-                    {d.reference ? ` · ${d.reference}` : ""}
                     {d.statusLabel ? ` · ${d.statusLabel}` : ""}
                   </span>
                 </li>
               ))}
             </ul>
           )}
-        </Card>
+        </Panel>
       </div>
     </>
   );

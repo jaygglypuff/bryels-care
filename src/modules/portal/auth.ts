@@ -79,8 +79,8 @@ export async function signInPortal(input: { email: string; password: string; ip?
     return { kind: "failed", message: GENERIC };
   }
   // The password was right: only now say why access is refused (no account enumeration).
-  if (u.status === "locked") return { kind: "failed", message: "This portal account is locked after too many failed sign-ins. Ask your Bryel's Care contact to unlock it." };
-  if (row.tenantStatus !== "active" || row.customerStatus === "inactive") return { kind: "failed", message: "Portal access for your company is paused. Contact your Bryel's Care sales representative." };
+  if (u.status === "locked") return { kind: "failed", message: "This portal account is locked after too many failed sign-ins. Ask your Bryel's Care sales contact to unlock it." };
+  if (row.tenantStatus !== "active" || row.customerStatus === "inactive") return { kind: "failed", message: "Portal access for your company is paused. Contact your Bryel's Care sales contact." };
   if (u.totpConfirmedAt) {
     const { token, session } = await createPortalSession(db, { organizationId: u.organizationId, portalUserId: u.id, tenantId: u.tenantId, stage: "mfa_pending", ip: input.ip, userAgent: input.userAgent, now });
     return { kind: "mfa", pendingToken: token, session };
@@ -157,17 +157,17 @@ async function assertPortalPassword(organizationId: string, u: { email: string; 
 export async function acceptPortalInvitation(input: { token: string; password: string; ip?: string | null }, now: Date = new Date()): Promise<{ portalUserId: string; email: string }> {
   const limited = await limitPortalUnauthenticated(input.ip, now);
   if (!limited.allowed) throw new DomainError("rate_limited", `Too many attempts from this network. Wait ${limited.retryAfterSeconds} seconds, then try again.`);
-  if (!looksLikeToken(input.token)) throw new DomainError("not_found", "This invitation link is not valid. Ask your Bryel's Care contact for a new one.");
+  if (!looksLikeToken(input.token)) throw new DomainError("not_found", "This invitation link is not valid. Ask your Bryel's Care sales contact for a new one.");
   const [peek] = await db.select().from(portalInvitations).where(eq(portalInvitations.tokenHash, sha256(input.token))).limit(1);
-  if (!peek) throw new DomainError("not_found", "This invitation link is not valid. Ask your Bryel's Care contact for a new one.");
+  if (!peek) throw new DomainError("not_found", "This invitation link is not valid. Ask your Bryel's Care sales contact for a new one.");
   const [pu] = await db.select().from(portalUsers).where(eq(portalUsers.id, peek.portalUserId)).limit(1);
   await assertPortalPassword(pu.organizationId, pu, String(input.password ?? ""));
   const hash = await hashPassword(String(input.password));
   return db.transaction(async (tx) => {
     const [inv] = await tx.select().from(portalInvitations).where(eq(portalInvitations.id, peek.id)).for("update").limit(1);
     const [u] = await tx.select().from(portalUsers).where(eq(portalUsers.id, inv.portalUserId)).for("update").limit(1);
-    if (inv.acceptedAt || inv.revokedAt || u.status !== "invited") throw new DomainError("state", "This invitation link was already used or withdrawn. Ask your Bryel's Care contact for a new one.");
-    if (inv.expiresAt.getTime() <= now.getTime()) throw new DomainError("state", "This invitation link has expired. Ask your Bryel's Care contact to send a new one.");
+    if (inv.acceptedAt || inv.revokedAt || u.status !== "invited") throw new DomainError("state", "This invitation link was already used or withdrawn. Ask your Bryel's Care sales contact for a new one.");
+    if (inv.expiresAt.getTime() <= now.getTime()) throw new DomainError("state", "This invitation link has expired. Ask your Bryel's Care sales contact to send a new one.");
     await tx.update(portalUsers).set({ passwordHash: hash, passwordChangedAt: now, status: "active", failedLoginCount: 0, statusReason: null, updatedAt: now }).where(eq(portalUsers.id, u.id));
     await tx.update(portalInvitations).set({ acceptedAt: now }).where(eq(portalInvitations.id, inv.id));
     await portalAudit(tx, { organizationId: u.organizationId, actorLabel: portalActor(u.id), action: "sales.portal_user.invitation_accepted", entityType: "portal_user", entityId: u.id, entityNumber: u.email, before: { status: "invited" }, after: { status: "active", invitationId: inv.id } });

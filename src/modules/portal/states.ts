@@ -8,8 +8,9 @@ import { DomainError } from "@/lib/errors";
  *
  * Portal user (portal_users.status):
  *   invited → active (invitation accepted) | suspended (access withdrawn)
- *   active → locked (too many failed sign-ins) | suspended
- *   locked → active (staff unlock) | suspended
+ *   active → locked (too many failed sign-ins) | suspended | invited (ADR-139: staff send a password link; the old
+ *            password stops working, the link sets a new one)
+ *   locked → active (staff unlock) | suspended | invited (ADR-139: password link)
  *   suspended → active (reactivated, had a password) | invited (reactivated before ever signing in; new link)
  */
 export type PortalTenantStatus = "active" | "suspended";
@@ -22,8 +23,8 @@ export const PORTAL_TENANT_TRANSITIONS: Record<PortalTenantStatus, readonly Port
 
 export const PORTAL_USER_TRANSITIONS: Record<PortalUserStatus, readonly PortalUserStatus[]> = {
   invited: ["active", "suspended"],
-  active: ["locked", "suspended"],
-  locked: ["active", "suspended"],
+  active: ["locked", "suspended", "invited"],
+  locked: ["active", "suspended", "invited"],
   suspended: ["active", "invited"],
 };
 

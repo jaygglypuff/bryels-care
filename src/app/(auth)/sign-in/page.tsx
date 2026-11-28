@@ -3,6 +3,7 @@ import { getContext } from "@/lib/auth/context";
 import { DEMO_PASSWORD } from "@/lib/demo";
 import { listDemoAccounts, listSandboxAccounts } from "@/modules/identity";
 import { listPortalDemoAccounts } from "@/modules/portal";
+import { OtherDoor } from "@/ui/other-door";
 import { AuthFrame } from "../frame";
 import { DemoPanel } from "./demo-panel";
 import { SignInForm } from "./form";
@@ -27,6 +28,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   return (
     <AuthFrame below={demoGroups && <DemoPanel groups={demoGroups} sandboxGroups={sandboxGroups ?? []} password={DEMO_PASSWORD} portalAccounts={portalDemo ?? []} />}>
       <SignInForm notice={notice} />
+      {/* ADR-139: the customer door, always (not only in the demo). */}
+      <OtherDoor to="portal" />
     </AuthFrame>
   );
 }

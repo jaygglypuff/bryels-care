@@ -25,6 +25,8 @@
  *   r. Scene 6: the Luntian soap taken off the shelf by scanning its two box labels.
  *   s. Scene 7: trace back (soap lot → supplier lots) and forward (lotion lot → Isla Spa).  t. Scene 8: owner Home.
  *   u. ADR-138: Mara takes a soap bar out for a Lazada order on her phone; Lito counts the open box nobody counted.
+ *   v. ADR-139: the Isla Spa buyer signs in on the customer page (from the staff sign-in), sees the delivery receipt,
+ *      the invoice and the statement, and orders the same again.
  * Fails loudly on assertion errors, error pages, page errors and failed requests (HTTP >= 400).
  */
 const fs = require('fs');
@@ -952,6 +954,59 @@ section('u. take a few out: Mara records a Lazada order on her phone; Lito count
   await shot(w.page, 'count-left-matches-phone');
   log('take-out saved; quiet box counted (', pieces, 'pieces )');
   await w.close();
+});
+
+// ---------------------------------------------------------------- v. ADR-139: the customer signs in
+/** A customer (portal account) signed in on the customer page, found from the staff sign-in page. */
+async function asCustomer(email, viewport = DESK) {
+  const context = await browser.newContext({ viewport, deviceScaleFactor: 1, locale: 'en-PH', timezoneId: 'Asia/Manila' });
+  context.setDefaultTimeout(T);
+  await context.addInitScript(autoConfirm);
+  await context.addInitScript(() => { window.print = () => {}; });
+  const page = await context.newPage();
+  page.on('pageerror', (e) => problems.push(`[${email}] page error on ${page.url()}: ${e.message}`));
+  page.on('response', (r) => {
+    if (r.status() >= 400 && !/favicon/i.test(r.url())) problems.push(`[${email}] HTTP ${r.status()} ${r.request().method()} ${r.url()}`);
+  });
+  await go(page, '/sign-in');
+  await page.getByRole('link', { name: 'Customer sign-in' }).click();
+  await waitUrl(page, /\/portal\/sign-in$/);
+  await page.getByLabel('Your email').fill(email);
+  await page.getByLabel('Password').fill(PW);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.waitForURL(BASE + '/portal');
+  await ok(page);
+  return { context, page, close: () => context.close() };
+}
+
+section('v. the Isla Spa buyer signs in as a customer: the order, the delivery receipt, the invoice and the statement; then orders again (ADR-139)', async () => {
+  const { page, close } = await asCustomer('portal.islaspa@bryels-care.test', PHONE);
+  await expectText(page, 'Isla Spa Supplies');
+  await shot(page, 'portal-home-phone', { full: true });
+  await go(page, '/portal/documents');
+  for (const k of ['delivery_receipt', 'invoice', 'statement']) await page.locator(`a[href^="/portal/documents/${k}/"]:visible`).first().waitFor();
+  await shot(page, 'portal-documents-phone', { full: true });
+  await page.locator('a[href^="/portal/documents/invoice/"]:visible').first().click();
+  await waitUrl(page, /\/portal\/documents\/invoice\/[0-9a-f-]{36}/);
+  await expectText(page, 'Still to pay');
+  await expectText(page, 'copy for your records');
+  await shot(page, 'portal-invoice-phone', { full: true });
+  // The order the demo delivered: shipped, with its delivery receipt and invoice.
+  await go(page, '/portal/orders');
+  await page.locator('a[href^="/portal/orders/"]:visible').last().click();
+  await waitUrl(page, /\/portal\/orders\/[0-9a-f-]{36}$/);
+  await page.getByTestId('portal-order-invoices').waitFor();
+  await shot(page, 'portal-order-delivered-phone', { full: true });
+  // Order the same again: 48 lotion, a day next week.
+  await page.getByRole('link', { name: 'Order the same again' }).first().click();
+  await waitUrl(page, /\/portal\/order\?from=/);
+  await page.getByLabel('The day you need it').fill(new Date(Date.now() + 9 * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }));
+  await page.getByRole('button', { name: 'Place order' }).click();
+  await waitUrl(page, /\/portal\/orders\/[0-9a-f-]{36}\?placed=1/);
+  await expectText(page, /was sent to Bryel's Care/);
+  await shot(page, 'portal-order-placed-phone', { full: true });
+  log('the customer saw the delivery receipt, invoice and statement and ordered again');
+  await close();
 });
 
 // ---------------------------------------------------------------- runner
