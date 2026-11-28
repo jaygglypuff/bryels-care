@@ -90,6 +90,18 @@ export async function limitLoginIp(ip: string): Promise<LimitResult> {
 }
 
 /**
+ * A correct password gives its unit back (QA round 6, P-39): the per-IP limit is there to slow password guessing, and
+ * a whole shift signing in behind one router must not lock itself out. Never above the limit; no row → nothing to do.
+ */
+export async function refundLoginIp(ip: string): Promise<void> {
+  const l = await rateLimitsFor(null);
+  const key = ip.slice(0, 200);
+  await db.execute(sql`update rate_limit_buckets set tokens = least(tokens + 1,
+      case scope when 'login_ip' then ${l.login_ip_per_minute}::numeric else ${l.login_ip_per_hour}::numeric end)
+    where key = ${key} and scope in ('login_ip', 'login_ip_hour')`);
+}
+
+/**
  * Fixed limits of the unauthenticated identity flows (docs/security.md §3.3). Not settings: they guard
  * token guessing and email floods before any organization is known. Same numbers W2E shipped:
  * password reset 3 per account and 10 per IP per hour; TOTP 5 attempts per user per 15 minutes;

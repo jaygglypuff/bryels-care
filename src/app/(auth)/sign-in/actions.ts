@@ -7,7 +7,7 @@ import { DomainError, type ActionState, toActionState } from "@/lib/errors";
 import { completeMfaSignIn, signInAsDemoAccount, signInWithPassword } from "@/modules/identity";
 import { isDemoMode } from "@/lib/demo";
 import { logger } from "@/lib/log";
-import { clientIp as limiterClientIp, limitLoginIp } from "@/lib/rate-limit";
+import { clientIp as limiterClientIp, limitLoginIp, refundLoginIp } from "@/lib/rate-limit";
 
 const Schema = z.object({ email: z.string().trim().toLowerCase().email(), password: z.string().min(1).max(256) });
 
@@ -38,6 +38,7 @@ export async function signIn(_: SignInState, formData: FormData): Promise<SignIn
     deviceClass: formData.get("sharedDevice") === "on" ? "shared" : "standard",
   });
   if (r.kind === "failed") return { ok: false, message: r.message, email: typed };
+  await refundLoginIp(limiterClientIp(h)); // QA6 P-39: only wrong passwords use up the per-network allowance.
   if (r.kind === "mfa") {
     await setMfaCookie(r.pendingToken, r.session.expiresAt);
     redirect("/sign-in/verify");
@@ -68,6 +69,7 @@ export async function signInAsDemo(_: ActionState, formData: FormData): Promise<
     return toActionState(e);
   }
   if (r.kind === "failed") return { ok: false, message: r.message };
+  await refundLoginIp(limiterClientIp(h));
   if (r.kind === "mfa") {
     await setMfaCookie(r.pendingToken, r.session.expiresAt);
     redirect("/sign-in/verify");

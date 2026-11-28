@@ -15,7 +15,7 @@ import { executeCommand } from "@/lib/api/server";
 import { audit } from "@/lib/audit";
 import { getSetting } from "@/lib/settings";
 import type { AuthContext } from "@/lib/auth/context";
-import { consume, limitApi, sweepBuckets } from "@/lib/rate-limit";
+import { consume, limitApi, limitLoginIp, refundLoginIp, sweepBuckets } from "@/lib/rate-limit";
 import { backupsCard, healthCard, variablesCard } from "@/modules/governance";
 import { deliverAlerts, evaluateAlerts, sampleMetrics } from "@/modules/governance/jobs/metrics";
 import { resolveScanCard } from "@/modules/scan";
@@ -61,6 +61,25 @@ describe("shared rate-limit store", () => {
     for (let i = 0; i < 21; i++) out.push(await signIn(null, fd()));
     expect(out.slice(0, 20).every((r) => r?.message === "Email or password is incorrect.")).toBe(true);
     expect(out[20]?.message).toMatch(/Too many sign-in attempts/);
+    await db.delete(rateLimitBuckets).where(like(rateLimitBuckets.scope, "login_ip%"));
+  });
+
+  it("auth.ratelimit.login_ip: successful sign-ins give their unit back, so a shift behind one router is not locked out (QA6 P-39)", async () => {
+    // 25 people sign in correctly from one address within a minute (limit 20): none is refused.
+    for (let i = 0; i < 25; i++) {
+      const r = await limitLoginIp("10.9.9.9");
+      expect(r.allowed, `sign-in ${i + 1}`).toBe(true);
+      await refundLoginIp("10.9.9.9");
+    }
+    // Wrong passwords still use up the allowance.
+    for (let i = 0; i < 20; i++) expect((await limitLoginIp("10.9.9.9")).allowed).toBe(true);
+    expect((await limitLoginIp("10.9.9.9")).allowed).toBe(false);
+    // A refund never lifts the allowance above the limit.
+    await db.delete(rateLimitBuckets).where(like(rateLimitBuckets.scope, "login_ip%"));
+    await refundLoginIp("10.9.9.8");
+    await refundLoginIp("10.9.9.8");
+    for (let i = 0; i < 20; i++) expect((await limitLoginIp("10.9.9.8")).allowed).toBe(true);
+    expect((await limitLoginIp("10.9.9.8")).allowed).toBe(false);
     await db.delete(rateLimitBuckets).where(like(rateLimitBuckets.scope, "login_ip%"));
   });
 
