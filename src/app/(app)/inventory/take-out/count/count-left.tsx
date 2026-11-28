@@ -15,7 +15,7 @@ export function CountLeft({ rows, selected, reasons, canFix }: { rows: Row[]; se
   return (
     <ul className="flex flex-col gap-2" aria-label="Places to count" data-testid="count-left-list">
       {rows.map((r) => (
-        <li key={r.key} className={cx("rounded-[8px] border bg-surface", r.stale ? "border-[var(--warn-bd)]" : "border-line")}>
+        <li key={r.key} data-expected={r.pieces} className={cx("rounded-[8px] border bg-surface", r.stale ? "border-[var(--warn-bd)]" : "border-line")}>
           <button type="button" onClick={() => setOpen(open === r.key ? null : r.key)} aria-expanded={open === r.key} className="flex min-h-[64px] w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left">
             <span className="min-w-0">
               <span className="block text-[15px] font-semibold">
@@ -26,7 +26,6 @@ export function CountLeft({ rows, selected, reasons, canFix }: { rows: Row[]; se
             </span>
             <span className="flex items-center gap-2">
               {r.stale && <Chip tone="warn">Not counted for {r.days} days</Chip>}
-              <span className="text-[18px] font-semibold tabular-nums">{r.pieces}</span>
             </span>
           </button>
           {open === r.key && <CountForm row={r} reasons={reasons} canFix={canFix} onDone={() => undefined} />}
@@ -74,7 +73,7 @@ function CountForm({ row, reasons, canFix }: { row: Row; reasons: { code: string
           {error.message}
         </Banner>
       )}
-      <Field label="How many pieces do you count?" htmlFor={`count-${row.key}`} error={error?.fields.counted} hint={`The app says ${row.pieces}.`}>
+      <Field label="How many pieces do you count?" htmlFor={`count-${row.key}`} error={error?.fields.counted} hint="Count every piece on the shelf first. The app compares after you type it.">
         <Input id={`count-${row.key}`} inputMode="numeric" pattern="[0-9]*" className="w-32 text-[18px] font-semibold tabular-nums" value={counted} onChange={(e) => setCounted(e.target.value.replace(/[^0-9]/g, "").slice(0, 7))} autoFocus />
       </Field>
       {diff !== null && diff !== 0 && (

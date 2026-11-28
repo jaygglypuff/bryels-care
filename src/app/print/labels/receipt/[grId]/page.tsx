@@ -6,7 +6,7 @@ import { DomainError } from "@/lib/errors";
 import { labelJobForPrint } from "@/modules/documents";
 import { getReceipt } from "@/modules/inventory";
 import { LinkButton } from "@/ui/core";
-import { isOldLayout, LabelFace, LabelSheet, LABEL_KIND_WORDS, labelCountWords, OLD_LAYOUT_NOTE } from "@/ui/labels";
+import { deliveryStickWords, isOldLayout, LabelFace, LabelSheet, labelCountWords, OLD_LAYOUT_NOTE } from "@/ui/labels";
 import { Banner } from "@/ui/status";
 import { AutoPrint, PrintedCheck, PrintNow } from "../../print-bits";
 
@@ -56,7 +56,7 @@ export default async function ReceiptLabelsPreview({ params, searchParams }: { p
   const failed = names(ids(sp.failed).map((l) => byLot.get(l)?.materialName ?? "").filter(Boolean));
   const notOk = jobs.filter((r) => !shown.includes(r));
   const back = `/inventory/receive/${gr.id}`;
-  const stick = LABEL_KIND_WORDS.sack.stick;
+  const stick = deliveryStickWords(gr.lines.map((l) => l.materialKind));
   const caption = (r: (typeof shown)[number]) => (
     <p>
       <strong className="text-fg">{byLot.get(r.job.entityId)?.materialName ?? r.job.entityName}</strong> · {labelCountWords(r.job.copies)}, all like this · {r.face!.widthMm} × {r.face!.heightMm} mm
@@ -73,7 +73,7 @@ export default async function ReceiptLabelsPreview({ params, searchParams }: { p
           <h1 className="text-[22px] font-semibold leading-tight">{labelCount > 0 ? `Print ${labelCountWords(labelCount)}` : "Labels"} for this delivery</h1>
           <p className="mt-1 text-[16px] text-fg-2">{stick} The label says what is inside, so anyone can scan it.</p>
         </div>
-        {sp.posted && <Banner tone="ok" title="Delivery saved">{gr.lines.length} new {gr.lines.length === 1 ? "lot waits" : "lots wait"} for the quality check. Print the labels, stick them on, and leave the sacks in the hold area.</Banner>}
+        {sp.posted && <Banner tone="ok" title="Delivery saved">{gr.lines.length} new {gr.lines.length === 1 ? "lot waits" : "lots wait"} for the quality check. Print the labels, stick them on, and leave everything in the QA waiting area.</Banner>}
         {had && <p className="rounded-[14px] border border-line bg-surface px-4 py-3 text-[15px]" data-testid="labels-summary">{had} already {had.includes(" and ") ? "have" : "has"} labels, so they are not printed again. Lost one? Open the lot and print it again with a reason.</p>}
         {failed && (
           <Banner tone="warn" title={`No labels for ${failed}`}>

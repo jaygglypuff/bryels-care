@@ -131,16 +131,18 @@ export function NewOrderWizard({
   const [state, dispatch] = useInPlaceAction(createOrderAction);
   const byId = new Map(materials.map((m) => [m.id, m]));
   const lastOf = new Map(lastPrices.map((p) => [p.materialId, p]));
+  // QA6 W-26: a price filled in for the person shows two decimals (₱95.50, never 95.5); more decimals are kept.
+  const twoDp = (v: string) => (/^\d+(\.\d)?$/.test(v) ? (v.includes(".") ? `${v}0` : `${v}.00`) : v);
   const firstRow = (key: number, m: Mat | undefined): Row => {
     const unit = defaultUnit(m);
     const p = prices ? startingPrice(m, unit, m ? lastOf.get(m.id) : undefined) : { amount: "", from: null };
-    return { key, materialId: m?.id ?? "", qty: defaultQty(m), unit, unitAmount: p.amount, requestLineId: null, requestNumber: null, priceFrom: p.from };
+    return { key, materialId: m?.id ?? "", qty: defaultQty(m), unit, unitAmount: twoDp(p.amount), requestLineId: null, requestNumber: null, priceFrom: p.from };
   };
   const initial: Row[] = fromRequests.length
     ? fromRequests.map((l, i) => {
         const m = byId.get(l.materialId);
         const p = l.price ? { amount: l.price, from: `From the request ${l.requestNumber}` } : prices ? startingPrice(m, l.uom, lastOf.get(l.materialId)) : { amount: "", from: null };
-        return { key: i, materialId: l.materialId, qty: l.qty, unit: l.uom, unitAmount: p.amount, requestLineId: l.id, requestNumber: l.requestNumber, priceFrom: p.from };
+        return { key: i, materialId: l.materialId, qty: l.qty, unit: l.uom, unitAmount: twoDp(p.amount), requestLineId: l.id, requestNumber: l.requestNumber, priceFrom: p.from };
       })
     : [firstRow(0, materials.length === 1 ? materials[0] : undefined)];
   const [rows, setRows] = useState<Row[]>(initial);
@@ -256,7 +258,7 @@ export function NewOrderWizard({
                   </div>
                   {prices && (
                     <div className="mt-3 grid min-w-0 gap-3 sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)]">
-                      <Field label={`Price per ${r.unit || "unit"} (₱) (needed)`} htmlFor={`price-${r.key}`} error={fe[`lines.${i}.unitAmount`]} hint={r.priceFrom ?? (m ? "No price yet from this supplier: type the price they told you." : undefined)}>
+                      <Field label={`Price per ${r.unit || "unit"} (₱)`} htmlFor={`price-${r.key}`} error={fe[`lines.${i}.unitAmount`]} hint={r.priceFrom ?? (m ? "No price yet from this supplier: type the price they told you." : undefined)}>
                         <Input id={`price-${r.key}`} name={`lines.${i}.unitAmount`} inputMode="decimal" value={r.unitAmount} onChange={(e) => set(r.key, { unitAmount: e.target.value, priceFrom: r.priceFrom })} placeholder="0.00" data-testid="po-price" />
                       </Field>
                       <div className="flex min-w-0 flex-col justify-end gap-1 pb-1 text-[14px]">

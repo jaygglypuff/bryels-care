@@ -26,6 +26,7 @@ import { activeAssignment } from "@/lib/auth/assignments";
 import { audit } from "@/lib/audit";
 import type { AuthContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
+import { ROLE_BUNDLES } from "@/lib/permissions";
 import { isValidScanValue } from "@/lib/scan/payload";
 import { findByCode } from "@/lib/scan/code-sql";
 import { nextNumber } from "@/lib/numbering";
@@ -45,6 +46,12 @@ type CountLineRow = typeof stockCountLines.$inferSelect;
  * Variance basis of the `stock_count_variance` approval rules (US-1-14): the largest variance %
  * of the variant lines; a line without a % (nothing expected) counts as above every bound.
  */
+/** QA6 W-11: role names in words ("the Owner/Director"), never role codes ("owner_director"). */
+function roleWords(codes: readonly string[]): string {
+  const names = [...new Set(codes.map((c) => ROLE_BUNDLES[c]?.name ?? c.replace(/_/g, " ")))];
+  return names.length <= 1 ? (names[0] ?? "a manager") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
+}
+
 function countVarianceBasis(lines: CountLineRow[]) {
   let maxPct: Decimal | null = null;
   for (const l of lines) {
@@ -132,11 +139,11 @@ export async function createCount(ctx: AuthContext, input: CreateCountInput) {
   ctx.requireSite(ctx.currentSiteId);
   if (!(COUNT_KINDS as readonly string[]).includes(input.countKind)) throw new DomainError("validation", "Choose cycle, full or spot count.");
   const locIds = [...new Set(input.locationIds)].filter(isUuid);
-  if (locIds.length === 0) throw new DomainError("validation", "Choose at least one location to count.");
+  if (locIds.length === 0) throw new DomainError("validation", "Choose at least one shelf to count.");
   if (input.scheduledFor && !/^\d{4}-\d{2}-\d{2}$/.test(input.scheduledFor)) throw new DomainError("validation", "Enter the scheduled date as YYYY-MM-DD.");
   return db.transaction(async (tx) => {
     const locs = await tx.select().from(locations).where(and(inArray(locations.id, locIds), eq(locations.siteId, ctx.currentSiteId)));
-    if (locs.length !== locIds.length) throw new DomainError("validation", "Every location must belong to the current site.");
+    if (locs.length !== locIds.length) throw new DomainError("validation", "Every shelf must be at the current site.");
     const counterIds = [...new Set(input.counterUserIds)].filter(isUuid);
     if (counterIds.length) {
       const eligible = new Set((await eligibleCounters(ctx)).map((u) => u.id));
@@ -187,7 +194,7 @@ export async function releaseCount(ctx: AuthContext, countId: string) {
     const locIds = scope.map((s) => s.locationId).sort();
     await tx.select({ id: locations.id }).from(locations).where(inArray(locations.id, locIds)).orderBy(asc(locations.id)).for("update");
     const overlapping = (await activeCountsForLocations(tx, locIds)).filter((r) => r.countId !== c.id);
-    if (overlapping.length) throw new DomainError("conflict", `Some locations are already frozen by count ${overlapping[0].countNumber}. Finish or cancel it first.`);
+    if (overlapping.length) throw new DomainError("conflict", `Some shelves are already locked by count ${overlapping[0].countNumber}. Finish or cancel it first.`);
     const balances = await tx
       .select({ lotId: inventoryBalances.lotId, locationId: inventoryBalances.locationId, qty: inventoryBalances.qtyBase, baseUom: inventoryLots.baseUom })
       .from(inventoryBalances)
@@ -291,7 +298,7 @@ export async function recordCount(ctx: AuthContext, input: RecordCountInput) {
       .from(stockCountScopes)
       .where(and(eq(stockCountScopes.stockCountId, c.id), eq(stockCountScopes.locationId, input.locationId)))
       .limit(1);
-    if (!inScope) throw new DomainError("validation", "This location is not part of the count. Scan a location on the count sheet.");
+    if (!inScope) throw new DomainError("validation", "This shelf is not part of the count. Scan a shelf on the count sheet.");
 
     let line: typeof stockCountLines.$inferSelect | undefined;
     if (input.lotId) {
@@ -503,7 +510,7 @@ export type ApproveCountInput = { lines: Record<string, { reasonCode: string; no
  * Approval round of a count (approval_decisions.cycle): 1, plus one for every rejection that sent
  * lines back to recount, so the same approver can decide again after a recount.
  */
-async function countApprovalCycle(tx: Tx, countId: string) {
+async function countApprovalCycle(tx: DbOrTx, countId: string) {
   const [r] = await tx
     .select({ n: sql<number>`count(*)::int` })
     .from(approvalDecisions)
@@ -547,7 +554,7 @@ export async function approveCount(ctx: AuthContext, countId: string, input: App
       const ev = await evaluateApprovalRulesAudited(tx, ctx, { documentType: "stock_count_variance", siteId: c.siteId, recordId: c.id, recordNumber: c.countNumber, basis: countVarianceBasis(lines) });
       if (ev.steps.length > 2) throw new DomainError("setup_required", "The approval rules for count differences define more than two steps; counts support two. Ask the owner to adjust the rules.");
       const firstStep = ev.steps[0];
-      if (firstStep && !canDecideEvaluatedStep(ctx, firstStep, c.updatedAt)) throw new DomainError("forbidden", `This approval needs the ${firstStep.roleCodes.map((r) => r.replace(/_/g, " ")).join(" or ")} role.`);
+      if (firstStep && !canDecideEvaluatedStep(ctx, firstStep, c.updatedAt)) throw new DomainError("forbidden", `The ${roleWords(rolesAllowedNow(firstStep, c.updatedAt))} checks these differences, not you.`);
       const needsSecond = ev.steps.length > 1;
       await tx.insert(approvalDecisions).values({ organizationId: c.organizationId, siteId: c.siteId, recordType: "stock_count", recordId: c.id, cycle: await countApprovalCycle(tx, c.id), step: 1, decision: "approved", decidedBy: ctx.userId, note: input.note?.trim() || null });
       const next: CountStatus = needsSecond ? "pending_approval" : "approved";
@@ -579,14 +586,14 @@ export async function approveCount(ctx: AuthContext, countId: string, input: App
     // Second step.
     const ev2 = await evaluateApprovalRules(tx, c.organizationId, { documentType: "stock_count_variance", siteId: c.siteId, basis: countVarianceBasis(lines) });
     const second = ev2.steps[1];
-    if (second && !canDecideEvaluatedStep(ctx, second, c.updatedAt)) throw new DomainError("forbidden", `The second approval of this count needs the ${second.roleCodes.map((r) => r.replace(/_/g, " ")).join(" or ")} role.`);
+    if (second && !canDecideEvaluatedStep(ctx, second, c.updatedAt)) throw new DomainError("forbidden", `The ${roleWords(rolesAllowedNow(second, c.updatedAt))} gives the second OK of this count, not you.`);
     const [first] = await tx
       .select()
       .from(approvalDecisions)
       .where(and(eq(approvalDecisions.recordType, "stock_count"), eq(approvalDecisions.recordId, c.id), eq(approvalDecisions.cycle, await countApprovalCycle(tx, c.id)), eq(approvalDecisions.step, 1), eq(approvalDecisions.decision, "approved")))
       .orderBy(desc(approvalDecisions.decidedAt))
       .limit(1);
-    ctx.assertSeparationAt(first?.decidedBy === ctx.userId, "SEPARATION_OF_DUTIES: the second approval must come from a different person than the first.", c.siteId);
+    ctx.assertSeparationAt(first?.decidedBy === ctx.userId, "SEPARATION_OF_DUTIES: you gave the first OK, so another person gives the second OK.", c.siteId);
     await tx.insert(approvalDecisions).values({ organizationId: c.organizationId, siteId: c.siteId, recordType: "stock_count", recordId: c.id, cycle: await countApprovalCycle(tx, c.id), step: 2, decision: "approved", decidedBy: ctx.userId, note: input.note?.trim() || null });
     countMachine.assert(c.status, "approved", `Count ${c.countNumber}`);
     await tx.update(stockCounts).set({ status: "approved", approvedBy: ctx.userId, approvedAt: new Date(), updatedAt: new Date() }).where(eq(stockCounts.id, c.id));
@@ -814,6 +821,8 @@ export async function getCount(ctx: AuthContext, countId: string) {
       variancePct: reveal ? l.variancePct : null,
       entries: visibleEntries,
       firstCount: reveal && firstCount ? { qty: firstCount.qty, by: firstCount.by } : null,
+      // QA6 W-11: who counted first (a name, never the amount), so the page names who may recount.
+      firstCountBy: firstCount?.by ?? null,
       recount: reveal && recount ? { qty: recount.qty, by: recount.by } : null,
       countedByMe: mine.some((e) => e.byId === ctx.userId),
       counted: mine.length > 0,
@@ -823,6 +832,24 @@ export async function getCount(ctx: AuthContext, countId: string) {
     const ls = outLines.filter((l) => l.locationId === s.id);
     return ls.length > 0 && ls.every((l) => l.counted);
   }).length;
+  // QA6 W-11: "Give second OK" (and "Check the differences") only for the person the approval step names: the step's
+  // role (approval rules for stock_count_variance, set by the owner) and, for the second OK, not the first approver.
+  let canDecideStep = true;
+  if (c.status === "counted" || c.status === "pending_approval") {
+    const raw = await db.select().from(stockCountLines).where(eq(stockCountLines.stockCountId, c.id));
+    const ev = await evaluateApprovalRules(db, c.organizationId, { documentType: "stock_count_variance", siteId: c.siteId, basis: countVarianceBasis(raw) });
+    const step = ev.steps[c.status === "counted" ? 0 : 1];
+    canDecideStep = !step || canDecideEvaluatedStep(ctx, step, c.updatedAt);
+    if (canDecideStep && c.status === "pending_approval") {
+      const [first] = await db
+        .select({ by: approvalDecisions.decidedBy })
+        .from(approvalDecisions)
+        .where(and(eq(approvalDecisions.recordType, "stock_count"), eq(approvalDecisions.recordId, c.id), eq(approvalDecisions.cycle, await countApprovalCycle(db, c.id)), eq(approvalDecisions.step, 1), eq(approvalDecisions.decision, "approved")))
+        .orderBy(desc(approvalDecisions.decidedAt))
+        .limit(1);
+      if (first?.by === ctx.userId && ctx.sodConflictAt(ctx.userId, c.siteId)) canDecideStep = false;
+    }
+  }
   return {
     ...c,
     warehouse: wh ?? null,
@@ -830,7 +857,7 @@ export async function getCount(ctx: AuthContext, countId: string) {
     counters: assigned,
     isCounter,
     // ADR-088 §2: a counter may still approve as a top role at the site (or under the owner override).
-    canApproveVariances: ctx.canAt("inventory.stock_count.approve", c.siteId) && !(isCounter && ctx.sodConflictAt(ctx.userId, c.siteId)),
+    canApproveVariances: canDecideStep && ctx.canAt("inventory.stock_count.approve", c.siteId) && !(isCounter && ctx.sodConflictAt(ctx.userId, c.siteId)),
     reveal,
     lines: outLines,
     decisions,

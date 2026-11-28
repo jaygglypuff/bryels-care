@@ -1,7 +1,7 @@
 import { requireContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
 import { fmtDate, fmtDateTime } from "@/lib/qty";
-import { getSupplier } from "@/modules/masterdata";
+import { SUPPLIER_QUALITY_TRANSITIONS, getSupplier, type SupplierQualityStatus } from "@/modules/masterdata";
 import { aslMaterialOptions, listSupplierMaterials } from "@/modules/procurement";
 import { Card, CardTitle, Dl, EmptyState, Field, Input, LinkButton, Select } from "@/ui/core";
 import { RecordHeader } from "@/ui/record";
@@ -13,6 +13,8 @@ import { Forbidden } from "../../../forbidden";
 import { waitingFor } from "../../../waiting-for";
 import { decideChangeAction, packAction, proposeChangeAction, proposePairAction, termsAction, withdrawChangeAction } from "../../actions";
 import { SubNav, SupplierChip, money } from "../../_ui";
+import { NextStepBox } from "@/ui/next-step-box";
+import { SupplierQualityForm } from "./quality-form";
 
 export const metadata = { title: "Supplier" };
 
@@ -49,6 +51,11 @@ export default async function SupplierAslPage({ params, searchParams }: { params
   // the suggest form when nothing may be bought yet); the same controls elsewhere on the page are outlined.
   const greenDecideId = toDecide[0]?.id ?? null;
   const suggestIsNext = toDecide.length === 0 && !canOrder && canPropose && approved.length === 0;
+  // QA6 W-04: QA checks the supplier itself here (never on the buyer's form). The person who added it does not.
+  const qaChoices = canDecide ? [...(SUPPLIER_QUALITY_TRANSITIONS[s.qualityStatus as SupplierQualityStatus] ?? [])] : [];
+  const addedIt = s.createdBy === ctx.userId;
+  const qaCheckIsNext = canDecide && s.qualityStatus === "new" && toDecide.length === 0 && !addedIt;
+  const pendingNames = rows.filter((r) => r.pending).map((r) => r.materialName);
   return (
     <>
       <RecordHeader
@@ -62,16 +69,21 @@ export default async function SupplierAslPage({ params, searchParams }: { params
       <PageIntro>This screen is for one supplier: which items we may buy from them, their prices and delivery times, and QA&apos;s yes or no on new items.</PageIntro>
       {toDecide.length > 0 ? (
         <NextStep text={`Next: ${toDecide.length} ${toDecide.length === 1 ? "suggestion waits" : "suggestions wait"} for your yes or no.`} action={{ label: "Decide", href: `#item-${toDecide[0].id}` }} />
+      ) : qaCheckIsNext ? (
+        <NextStepBox text="Next: check this supplier and say if we may buy from them.">
+          <SupplierQualityForm supplierId={s.id} choices={qaChoices} primary />
+        </NextStepBox>
       ) : canOrder ? (
         <NextStep text={`You may buy ${approved.length} ${approved.length === 1 ? "item" : "items"} from ${s.name}.`} action={{ label: "Order from this supplier", href: `/procurement/orders/new?supplier=${s.id}` }} />
-      ) : canPropose && approved.length === 0 ? (
-        <NextStep text="Nothing may be bought from this supplier yet." action={{ label: "Suggest an item", href: "#suggest" }} />
       ) : s.qualityStatus === "suspended" ? (
         <NextStep text="Stopped: do not buy from this supplier." waitingFor={await waitingFor(ctx, "masterdata.supplier.approve", null, "to decide if we may buy from them again", "QA")} />
-      ) : rows.some((r) => r.pending) ? (
-        <NextStep text="New items for this supplier wait for QA." waitingFor={await waitingFor(ctx, "masterdata.supplier.approve", null, "to say yes or no", "QA")} />
+      ) : pendingNames.length > 0 ? (
+        // QA6 W-16: a suggestion sent to QA is the next thing, before "Suggest an item".
+        <NextStep text={`${pendingNames.join(", ")} ${pendingNames.length === 1 ? "waits" : "wait"} for QA.`} waitingFor={await waitingFor(ctx, "masterdata.supplier.approve", null, "to say yes or no", "QA")} />
+      ) : canPropose && approved.length === 0 ? (
+        <NextStep text="Nothing may be bought from this supplier yet." action={{ label: "Suggest an item", href: "#suggest" }} />
       ) : s.qualityStatus === "new" ? (
-        <NextStep text="This supplier is new." waitingFor={await waitingFor(ctx, "masterdata.supplier.approve", null, "to check the supplier", "QA")} />
+        <NextStep text="This supplier is new." waitingFor={canDecide && addedIt ? "You added this supplier, so another QA person checks it." : await waitingFor(ctx, "masterdata.supplier.approve", null, "to check the supplier", "QA")} />
       ) : (
         <NextStep text={approved.length ? `We may buy ${approved.length} ${approved.length === 1 ? "item" : "items"} from ${s.name}.` : "Nothing may be bought from this supplier yet."} waitingFor={approved.length ? await waitingFor(ctx, "procurement.purchase_order.create", null, "to order from them", "purchasing") : undefined} />
       )}
@@ -83,6 +95,21 @@ export default async function SupplierAslPage({ params, searchParams }: { params
           <CardTitle action={ctx.can("masterdata.supplier.edit") ? <LinkButton href={`/masterdata/suppliers/${s.id}`} variant="ghost" size="sm">Change contact details</LinkButton> : undefined}>Contact</CardTitle>
           <Dl items={[["Contact", [s.contactName, s.email, s.phone].filter(Boolean).join(" · ") || "—"], ["We pay within", s.paymentTermsDays !== null ? `${s.paymentTermsDays} days` : "—"], ["Usual delivery time", s.defaultLeadTimeDays !== null ? `${s.defaultLeadTimeDays} days` : "—"]]} />
         </Card>
+        {canDecide && !qaCheckIsNext && qaChoices.length > 0 && (
+          <Card>
+            <CardTitle>QA check of this supplier</CardTitle>
+            {addedIt ? (
+              <p className="text-[14px] text-fg-2">You added this supplier, so another QA person checks it.</p>
+            ) : (
+              <details>
+                <summary className={summaryCls}>Change the QA status</summary>
+                <div className="mt-2">
+                  <SupplierQualityForm supplierId={s.id} choices={qaChoices} primary={false} />
+                </div>
+              </details>
+            )}
+          </Card>
+        )}
         <Card>
           <CardTitle>Items from this supplier</CardTitle>
           {rows.length === 0 ? (

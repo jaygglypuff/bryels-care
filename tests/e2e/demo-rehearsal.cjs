@@ -942,8 +942,9 @@ section('u. take a few out: Mara records a Lazada order on her phone; Lito count
   await go(w.page, '/inventory/take-out/count');
   const row = w.page.getByTestId('count-left-list').locator('li').filter({ hasText: 'Not counted for' }).first();
   const head = row.locator('button').first();
-  const pieces = ((await head.innerText()).match(/(\d+)\s*$/) || [])[1];
-  assert(pieces, 'the quiet box shows the pieces the app expects');
+  // QA6 W-25: a blind count (the screen does not show what the app expects); the script reads it from the row.
+  const pieces = await row.getAttribute('data-expected');
+  assert(pieces, 'the quiet box knows the pieces the app expects');
   await head.click();
   await w.page.locator('input[id^="count-"]').fill(pieces);
   await w.page.getByTestId('count-save').click();

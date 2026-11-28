@@ -153,6 +153,11 @@ export function ScanPanel({
     setQtyError(null);
     send(lot.value, lot.via, qty.trim());
   };
+  // QA6 W-10: a refused (or accepted) scan is shown at the top of the scan panel and brought into view on a phone.
+  const resultRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (result) resultRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [result]);
   const tone = result?.tone === "ok" ? "border-[var(--ok-bd)] bg-[var(--ok-bg)] text-[var(--ok-fg)]" : result?.tone === "warn" ? "border-[var(--warn-bd)] bg-[var(--warn-bg)] text-[var(--warn-fg)]" : "border-[var(--bad-bd)] bg-[var(--bad-bg)] text-[var(--bad-fg)]";
   return (
     <div className="flex min-w-0 flex-col gap-3">
@@ -171,6 +176,13 @@ export function ScanPanel({
         search={false}
         pending={pending}
         onEmit={onScan}
+        notice={
+          result ? (
+            <p ref={resultRef} role={result.ok ? "status" : "alert"} className={`scroll-mt-24 rounded-[6px] border px-3 py-2 text-[15px] font-medium ${tone}`} data-testid="scan-result">
+              {result.message}
+            </p>
+          ) : undefined
+        }
       />
       {lot && (
         <div className="flex flex-col gap-2 rounded-[8px] border-2 border-primary bg-primary-soft p-3" data-testid="loose-qty">
@@ -232,11 +244,6 @@ export function ScanPanel({
         </div>
       )}
       {offline && <p role="alert" className="rounded-[6px] border border-[var(--warn-bd)] bg-[var(--warn-bg)] px-3 py-2 text-[13px] text-[var(--warn-fg)]">No internet. Checks need a connection: scan or type it again when the phone is back online.</p>}
-      {result && (
-        <p role={result.ok ? "status" : "alert"} className={`rounded-[6px] border px-3 py-2 text-[14px] ${tone}`} data-testid="scan-result">
-          {result.message}
-        </p>
-      )}
     </div>
   );
 }

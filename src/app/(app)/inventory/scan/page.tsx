@@ -7,6 +7,7 @@ import { Forbidden } from "../../forbidden";
 import { masterSearchAction } from "../../search-actions";
 import { ScanClient } from "./scan-client";
 import { ScanSearch } from "./scan-search";
+import { isFloor, navPersona } from "../../nav";
 
 export const metadata = { title: "Scan or search" };
 
@@ -23,6 +24,7 @@ export default async function ScanPage({ searchParams }: { searchParams: Promise
   const canScan = ctx.can("inventory.lot.view");
   // ADR-125: `n` changes on every hand-over, so the same label entered again shows its card again.
   const request = scanRequestOf(sp);
+  const scanFirst = isFloor(navPersona((p) => ctx.can(p), ctx.roleCodes)) && !sp.q;
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader title="Scan or search" subtitle={ctx.currentSite.name} />
@@ -31,17 +33,31 @@ export default async function ScanPage({ searchParams }: { searchParams: Promise
         the last digits).
         {canScan ? " Or scan a label with the camera or scanner below." : ""}
       </PageIntro>
-      <div className="space-y-4">
-        <ScanSearch search={masterSearchAction} userId={ctx.userId} initialQuery={sp.q?.slice(0, 80) ?? ""} canScan={canScan} />
-        {canScan ? (
+      {/* QA6 W-19: on the floor (warehouse, operators) the Scan door opens with the camera and scanner first; search under it. */}
+      {canScan && scanFirst ? (
+        <div className="space-y-4">
           <section aria-labelledby="scan-a-label">
-            <h2 id="scan-a-label" className="mb-2 mt-6 text-[15px] font-semibold">Scan a label</h2>
+            <h2 id="scan-a-label" className="mb-2 text-[15px] font-semibold">Scan a label</h2>
             <ScanClient code={request?.code ?? null} requestKey={request?.key ?? null} />
           </section>
-        ) : (
-          <p className="text-[13px] text-muted">Scanning labels needs stock access. Ask your manager if you need it.</p>
-        )}
-      </div>
+          <section aria-labelledby="or-search">
+            <h2 id="or-search" className="mb-2 mt-6 text-[15px] font-semibold">Or search</h2>
+            <ScanSearch search={masterSearchAction} userId={ctx.userId} initialQuery={sp.q?.slice(0, 80) ?? ""} canScan={canScan} autoFocus={false} />
+          </section>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <ScanSearch search={masterSearchAction} userId={ctx.userId} initialQuery={sp.q?.slice(0, 80) ?? ""} canScan={canScan} />
+          {canScan ? (
+            <section aria-labelledby="scan-a-label">
+              <h2 id="scan-a-label" className="mb-2 mt-6 text-[15px] font-semibold">Scan a label</h2>
+              <ScanClient code={request?.code ?? null} requestKey={request?.key ?? null} />
+            </section>
+          ) : (
+            <p className="text-[13px] text-muted">Scanning labels needs stock access. Ask your manager if you need it.</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

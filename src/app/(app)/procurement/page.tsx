@@ -71,7 +71,7 @@ export default async function ProcurementHome() {
         {canPo && <Kpi label="Late orders" value={pos.filter((r) => r.late).length} tone={pos.some((r) => r.late) ? "warn" : "neutral"} href="/procurement/orders?status=open" />}
         {canPo && <Kpi label="Deliveries coming" value={exp.length} href="/procurement/expected" />}
         {canSr && <Kpi label="Going back to suppliers" value={srs.length} href="/procurement/returns" />}
-        {canRo && <Kpi label="Running low" value={sug.length} href="/procurement/reorder" />}
+        {canRo && <Kpi label="What to buy" value={sug.length} href="/procurement/reorder" />}
         {asl.length > 0 && <Kpi label="Suppliers for QA to check" value={asl.length} href="/procurement/suppliers" />}
       </div>
       {nothing && (

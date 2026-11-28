@@ -37,7 +37,7 @@ export default async function RequestsPage({ searchParams }: { searchParams: Pro
         <FilterTabs label="Filter requests" active={status} tabs={FILTERS.map(([v, l]) => [v, l, `/procurement/requests?status=${v}`] as const)} />
         {rows.length === 0 ? (
           <EmptyState title="No requests here" action={canCreate ? <LinkButton href="/procurement/requests/new" variant="secondary">Ask to buy something</LinkButton> : undefined}>
-            Need an item? Tap “Ask to buy something”. Requests also come from the “Running low” list.
+            Need an item? Tap “Ask to buy something”. Requests also come from the “What to buy” list.
           </EmptyState>
         ) : (
           <PlainList label="Requests to buy">

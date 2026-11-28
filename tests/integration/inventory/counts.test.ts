@@ -40,7 +40,7 @@ describe("count plan, release and freeze (US-2-17)", () => {
     await expectDomain(cancelCount(w.manager, c.id, ""), "validation");
     await expectDomain(cancelCount(w.wh, c.id, "no rights"), "forbidden");
     await cancelCount(w.manager, c.id, "Wrong scope chosen");
-    const ok = await scanMove(w.wh, { idempotencyKey: key(), source: { kind: "lot", lotId: lotA.id, fromLocationId: l.id, qty: "1" }, toLocationId: (await loc(w.nfd.id, "A-01")).id });
+    const ok = await scanMove(w.wh, { idempotencyKey: key(), source: { kind: "lot", lotId: lotA.id, fromLocationId: l.id, qty: "1" }, toLocationId: (await loc(w.nfd.id, "A-01")).id, reason: "Test: another section on purpose (QA6 W-07)" });
     expect(ok.alreadyMoved).toBe(false);
     expect(await auditCount("inventory.stock_count.released", c.id)).toBe(1);
     expect(await auditCount("inventory.stock_count.cancelled", c.id)).toBe(1);
@@ -104,7 +104,12 @@ describe("count capture, recount, approval and posting (US-2-18)", () => {
     // 5 % variance > 2 % second-step threshold → owner_director second step.
     expect(step1.status).toBe("pending_approval");
     await expectDomain(postCount(w.manager, c.id, key()), "state");
-    await expectDomain(approveCount(w.manager, c.id, { lines: {} }), "forbidden");
+    const refused = await expectDomain(approveCount(w.manager, c.id, { lines: {} }), "forbidden");
+    // QA6 W-11: role names in words, and "Give second OK" only for the person the second step names.
+    expect(refused.message).not.toMatch(/_/);
+    expect(refused.message).toMatch(/Owner\/Director gives the second OK/);
+    expect((await getCount(w.manager, c.id)).canApproveVariances).toBe(false);
+    expect((await getCount(w.owner, c.id)).canApproveVariances).toBe(true);
     const step2 = await approveCount(w.owner, c.id, { lines: {} });
     expect(step2.status).toBe("approved");
     // Above the threshold the final approver may not post.
@@ -125,7 +130,7 @@ describe("count capture, recount, approval and posting (US-2-18)", () => {
     expect(await auditCount("inventory.stock_count.variance_approved", c.id)).toBe(2);
     expect(await auditCount("inventory.stock_count.posted", c.id)).toBe(1);
     // Unfrozen after posting.
-    const ok = await scanMove(w.wh, { idempotencyKey: key(), source: { kind: "lot", lotId: lotB.id, fromLocationId: l.id, qty: "1" }, toLocationId: (await loc(w.nfd.id, "A-01")).id });
+    const ok = await scanMove(w.wh, { idempotencyKey: key(), source: { kind: "lot", lotId: lotB.id, fromLocationId: l.id, qty: "1" }, toLocationId: (await loc(w.nfd.id, "A-01")).id, reason: "Test: another section on purpose (QA6 W-07)" });
     expect(ok.alreadyMoved).toBe(false);
   });
 

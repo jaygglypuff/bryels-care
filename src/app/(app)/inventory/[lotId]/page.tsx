@@ -96,7 +96,7 @@ export default async function LotPage({ params, searchParams }: { params: Promis
     if (lot.qualityStatus === "quarantine" || lot.qualityStatus === "on_hold")
       return (
         <NextStep
-          text={lot.qualityStatus === "quarantine" ? "Keep it in the QA area. It is not usable yet." : "Keep it apart. QA stopped it."}
+          text={lot.qualityStatus === "quarantine" ? "Keep it in the QA waiting area. It is not usable yet." : "Keep it apart. QA stopped it."}
           waitingFor="Waiting for the QA person (QA/QC) to check it and say OK or not OK."
           action={qaHref && ctx.can("quality.disposition.approve") ? { label: "Check it now", href: qaHref } : undefined}
         />

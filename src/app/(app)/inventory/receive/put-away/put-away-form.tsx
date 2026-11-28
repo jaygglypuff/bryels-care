@@ -9,7 +9,7 @@ import { putAwayAction } from "./actions";
 import { useClientKey } from "@/ui/use-client-key";
 
 type Bal = { locationId: string; code: string; name: string; qtyText: string; looseQtyText: string; boxed: boolean };
-type Dest = { id: string; code: string; name: string; kind: string; sectionLabel?: string; suggested?: boolean };
+type Dest = { id: string; code: string; name: string; kind: string; sectionLabel?: string; suggested?: boolean; outside?: boolean };
 
 /** Units offered for the quantity: the friendly unit first (kg for gram lots, L for millilitre lots). */
 const UNITS: Record<string, string[]> = { g: ["kg", "g"], mL: ["L", "mL"] };
@@ -28,6 +28,7 @@ export function PutAwayForm({
   defaultTo,
   uom,
   fromTask,
+  itemSectionLabel,
 }: {
   lotNumber: string;
   balances: Bal[];
@@ -37,6 +38,8 @@ export function PutAwayForm({
   defaultTo: string;
   uom: string;
   fromTask: boolean;
+  /** The item's own section ("Raw materials"), for the outside-the-section question (QA6 W-07). */
+  itemSectionLabel?: string;
 }) {
   const key = useClientKey(); // after hydration (ADR-125, ADR-132 §10)
   const [state, dispatch] = useActionState<ActionState, FormData>(withNoInternet(putAwayAction), null); // ADR-134: no internet in words
@@ -48,11 +51,14 @@ export function PutAwayForm({
   // Shelves (storage) first, the item's own section first; other allowed places follow.
   const shelves = destinations.filter((d) => d.kind === "storage");
   const ordered = [...shelves.filter((d) => d.suggested), ...shelves.filter((d) => !d.suggested), ...destinations.filter((d) => d.kind !== "storage")];
-  const destCands: PickCandidate[] = ordered.map((d) => ({ value: d.id, title: d.name, detail: `${d.code}${d.sectionLabel ? ` · ${d.sectionLabel}` : ""}${d.suggested ? " · suggested" : ""}`, code: d.code, codes: [d.code] }));
+  const destCands: PickCandidate[] = ordered.map((d) => ({ value: d.id, title: d.name, detail: `${d.code}${d.sectionLabel ? ` · ${d.sectionLabel}` : ""}${d.suggested ? " · suggested" : d.outside ? " · not this item's section" : ""}`, code: d.code, codes: [d.code] }));
   const fromCands: PickCandidate[] = balances.map((b) => ({ value: b.locationId, title: b.name, detail: `${b.code} · ${b.boxed ? `${b.looseQtyText} not in a box, of ${b.qtyText}` : b.qtyText}`, code: b.code, codes: [b.code] }));
   const fe = state?.fieldErrors ?? {};
   // Finding 8: the place's name on the label and the button, not its code.
   const toCode = to?.title || to?.code || "";
+  // QA6 W-07: a shelf of another section asks why, at the place field (the server refuses it without a reason).
+  const toDest = to ? destinations.find((d) => d.id === to.value) : undefined;
+  const outside = !!toDest?.outside || !!fe.reason;
   return (
     <form action={dispatch} className="space-y-4">
       <input type="hidden" name="lot" value={lotNumber} />
@@ -98,7 +104,19 @@ export function PutAwayForm({
         maxShown={8}
         error={fe.location}
       />
-      <FormMessage state={state} />
+      {outside && (
+        <div className="rounded-[8px] border border-[var(--warn-bd)] bg-[var(--warn-bg)] p-3" data-testid="putaway-outside">
+          <Field
+            label={`Why does it go here? ${toDest ? `${toDest.name} is in ${toDest.sectionLabel ?? "another section"}` : "This shelf is in another section"}${itemSectionLabel ? `, not ${itemSectionLabel}` : ""}.`}
+            htmlFor="putaway-reason"
+            error={fe.reason}
+            hint="For example: the oils rack is full today. The reason is kept with the move."
+          >
+            <Input id="putaway-reason" name="reason" required minLength={3} maxLength={300} autoComplete="off" />
+          </Field>
+        </div>
+      )}
+      <FormMessage state={fe.reason || fe.location ? { ...state!, message: undefined } : state} />
       <SubmitButton variant="cta" size="lg" pendingText="Moving…" className="w-full sm:w-auto" disabled={!to}>
         {to ? `Put away to ${toCode}` : "Put away"}
       </SubmitButton>

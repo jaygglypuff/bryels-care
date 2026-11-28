@@ -17,6 +17,7 @@ import { registerAppHooks } from "@/modules/wiring";
 import { asUser, expectCode, loadKit, loc, makeLot, type Kit } from "../../support/kit";
 import { sentPo, w4aUsers, type W4aUsers } from "./w4a-fixtures";
 import { ctxFor } from "../../support/w1b";
+import { lotLabelEntity } from "@/modules/documents/datasets";
 
 let kit: Kit;
 let u: W4aUsers;
@@ -140,6 +141,16 @@ describe("W-04: QA decides whether we may buy from a supplier", () => {
     const s = await createSupplier(qaBuyer, { code: "", name: "QA6 Self Check Co (fictional)", qualityStatus: "new" });
     await expectCode(decideSupplierQuality(qaBuyer, { supplierId: s.id, status: "approved" }), "separation_of_duties");
     await decideSupplierQuality(u.qa, { supplierId: s.id, status: "approved" });
+  });
+});
+
+describe("W-12: packaging labels do not say RAW MATERIAL", () => {
+  it("a wrapper lot's label says PACKAGING; an oil lot's label still says RAW MATERIAL", async () => {
+    const a01 = (await loc(kit.nfd.id, "A-01")).id;
+    const wrap = await makeLot(u.warehouse, kit.nfd.id, (await loc(kit.nfd.id, "PKG-01")).id, "2000", { materialCode: "PKG-0101" });
+    const oil = await makeLot(u.warehouse, kit.nfd.id, a01, "1000");
+    expect((await lotLabelEntity(u.warehouse, wrap.id)).entity.caption).toBe("PACKAGING");
+    expect((await lotLabelEntity(u.warehouse, oil.id)).entity.caption).toBe("RAW MATERIAL");
   });
 });
 

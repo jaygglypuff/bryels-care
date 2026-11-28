@@ -85,7 +85,7 @@ export default async function PickPage({ params }: { params: Promise<{ pickId: s
               )}
               {canFinish && short.length > 0 && (
                 <Cmd action={completePickAction} fields={finishFields} label="Finish with items missing" pending="Finishing…" variant="secondary">
-                  <p className="text-[13px] text-fg-2">{plural(short.length, "place")} not fully taken. They stay set aside for later.</p>
+                  <p className="text-[13px] text-fg-2">{plural(short.length, "place")} not fully taken. {short.length === 1 ? "It stays" : "They stay"} set aside for later.</p>
                   <Field label="Why is something missing?" htmlFor="shortPickReason">
                     <Input id="shortPickReason" name="shortPickReason" maxLength={300} required placeholder="e.g. Box damaged on the shelf" />
                   </Field>
@@ -155,7 +155,7 @@ export default async function PickPage({ params }: { params: Promise<{ pickId: s
         {short.length > 0 && open && canFinish && (
           <Card>
             <Cmd action={completePickAction} fields={finishFields} label="A box is missing" pending="Finishing…" variant="secondary">
-              <p className="text-[14px] text-fg-2">Finish with what you have. {plural(short.length, "place")} not fully taken stay set aside for later.</p>
+              <p className="text-[14px] text-fg-2">Finish with what you have. {plural(short.length, "place")} not fully taken {short.length === 1 ? "stays" : "stay"} set aside for later.</p>
               <Field label="Why is it missing?" htmlFor="shortPickReasonInline">
                 <Input id="shortPickReasonInline" name="shortPickReason" maxLength={300} required placeholder="e.g. Box damaged on the shelf" />
               </Field>

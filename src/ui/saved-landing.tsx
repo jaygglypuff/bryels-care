@@ -49,3 +49,20 @@ export function SavedLanding() {
   }, [pathname]);
   return null;
 }
+
+/**
+ * QA6 W-29: a save that lands on the same path with its message (put-away → put-away?moved=…) keeps the old scroll
+ * position, so SavedLanding (path changes only) does not run. Mount this with `key` = the message: the page starts at
+ * the top and the green banner takes the focus.
+ */
+export function TopOnMount() {
+  useEffect(() => {
+    if (window.scrollY > 0) window.scrollTo({ top: 0 });
+    const msg = document.querySelector<HTMLElement>("main [role=status]");
+    if (msg) {
+      if (!msg.hasAttribute("tabindex")) msg.setAttribute("tabindex", "-1");
+      msg.focus({ preventScroll: true });
+    }
+  }, []);
+  return null;
+}

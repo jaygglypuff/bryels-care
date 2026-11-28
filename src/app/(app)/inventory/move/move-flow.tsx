@@ -12,7 +12,14 @@ import { LOCATION_KIND_WORDS, LotStatusChip } from "@/ui/inventory/bits";
 import { lookupSourceAction, postMoveAction, undoMoveAction, type LotMatch, type SourceInfo } from "./actions";
 import { useRenewableClientKey } from "@/ui/use-client-key";
 
-type Loc = { id: string; code: string; name: string; kind: string };
+type Loc = { id: string; code: string; name: string; kind: string; section?: string; takeoutShelf?: boolean };
+
+/** QA6 W-07/W-20: the three item sections; a shelf of another of them is "outside" the item's section. */
+const ITEM_SECTIONS = ["raw_materials", "packaging", "finished_goods"];
+const SECTION_WORDS: Record<string, string> = { raw_materials: "Raw materials", packaging: "Packaging", finished_goods: "Finished goods", qa_hold: "Waiting for QA / on hold", returns: "Returns", production: "Production", other: "Other areas" };
+function outsideOf(item: string | undefined, l: Loc): boolean {
+  return !!item && l.kind === "storage" && ITEM_SECTIONS.includes(item) && !!l.section && ITEM_SECTIONS.includes(l.section) && l.section !== item;
+}
 
 const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 
@@ -78,11 +85,20 @@ export function MoveFlow({ locations, initialSource, initialDestination, lots = 
   const [reason, setReason] = useState("");
   const [key, renewKey] = useRenewableClientKey(); // after hydration (ADR-125, ADR-132 §10)
   const [error, setError] = useState<string | null>(null);
+  // QA6 W-20: errors that name a field (amount, reason) are shown at that field, not at the top.
+  const [fieldErr, setFieldErr] = useState<Record<string, string>>({});
   const [matches, setMatches] = useState<LotMatch[]>([]);
   const [result, setResult] = useState<MoveResult | null>(null);
   const [busy, start] = useTransition();
 
-  const allowed = useMemo(() => (source ? locations.filter((l) => source.allowedKinds.includes(l.kind)) : locations), [source, locations]);
+  const itemSection = source?.kind === "lot" ? source.section : undefined;
+  // Own section first ("suggested"), the same order as Put away; the online shop shelf only for finished products.
+  const allowed = useMemo(() => {
+    const ok = source ? locations.filter((l) => source.allowedKinds.includes(l.kind) && !(l.takeoutShelf && source.kind === "lot" && source.section !== "finished_goods")) : locations;
+    const rank = (l: Loc) => (l.kind !== "storage" ? 2 : itemSection && l.section === itemSection ? 0 : 1);
+    return [...ok].sort((a, b) => rank(a) - rank(b) || a.code.localeCompare(b.code));
+  }, [source, locations, itemSection]);
+  const destOutside = !!dest && outsideOf(itemSection, dest);
   const fromLoc = source?.kind === "lot" ? source.locations.find((l) => l.id === fromId) : null;
   const sourceLocationId = source?.kind === "box" ? source.location?.id : fromId;
   const destWrongKind = !!(dest && source && !source.allowedKinds.includes(dest.kind));
@@ -116,6 +132,7 @@ export function MoveFlow({ locations, initialSource, initialDestination, lots = 
     setUnit("");
     setFromId("");
     setReason("");
+    setFieldErr({});
     setError(null);
     setResult(null);
     renewKey();
@@ -223,8 +240,8 @@ export function MoveFlow({ locations, initialSource, initialDestination, lots = 
                   setUnit(a.unit);
                 }}
               />
-              <Field label="How much?" htmlFor="qty" hint={fromLoc ? `${fmtFriendly(fromLoc.loose, source.baseUom)} not in a box at ${fromLoc.code}. Stock in a box moves with its box.` : undefined}>
-                <QtyUnitInput id="qty" baseUom={source.baseUom} qty={qty} onQtyChange={setQty} unit={unit || undefined} onUnitChange={setUnit} unitLabel="Unit for the amount" />
+              <Field label="How much?" htmlFor="qty" error={fieldErr.qty} hint={fromLoc ? `${fmtFriendly(fromLoc.loose, source.baseUom)} not in a box at ${fromLoc.code}. Stock in a box moves with its box.` : undefined}>
+                <QtyUnitInput id="qty" baseUom={source.baseUom} qty={qty} onQtyChange={(v) => { setQty(v); setFieldErr({}); }} unit={unit || undefined} onUnitChange={setUnit} unitLabel="Unit for the amount" />
               </Field>
             </div>
           )}
@@ -240,7 +257,13 @@ export function MoveFlow({ locations, initialSource, initialDestination, lots = 
               label="3 · Which shelf does it go to?"
               candidates={allowed
                 .filter((l) => l.id !== sourceLocationId)
-                .map((l) => ({ value: l.id, title: l.name, detail: `${l.code}${l.kind !== "storage" ? ` · ${LOCATION_KIND_WORDS[l.kind] ?? l.kind}` : ""}`, code: l.code, codes: [l.code] }))}
+                .map((l) => ({
+                  value: l.id,
+                  title: l.name,
+                  detail: `${l.code}${l.kind !== "storage" ? ` · ${LOCATION_KIND_WORDS[l.kind] ?? l.kind}` : l.section ? ` · ${SECTION_WORDS[l.section] ?? l.section}` : ""}${itemSection && l.kind === "storage" && l.section === itemSection ? " · suggested" : outsideOf(itemSection, l) ? " · not this item's section" : ""}`,
+                  code: l.code,
+                  codes: [l.code],
+                }))}
               candidatesLabel="Shelves it may go to"
               onChange={(v) => {
                 if (!v) return;
@@ -278,16 +301,23 @@ export function MoveFlow({ locations, initialSource, initialDestination, lots = 
             {source.kind === "lot" && fromLoc ? <> from {fromLoc.code}</> : source.kind === "box" ? <> from {source.location?.code}</> : null}
             <ArrowRight size={16} /> <strong className="font-mono">{dest.code}</strong>?
           </p>
-          <Textarea aria-label="Reason (optional)" placeholder="Reason (optional), e.g. put-away after receiving" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} className="min-h-[52px]" />
+          {destOutside || fieldErr.reason ? (
+            <Field label={`Why does it go here? ${dest.name} is in ${SECTION_WORDS[dest.section ?? "other"] ?? "another section"}${source.kind === "lot" ? `, not ${source.sectionLabel}` : ""}.`} htmlFor="move-reason" error={fieldErr.reason} hint="For example: the oils rack is full today. The reason is kept with the move.">
+              <Textarea id="move-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} className="min-h-[52px]" required />
+            </Field>
+          ) : (
+            <Textarea aria-label="Reason (optional)" placeholder="Reason (optional), e.g. put-away after receiving" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} className="min-h-[52px]" />
+          )}
           <Button
             type="button"
             variant="cta"
             size="lg"
             className="w-full sm:w-auto"
-            disabled={busy || (source.kind === "box" && !!source.blockedReason)}
+            disabled={busy || (source.kind === "box" && !!source.blockedReason) || (destOutside && reason.trim().length < 3)}
             onClick={() =>
               start(async () => {
                 setError(null);
+                setFieldErr({});
                 const r = await postMoveAction({
                   idempotencyKey: key,
                   source: source.kind === "box" ? { kind: "box", containerId: source.id } : { kind: "lot", lotId: source.id, fromLocationId: fromId, qty, qtyUom: unit || undefined },
@@ -295,7 +325,14 @@ export function MoveFlow({ locations, initialSource, initialDestination, lots = 
                   reason: reason || undefined,
                 });
                 // Joins the action's transition: the result and the refreshed page commit together (ADR-043).
-                startTransition(() => (r.ok ? setResult(r.result) : setError(r.message)));
+                startTransition(() => {
+                  if (r.ok) return setResult(r.result);
+                  const fe = r.fieldErrors ?? {};
+                  if (fe.qty || fe.reason) {
+                    setFieldErr(fe);
+                    setTimeout(() => document.getElementById(fe.qty ? "qty" : "move-reason")?.scrollIntoView({ block: "center" }), 50);
+                  } else setError(r.message);
+                });
               })
             }
           >

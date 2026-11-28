@@ -6,6 +6,7 @@ import { requireContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
 import { fmtDate, fmtDateTime, fmtQty } from "@/lib/qty";
 import { getReceiptDocument, type ReceiptDocument } from "@/modules/inventory/receiving";
+import { DISCREPANCY_KINDS, DISCREPANCY_WORDS, isDeliveryProblem } from "@/modules/inventory/receiving-state";
 import { issueDownloadUrl } from "@/modules/inventory/receiving-documents";
 import { supplierOptions } from "@/modules/masterdata";
 import { poFromReceiptOptions } from "@/modules/procurement";
@@ -83,20 +84,26 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
     throw e;
   }
   const headerDocs = await withLinks(ctx, gr.headerDocuments);
-  // Re-audit B #5: "waiting for purchasing" names the people who can accept a problem (who-can-do directory).
-  const waitingProblem = gr.lines.some((l) => l.discrepancyKind && !l.discrepancyApprovedBy)
-    ? await whoDoes(ctx, "procurement.receipt_discrepancy.approve", gr.siteId, "purchasing")
-    : "purchasing";
-  const lines = await Promise.all(
-    gr.lines.map(async (l) => ({ ...l, flags: l.flags.map((f) => f.replace("waiting for purchasing to accept it", `waiting for ${waitingProblem} to accept it`)), docs: await withLinks(ctx, l.documents) })),
-  );
+  // Re-audit B #5: "waiting for purchasing" names the people who can act (who-can-do directory). QA6 W-02: a problem
+  // on a posted order line is decided once, on Delivery problems; the page never says "waiting for others" to the
+  // person who can do it.
+  const isProblem = (l: (typeof gr.lines)[number]) => isDeliveryProblem({ kind: l.discrepancyKind, onPurchaseOrder: !!l.purchaseOrderLineId, posted: gr.status === "posted" });
+  const open = gr.lines.filter((l) => l.discrepancyKind && !l.discrepancyApprovedBy);
+  const canDecideProblems = ctx.canAt("procurement.purchase_order.edit", gr.siteId) && ctx.canAt("procurement.receipt_discrepancy.approve", gr.siteId);
+  const decideWho = open.some(isProblem) && !canDecideProblems ? await whoDoes(ctx, "procurement.purchase_order.edit", gr.siteId, "purchasing") : "purchasing";
+  const acceptWho = open.some((l) => !isProblem(l)) && !gr.can.approveDiscrepancy ? await whoDoes(ctx, "procurement.receipt_discrepancy.approve", gr.siteId, "purchasing") : "purchasing";
+  const flagWords = (f: string) =>
+    f
+      .replace("waiting for purchasing to decide on Delivery problems", canDecideProblems ? "you decide it on Delivery problems" : `waiting for ${decideWho} to decide on Delivery problems`)
+      .replace("waiting for purchasing to accept it", gr.can.approveDiscrepancy ? "you can accept it below" : `waiting for ${acceptWho} to accept it`);
+  const lines = await Promise.all(gr.lines.map(async (l) => ({ ...l, flags: l.flags.map(flagWords), docs: await withLinks(ctx, l.documents) })));
   const sups = gr.can.linkSupplier ? await supplierOptions(ctx) : [];
   const storageReady = !!process.env.FILE_STORAGE;
   // S6 (ADR-077): an urgent receipt without a PO can get its purchase order afterwards.
   const atf = gr.status === "posted" && !gr.purchaseOrderId ? await poFromReceiptOptions(ctx, gr.id) : null;
   const hidden = { receiptId: gr.id };
   // ADR-110 C10: the stage after receiving is the QA check. While a lot waits for QA, the next step is "leave the sacks
-  // in the QA cage; QA is told" — not "Put away" (only lots QA said OK go to a shelf).
+  // in the QA waiting area; QA is told" — not "Put away" (only lots QA said OK go to a shelf).
   const waitingQa = gr.status === "posted" ? gr.lines.filter((l) => l.lotStatus === "quarantine") : [];
   const releasedLots = gr.status === "posted" ? gr.lines.filter((l) => l.lotStatus === "released") : [];
   const canPutAway = gr.status === "posted" && ctx.can("inventory.movement.post") && releasedLots.length > 0;
@@ -143,7 +150,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
           gr.can.post
             ? "Saving makes one lot per item. The lots wait for the QA check. The receipt gets its number."
             : waitingQa.length > 0
-              ? `Next: leave the ${waitingQa.length === 1 ? "sacks" : "sacks of every item"} in the QA cage, each with its label. QA is told and checks ${waitingQa.length === 1 ? "the lot" : `the ${waitingQa.length} lots`}; then they come back to the warehouse to put away.`
+              ? `Next: leave the ${waitingQa.length === 1 ? "sacks" : "sacks of every item"} in the QA waiting area, each with its label. QA is told and checks ${waitingQa.length === 1 ? "the lot" : `the ${waitingQa.length} lots`}; then they come back to the warehouse to put away.`
               : canPutAway
                 ? `Next: QA said OK. Put ${releasedLots.length === 1 ? "the lot" : "the lots"} away on the shelf.`
                 : undefined
@@ -314,9 +321,25 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
                   </p>
                   <p className="text-muted">
                     Recorded by {l.recordedByName ?? "—"} {l.discrepancyRecordedAt ? `on ${fmtDateTime(l.discrepancyRecordedAt)}` : ""}
-                    {l.discrepancyApprovedBy ? ` · approved by ${l.approvedByName} (${l.discrepancyApprovalNote})` : ` · waiting for ${waitingProblem} to accept it`}
+                    {l.discrepancyApprovedBy
+                      ? ` · accepted by ${l.approvedByName} (${l.discrepancyApprovalNote})`
+                      : isProblem(l)
+                        ? canDecideProblems
+                          ? ""
+                          : ` · waiting for ${decideWho} to decide on Delivery problems`
+                        : gr.can.approveDiscrepancy
+                          ? ""
+                          : ` · waiting for ${acceptWho} to accept it`}
                   </p>
-                  {!l.discrepancyApprovedBy && gr.can.approveDiscrepancy && (
+                  {!l.discrepancyApprovedBy && isProblem(l) && canDecideProblems && (
+                    <p className="mt-2">
+                      <Link href="/procurement/delivery-problems" className="inline-flex min-h-[44px] items-center font-medium text-primary-text hover:underline">
+                        Decide it on Delivery problems
+                      </Link>
+                      <span className="block text-[12px] text-muted">Your decision there also lets QA check the lot.</span>
+                    </p>
+                  )}
+                  {!l.discrepancyApprovedBy && !isProblem(l) && gr.can.approveDiscrepancy && (
                     <div className="mt-2">
                       {gr.can.isReceiver || ctx.sodConflict(l.discrepancyRecordedBy) ? (
                         <p className="text-[12px] text-muted">You received these goods or wrote down this problem, so another purchasing person must accept it.</p>
@@ -335,11 +358,11 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
                   <ActionForm action={recordDiscrepancyAction} hidden={{ ...hidden, lineId: l.id }} submit="Save the problem" variant="secondary" className="mt-2 space-y-2">
                     <Field label="What kind of problem?" htmlFor={`kind-${l.id}`}>
                       <Select id={`kind-${l.id}`} name="kind" defaultValue={l.discrepancyKind ?? "short"}>
-                        <option value="short">Less came than ordered</option>
-                        <option value="over">More came than ordered</option>
-                        <option value="damaged">Damaged</option>
-                        <option value="wrong_item">Wrong item</option>
-                        <option value="missing_documents">Papers are missing</option>
+                        {DISCREPANCY_KINDS.map((k) => (
+                          <option key={k} value={k}>
+                            {DISCREPANCY_WORDS[k]}
+                          </option>
+                        ))}
                       </Select>
                     </Field>
                     <ReasonField id={`note-${l.id}`} name="note" label="What was wrong" />

@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState } from "react";
 import type { ActionState } from "@/lib/errors";
 import { Card, Field, Input, Select, Textarea } from "@/ui/core";
 import { FormMessage, SubmitButton } from "@/ui/form";
@@ -25,16 +25,17 @@ export type SupplierFormValues = {
   category?: string | null;
 };
 
-const STATUSES = [
-  ["new", "New (not checked yet)"],
-  ["approved", "Approved"],
-  ["conditional", "Conditional"],
-  ["suspended", "Suspended (receipts blocked)"],
-] as const;
+/** QA6 W-04: the QA status is shown, never chosen here; QA decides it on the supplier page. */
+const STATUS_WORDS: Record<string, string> = {
+  new: "New – QA to check",
+  approved: "Approved by QA",
+  conditional: "Approved by QA with conditions",
+  suspended: "Stopped by QA (deliveries blocked)",
+};
 
 export function SupplierForm({ initial, categories, plain = false }: { initial?: SupplierFormValues; categories: { value: string; label: string }[]; /** Inside EditDetails on the record page: no card of its own. */ plain?: boolean }) {
   const [state, dispatch] = useActionState<ActionState, FormData>(saveSupplierAction, null);
-  const [status, setStatus] = useState(initial?.qualityStatus ?? "new");
+  const status = initial?.qualityStatus ?? "new";
   const fe = state?.fieldErrors ?? {};
   const v = (k: keyof SupplierFormValues) => (initial?.[k] ?? "") as string;
   // A server error on a folded field opens its section's fold.
@@ -92,21 +93,24 @@ export function SupplierForm({ initial, categories, plain = false }: { initial?:
       />
       <FormSection
         title="QA, code and notes"
-        moreTitle="QA status, your own code, notes, in use (you can skip this)"
-        open={errIn(["qualityStatus", "qualityStatusReason", "code", "notes"])}
+        moreTitle="Your own code, notes, in use (you can skip this)"
+        open={errIn(["qualityStatus", "code", "notes"])}
         more={
           <>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="QA status" htmlFor="qualityStatus" error={fe.qualityStatus} hint="Suspended stops deliveries from this supplier.">
-                <Select id="qualityStatus" name="qualityStatus" value={status} onChange={(e) => setStatus(e.target.value)}>
-                  {STATUSES.map(([s, t]) => (
-                    <option key={s} value={s}>{t}</option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label={status === "suspended" ? "Why is it suspended?" : "QA note (optional)"} htmlFor="qualityStatusReason" error={fe.qualityStatusReason}>
-                <Input id="qualityStatusReason" name="qualityStatusReason" defaultValue={v("qualityStatusReason")} required={status === "suspended"} />
-              </Field>
+              <div className="flex min-w-0 flex-col gap-1.5" data-testid="supplier-qa-status">
+                <span className="text-[13px] font-medium text-fg">QA status</span>
+                <p className="min-h-[36px] rounded-[6px] bg-surface-2 px-3 py-2 text-[14px]">
+                  {STATUS_WORDS[status] ?? status}
+                  {initial?.qualityStatusReason ? ` · ${initial.qualityStatusReason}` : ""}
+                </p>
+                <p className="text-[12px] text-muted">QA decides this on the supplier page.</p>
+                {fe.qualityStatus && (
+                  <p data-field-error="" className="text-[12px] text-[var(--bad-fg)]">
+                    {fe.qualityStatus}
+                  </p>
+                )}
+              </div>
               <Field label="Your own code (optional)" htmlFor="code" error={fe.code} hint="Leave empty and the system numbers it, e.g. SUP-0001.">
                 <Input id="code" name="code" defaultValue={v("code")} autoComplete="off" className="font-mono uppercase" placeholder="The system gives one" />
               </Field>

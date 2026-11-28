@@ -40,13 +40,14 @@ export async function srApprovalCandidates(org: string): Promise<Candidate[]> {
 
 export async function aslApprovalCandidates(org: string): Promise<Candidate[]> {
   return (
-    await run(sql`select c.id, c.action, c.proposed_at as at, s.id as supplier_id, s.code as supplier_code, m.code as material_code
+    await run(sql`select c.id, c.action, c.proposed_at as at, s.id as supplier_id, s.code as supplier_code, s.name as supplier_name, m.code as material_code, m.name as material_name
       from supplier_material_changes c join supplier_materials sm on sm.id = c.supplier_material_id
       join suppliers s on s.id = sm.supplier_id join materials m on m.id = sm.material_id
      where c.organization_id = ${org}::uuid and c.status = 'pending'`)
   ).map((r) => ({
-    kind: "approval.asl_change", siteId: null, entityType: "supplier_material_change", entityId: String(r.id), recordNumber: `${r.supplier_code} × ${r.material_code}`,
-    title: `${r.action === "suspend" ? "Stop buying" : "Start buying"} ${r.material_code} from ${r.supplier_code} waits for QA`, detail: null, link: `/procurement/suppliers/${r.supplier_id}`, openedAt: d(r.at),
+    // QA6 W-17: names, not codes ("Start buying Coconut Oil from Island Oils"); the supplier code is the record number.
+    kind: "approval.asl_change", siteId: null, entityType: "supplier_material_change", entityId: String(r.id), recordNumber: String(r.supplier_code),
+    title: `${r.action === "suspend" ? "Stop buying" : "Start buying"} ${r.material_name ?? r.material_code} from ${r.supplier_name ?? r.supplier_code}`, detail: "Waits for QA's yes or no", link: `/procurement/suppliers/${r.supplier_id}`, openedAt: d(r.at),
   }));
 }
 

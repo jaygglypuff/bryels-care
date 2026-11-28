@@ -390,8 +390,8 @@ const OWNER_AREAS: readonly AreaSpec[] = [
     label: "Buy & stock",
     icon: "boxes",
     tabs: ["/inventory", "/procurement/reorder", "/procurement/orders", "/procurement/expected", "/procurement/suppliers"],
-    // QA6 W-03: the buyer's decisions on deliveries and returns to suppliers are in the manager's menu too.
-    more: ["/procurement/requests", "/procurement/delivery-problems", "/procurement/returns", "/inventory/receive", "/inventory/receipts", "/inventory/receive/put-away", "/inventory/move", "/inventory/take-out", "/inventory/take-outs", "/warehouse", "/inventory/counts", "/inventory/adjustments", "/inventory/lots/expiry", "/inventory/availability", "/inventory/locations"],
+    // QA6 W-03: Delivery problems in the manager's menu too ("Send back to supplier" stays a rare screen, B report).
+    more: ["/procurement/requests", "/procurement/delivery-problems", "/inventory/receive", "/inventory/receipts", "/inventory/receive/put-away", "/inventory/move", "/inventory/take-out", "/inventory/take-outs", "/warehouse", "/inventory/counts", "/inventory/adjustments", "/inventory/lots/expiry", "/inventory/availability", "/inventory/locations"],
   },
   { label: "Money", icon: "money", tabs: ["/finance", "/finance/invoices", "/finance/bills", "/finance/payments", "/analytics"], more: ["/finance/statements", "/finance/credit-notes", "/finance/expenses", "/analytics/overview", "/reports"] },
 ];

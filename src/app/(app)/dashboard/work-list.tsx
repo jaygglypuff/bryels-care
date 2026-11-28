@@ -8,10 +8,16 @@ import { cx } from "@/ui/core";
  * how old the oldest is, and one button. The numbers are the "How work flows" counts (getWorkFlowCounts), so Home and
  * /operations/flow always agree. Lines the person may not see are already left out by the read model.
  */
-export type WorkLine = { key: FlowCountKey; title: string; button: string; href: string };
+/** QA6 W-03: "delivery_problems" is not a "How work flows" stage; the buyer's Home counts it itself (openDeliveryProblemCount). */
+export type WorkLineKey = FlowCountKey | "delivery_problems";
+export type WorkLine = { key: WorkLineKey; title: string; button: string; href: string };
+export type WorkCount = Pick<FlowCount, "count" | "oldestAt" | "untold"> & { key: WorkLineKey };
+
+export const DELIVERY_PROBLEMS_LINE: WorkLine = { key: "delivery_problems", title: "Delivery problems to decide", button: "Decide them", href: "/procurement/delivery-problems" };
 
 export const PROCUREMENT_LINES: readonly WorkLine[] = [
-  { key: "pr_to_order", title: "Requests to order", button: "Make the purchase orders", href: "/procurement/requests?status=approved" },
+  // QA6 W-22: the same words as the menu ("Requests to buy").
+  { key: "pr_to_order", title: "Requests to buy, approved", button: "Make the purchase orders", href: "/procurement/requests?status=approved" },
   { key: "po_to_send", title: "Purchase orders to send", button: "Send them", href: "/procurement/orders?status=approved" },
   { key: "po_late", title: "Deliveries late", button: "See the late deliveries", href: "/procurement/expected" },
   { key: "po_due_today", title: "Deliveries due today", button: "See today's deliveries", href: "/procurement/expected" },
@@ -24,8 +30,8 @@ export const WAREHOUSE_LINES: readonly WorkLine[] = [
   { key: "shipments_no_proof", title: "Customer has not signed yet", button: "Save the signature", href: "/sales/dispatch#proof" },
 ];
 
-export function WorkList({ title, lines, counts, testId }: { title: string; lines: readonly WorkLine[]; counts: FlowCount[]; testId: string }) {
-  const shown = lines.map((l) => ({ l, c: counts.find((c) => c.key === l.key) })).filter((x): x is { l: WorkLine; c: FlowCount } => !!x.c);
+export function WorkList({ title, lines, counts, testId }: { title: string; lines: readonly WorkLine[]; counts: WorkCount[]; testId: string }) {
+  const shown = lines.map((l) => ({ l, c: counts.find((c) => c.key === l.key) })).filter((x): x is { l: WorkLine; c: WorkCount } => !!x.c);
   if (shown.length === 0) return null;
   return (
     <section aria-labelledby={`${testId}-h`} className="mb-5" data-testid={testId}>

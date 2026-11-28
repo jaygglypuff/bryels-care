@@ -13,6 +13,7 @@ import { LotStatusChip } from "@/ui/inventory/bits";
 import { PlaceName, placeWords } from "@/ui/inventory/place-name";
 import { Forbidden } from "../../../forbidden";
 import { PutAwayForm } from "./put-away-form";
+import { TopOnMount } from "@/ui/saved-landing";
 import { PutAwayLotFinder } from "./lot-finder";
 import type { PickCandidate } from "@/ui/scan-or-pick";
 import { Help } from "@/ui/help/help";
@@ -88,7 +89,7 @@ export default async function PutAwayPage({ searchParams }: { searchParams: Prom
   const taskList =
     tasks.length === 0 ? (
       <Card>
-        <EmptyState title="Nothing to put away">Lots show here when QA says OK while they are still in the QA area or at the dock. Nothing to do now.</EmptyState>
+        <EmptyState title="Nothing to put away">Lots show here when QA says OK while they are still in the QA waiting area or at the dock. Nothing to do now.</EmptyState>
       </Card>
     ) : null;
   const results = (
@@ -118,7 +119,8 @@ export default async function PutAwayPage({ searchParams }: { searchParams: Prom
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <PageHeader title="Put away" subtitle={ctx.currentSite.name} actions={<Help screen="inventory.putaway" />} />
-      <PageIntro>This screen is for taking lots that QA said OK out of the QA area to their shelf. Tap a lot in the list; the shelf is suggested, you only confirm.</PageIntro>
+      <PageIntro>This screen is for taking lots that QA said OK out of the QA waiting area to their shelf. Tap a lot in the list; the shelf is suggested, you only confirm.</PageIntro>
+      {moved && <TopOnMount key={moved} />}
       {moved && <Banner tone="ok" title="Put away">{moved}</Banner>}
       {/* ADR-110 C10: put-away done says what comes next: the next lot, or nothing left (the stock is ready for production). */}
       {moved && !opts && (tasks.length > 0 ? (
@@ -155,7 +157,8 @@ export default async function PutAwayPage({ searchParams }: { searchParams: Prom
               key={`${opts.lot.id}:${from?.locationId ?? ""}:${suggestedDest?.id ?? ""}`}
               lotNumber={opts.lot.lotNumber}
               balances={opts.balances.map((b) => ({ locationId: b.locationId, code: b.code, name: b.name, qtyText: b.qtyText, looseQtyText: b.looseQtyText, boxed: D(b.looseQtyBase).lt(b.qtyBase) }))}
-              destinations={opts.destinations.map((d) => ({ id: d.id, code: d.code, name: d.name, kind: d.kind, sectionLabel: d.sectionLabel, suggested: d.section === opts!.suggestedSection }))}
+              destinations={opts.destinations.map((d) => ({ id: d.id, code: d.code, name: d.name, kind: d.kind, sectionLabel: d.sectionLabel, suggested: d.section === opts!.suggestedSection, outside: d.outside }))}
+              itemSectionLabel={opts.suggestedSectionLabel}
               defaultFrom={from?.locationId ?? ""}
               defaultTo={suggestedDest?.id ?? ""}
               uom={opts.lot.baseUom}
