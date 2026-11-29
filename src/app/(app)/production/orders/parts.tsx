@@ -1,6 +1,6 @@
 import { AlertTriangle, CheckCircle2, Clock, Hourglass } from "lucide-react";
 import { D, fmtDate, fmtQty } from "@/lib/qty";
-import { PRODUCTION_ORDER_CHIP, type DefectSummary, type NextAction, type ProductionOrderStatus } from "@/modules/production";
+import { type DefectSummary, type NextAction, type ProductionOrderStatus } from "@/modules/production";
 import { LinkButton, Table, Td, cx } from "@/ui/core";
 import { Chip, StatusChip } from "@/ui/status";
 import { WhoCanHelp } from "@/ui/who-can-help";
@@ -11,7 +11,7 @@ import { WhoCanHelp } from "@/ui/who-can-help";
 export function OrderStatusChip({ status, label, subtitle, warn }: { status: ProductionOrderStatus; label: string; subtitle?: string | null; warn?: boolean }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
-      <StatusChip status={warn ? "on_hold" : PRODUCTION_ORDER_CHIP[status]} label={subtitle ? `${label} · ${subtitle}` : label} />
+      <StatusChip status={warn ? "on_hold" : status} kind="production_order" label={subtitle ? `${label} · ${subtitle}` : label} />
     </span>
   );
 }

@@ -1,8 +1,11 @@
-import { AlertOctagon, Ban, CheckCircle2, CircleDashed, Clock, Lock, PauseCircle, Truck, XCircle } from "lucide-react";
+import { AlertOctagon, Ban, BookCheck, CheckCircle2, CircleDashed, ClipboardList, Clock, Lock, PackageCheck, PauseCircle, RotateCcw, Search, Send, Truck, Wrench, XCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { cx } from "./core";
+import { statusLook, type StatusIcon, type StatusKind, type StatusTone } from "./status-words";
 
-type Tone = "ok" | "warn" | "bad" | "info" | "neu" | "q" | "hold" | "exp" | "rej" | "appr";
+export { statusLook, statusWord, statusWordLower, type StatusKind } from "./status-words";
+
+type Tone = StatusTone;
 const TONE: Record<Tone, string> = {
   ok: "bg-[var(--ok-bg)] text-[var(--ok-fg)] border-[var(--ok-bd)]",
   warn: "bg-[var(--warn-bg)] text-[var(--warn-fg)] border-[var(--warn-bd)]",
@@ -16,67 +19,45 @@ const TONE: Record<Tone, string> = {
   appr: "bg-[var(--appr-bg)] text-[var(--appr-fg)] border-[var(--appr-bd)]",
 };
 
-/** Icon + label + colour + border: risk states are never shown by colour alone. */
-const STATES: Record<string, { tone: Tone; label: string; icon: ReactNode }> = {
-  released: { tone: "ok", label: "Released", icon: <CheckCircle2 size={13} /> },
-  quarantine: { tone: "q", label: "Waiting for QA", icon: <Lock size={13} /> },
-  quarantined: { tone: "q", label: "In hold area", icon: <Lock size={13} /> },
-  on_hold: { tone: "hold", label: "On quality hold", icon: <PauseCircle size={13} /> },
-  expired: { tone: "exp", label: "Expired", icon: <Clock size={13} /> },
-  recalled: { tone: "bad", label: "Recalled", icon: <AlertOctagon size={13} /> },
-  rejected: { tone: "rej", label: "Rejected", icon: <XCircle size={13} /> },
-  // batch / order states
-  draft: { tone: "neu", label: "Draft", icon: <CircleDashed size={13} /> },
-  planned: { tone: "neu", label: "Planned", icon: <CircleDashed size={13} /> },
-  materials_staged: { tone: "info", label: "Materials ready", icon: <CircleDashed size={13} /> },
-  in_process: { tone: "info", label: "Being made", icon: <CircleDashed size={13} /> },
-  awaiting_qc: { tone: "appr", label: "Waiting for quality check", icon: <PauseCircle size={13} /> },
-  closed: { tone: "neu", label: "Closed", icon: <CheckCircle2 size={13} /> },
-  confirmed: { tone: "info", label: "Confirmed", icon: <CheckCircle2 size={13} /> },
-  allocated: { tone: "appr", label: "Stock reserved", icon: <CheckCircle2 size={13} /> },
-  shipped: { tone: "ok", label: "Shipped", icon: <Truck size={13} /> },
-  cancelled: { tone: "neu", label: "Cancelled", icon: <Ban size={13} /> },
-  pending: { tone: "neu", label: "Pending", icon: <CircleDashed size={13} /> },
-  dispensed: { tone: "ok", label: "Weighed", icon: <CheckCircle2 size={13} /> },
-  exception: { tone: "warn", label: "Exception", icon: <AlertOctagon size={13} /> },
-  // W3E fulfilment: order, pick, pack, shipment and delivery receipt states
-  picking: { tone: "info", label: "Picking", icon: <CircleDashed size={13} /> },
-  packed: { tone: "appr", label: "Packed", icon: <CheckCircle2 size={13} /> },
-  partially_shipped: { tone: "warn", label: "Partly shipped", icon: <Truck size={13} /> },
-  picked: { tone: "info", label: "Picked", icon: <CheckCircle2 size={13} /> },
-  dispatched: { tone: "ok", label: "Dispatched", icon: <Truck size={13} /> },
-  delivered: { tone: "ok", label: "Delivered", icon: <CheckCircle2 size={13} /> },
-  returned: { tone: "warn", label: "Returned", icon: <Truck size={13} /> },
-  reversed: { tone: "neu", label: "Reversed", icon: <Ban size={13} /> },
-  in_progress: { tone: "info", label: "In progress", icon: <CircleDashed size={13} /> },
-  completed: { tone: "ok", label: "Completed", icon: <CheckCircle2 size={13} /> },
-  open: { tone: "info", label: "Open", icon: <CircleDashed size={13} /> },
-  verified: { tone: "ok", label: "Verified", icon: <CheckCircle2 size={13} /> },
-  issued: { tone: "info", label: "Issued", icon: <CheckCircle2 size={13} /> },
-  acknowledged: { tone: "ok", label: "Acknowledged", icon: <CheckCircle2 size={13} /> },
-  voided: { tone: "neu", label: "Voided", icon: <Ban size={13} /> },
-  // R3 record header: purchase order, goods receipt and sales order states without an entry above
-  submitted: { tone: "appr", label: "Submitted", icon: <PauseCircle size={13} /> },
-  pending_approval: { tone: "warn", label: "Pending approval", icon: <PauseCircle size={13} /> },
-  approved: { tone: "info", label: "Approved", icon: <CheckCircle2 size={13} /> },
-  sent: { tone: "info", label: "Sent", icon: <Truck size={13} /> },
-  partially_received: { tone: "q", label: "Partly received", icon: <CircleDashed size={13} /> },
-  received: { tone: "ok", label: "Received", icon: <CheckCircle2 size={13} /> },
-  posted: { tone: "ok", label: "Posted", icon: <CheckCircle2 size={13} /> },
-  invoiced: { tone: "ok", label: "Invoiced", icon: <CheckCircle2 size={13} /> },
+/** Icon of each look (status-words.ts): risk states are never shown by colour alone. */
+const ICONS: Record<StatusIcon, ReactNode> = {
+  draft: <CircleDashed size={13} aria-hidden />,
+  wait: <PauseCircle size={13} aria-hidden />,
+  ok: <CheckCircle2 size={13} aria-hidden />,
+  stop: <PauseCircle size={13} aria-hidden />,
+  truck: <Truck size={13} aria-hidden />,
+  x: <XCircle size={13} aria-hidden />,
+  box: <PackageCheck size={13} aria-hidden />,
+  lock: <Lock size={13} aria-hidden />,
+  clock: <Clock size={13} aria-hidden />,
+  alert: <AlertOctagon size={13} aria-hidden />,
+  check: <Search size={13} aria-hidden />,
+  send: <Send size={13} aria-hidden />,
+  undo: <RotateCcw size={13} aria-hidden />,
+  book: <BookCheck size={13} aria-hidden />,
+  wrench: <Wrench size={13} aria-hidden />,
+  list: <ClipboardList size={13} aria-hidden />,
 };
+/** Cancelled-type states: a "no entry" sign. */
+const CANCEL_ICON = <Ban size={13} aria-hidden />;
 
 /** ADR-136 badge: small, square-ish (4 px corners), muted tint + text + icon; never colour alone. */
 export const BADGE = "inline-flex items-center gap-1 whitespace-nowrap rounded-[4px] border px-1.5 py-px text-[12px] font-medium leading-[18px] [&_svg]:size-3 [&_svg]:shrink-0";
 export type BadgeTone = Tone;
 export const toneClass = (t: Tone) => TONE[t];
 
-export function StatusChip({ status, label, className }: { status: string; label?: string; className?: string }) {
-  const s = STATES[status] ?? { tone: "neu" as Tone, label: status, icon: null };
+/**
+ * ADR-143 R1: the one status chip. The word, colour and icon come from `src/ui/status-words.ts` for the record's
+ * `kind` (a lot, an invoice, a purchase order…). `label` is only for a derived state the table cannot know
+ * ("In progress · Curing until Fri"), never to rename a stored status.
+ */
+export function StatusChip({ status, kind, label, className }: { status: string; kind?: StatusKind; label?: string; className?: string }) {
+  const s = statusLook(status, kind);
+  const icon = s.icon === "x" && s.tone === "neu" ? CANCEL_ICON : ICONS[s.icon];
   return (
-    <span className={cx(BADGE, TONE[s.tone], className)}>
-      {s.icon}
-      {label ?? s.label}
+    <span className={cx(BADGE, TONE[s.tone], className)} data-status={status}>
+      {icon}
+      {label ?? s.word}
     </span>
   );
 }

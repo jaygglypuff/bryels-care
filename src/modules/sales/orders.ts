@@ -77,13 +77,13 @@ export const ORDER_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
 
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   draft: "Draft",
-  submitted: "Submitted",
-  pending_approval: "Pending approval",
+  submitted: "Waiting for approval",
+  pending_approval: "Waiting for approval",
   confirmed: "Confirmed",
   allocated: "Allocated",
   picking: "Picking",
   packed: "Packed",
-  partially_shipped: "Partially shipped",
+  partially_shipped: "Partly sent out",
   shipped: "Shipped",
   invoiced: "Invoiced",
   closed: "Closed",

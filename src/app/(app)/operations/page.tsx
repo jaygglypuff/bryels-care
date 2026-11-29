@@ -89,7 +89,7 @@ export default async function OperationsCenterPage({ searchParams }: { searchPar
                     <Link href={b.href} className="block rounded-[8px] border border-line bg-surface p-3.5">
                       <div className="flex items-center justify-between gap-2">
                         <p className="min-w-0 font-medium text-fg">{b.productName}</p>
-                        <StatusChip status={b.status} />
+                        <StatusChip status={b.status} kind="batch" />
                       </div>
                       <p className="text-[13px] text-fg-2">
                         {b.currentStep ? `Now: ${b.currentStep}` : b.stepsTotal ? "All steps done" : ""}
@@ -115,7 +115,7 @@ export default async function OperationsCenterPage({ searchParams }: { searchPar
                     {oc.scope.all && <Td>{b.siteCode}</Td>}
                     <Td>{b.currentStep ?? (b.stepsTotal ? "All done" : "—")}</Td>
                     <Td><Progress done={b.stepsDone} total={b.stepsTotal} /></Td>
-                    <Td><StatusChip status={b.status} /></Td>
+                    <Td><StatusChip status={b.status} kind="batch" /></Td>
                     <Td>{b.dueOn ? fmtDate(b.dueOn) : "—"}</Td>
                     <Td className={cx(b.late && "font-medium text-[var(--warn-fg)]")}>{b.plannedStartOn ? `${fmtDate(b.plannedStartOn)}${b.late ? " · late" : ""}` : "—"}</Td>
                   </tr>

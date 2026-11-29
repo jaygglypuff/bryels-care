@@ -42,7 +42,7 @@ export default async function WipPage() {
                 key={b.id}
                 href={b.href}
                 title={b.productName}
-                status={<StatusChip status={b.status} />}
+                status={<StatusChip status={b.status} kind="batch" />}
                 facts={
                   <>
                     {b.stepsTotal ? `${b.stepsDone} of ${b.stepsTotal} steps done` : "No steps yet"}

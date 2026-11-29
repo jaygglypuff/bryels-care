@@ -1,4 +1,5 @@
 import { D } from "@/lib/qty";
+import { statusWord } from "../status-words";
 
 /** Plain words and friendly units for stock (grade-5, ADR-088 / ADR-090). Pure: safe on server, client and in unit tests. */
 
@@ -25,19 +26,15 @@ export function fmtLotQty(v: string | number | null | undefined, uom: string): s
 }
 
 /** Plain words for a lot's quality status (grade-5, ADR-088): the same words as the stock list chips. */
-export const LOT_STATUS_WORDS: Record<string, string> = {
-  released: "Ready to use",
-  quarantine: "Waiting for QA check",
-  on_hold: "Stopped by QA",
-  expired: "Expired – do not use",
-  rejected: "Rejected – do not use",
-  recalled: "Recalled – do not use",
-};
+export const LOT_STATUS_WORDS: Record<string, string> = Object.fromEntries(
+  // ADR-143 R1: the same words as every other lot chip (src/ui/status-words.ts, kind "lot").
+  ["released", "quarantine", "on_hold", "expired", "rejected", "recalled"].map((s) => [s, statusWord(s, "lot")]),
+);
 
 /** What kind of place a shelf is, in plain words (no "quarantine", no "staging"). */
 export const LOCATION_KIND_WORDS: Record<string, string> = {
   storage: "Shelf",
-  quarantine: "Waiting for QA check",
+  quarantine: "QA waiting area", // ADR-143 R2 glossary: the place, not the status
   hold: "Stopped by QA",
   rejected: "Rejected goods",
   receiving: "Receiving area",

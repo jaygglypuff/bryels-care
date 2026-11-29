@@ -8,7 +8,7 @@ import { RecordHeader } from "@/ui/record";
 import { NextStep, PageIntro } from "@/ui/guide";
 import { MoreMenu } from "@/ui/more-menu";
 import { Timeline } from "../../_ui";
-import { Banner, Chip } from "@/ui/status";
+import { Banner, Chip, StatusChip } from "@/ui/status";
 import { Forbidden } from "../../../forbidden";
 import { CapaStatusChip } from "../_ui";
 import { ActionStepForm, AddActionForm, CancelCapaForm, CloseCapaForm, EditCapaForm, EffectivenessForm, SubmitCapaForm } from "../forms";
@@ -17,8 +17,6 @@ export const metadata = { title: "Fix-and-prevent plan" };
 
 export const dynamic = "force-dynamic";
 
-const ACTION_TONE = { open: "info", done: "appr", verified: "ok", cancelled: "neu" } as const;
-const ACTION_WORD: Record<string, string> = { open: "To do", done: "Done – to be checked", verified: "Checked", cancelled: "Cancelled" };
 const STATE_WORD: Record<string, string> = { open: "new", in_progress: "being fixed", verification: "checking the fix works", closed: "done", cancelled: "cancelled" };
 
 const plusDays = (d: string, n: number) => {
@@ -160,7 +158,7 @@ export default async function CapaPage({ params, searchParams }: { params: Promi
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold">{a.actionNo}.</span>
                     <Chip tone={a.actionKind === "corrective" ? "info" : "appr"}>{a.actionKind === "corrective" ? "Fix now" : "So it does not happen again"}</Chip>
-                    <Chip tone={ACTION_TONE[a.status as keyof typeof ACTION_TONE] ?? "neu"}>{ACTION_WORD[a.status] ?? a.status}</Chip>
+                    <StatusChip status={a.status} kind="capa_action" />
                     {a.overdue && <Chip tone="bad">Late</Chip>}
                   </div>
                   <p className="mt-1 text-[14px]">{a.description}</p>
@@ -240,7 +238,7 @@ export default async function CapaPage({ params, searchParams }: { params: Promi
 
 
         <Card>
-          <CardTitle>What happened</CardTitle>
+          <CardTitle>History</CardTitle>
           <Timeline rows={v.timeline} word={(s) => STATE_WORD[s] ?? s.replace(/_/g, " ")} />
         </Card>
       </div>

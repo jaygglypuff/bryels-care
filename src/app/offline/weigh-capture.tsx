@@ -191,7 +191,7 @@ export function WeighCapture({ siteId, data, queue, onQueued }: { siteId: string
           </div>
           {lot && (
             <p className="mt-2 flex flex-wrap items-center gap-2 text-[14px]" data-testid="ow-lot">
-              <span className="font-medium">{lot.lotNumber}</span> {lot.itemName} <StatusChip status={lot.qualityStatus} />
+              <span className="font-medium">{lot.lotNumber}</span> {lot.itemName} <StatusChip status={lot.qualityStatus} kind="lot" />
             </p>
           )}
           {problem && <Banner tone="bad" title="This lot cannot be used">{problem}</Banner>}

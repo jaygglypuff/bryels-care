@@ -55,7 +55,7 @@ export async function LotMigrationSection({ ctx, lotId }: { ctx: AuthContext; lo
                   {o.countedBy} / {o.checkedBy}
                 </Td>
                 <Td>
-                  <StatusChip status={o.initialQualityStatus} />
+                  <StatusChip status={o.initialQualityStatus} kind="lot" />
                   {o.holdReasonNote && <p className="text-[12px] text-muted">{o.holdReasonNote}</p>}
                   {o.qualityStatusClaimed && <p className="text-[12px] text-muted">Old records: {o.qualityStatusClaimed}</p>}
                 </Td>

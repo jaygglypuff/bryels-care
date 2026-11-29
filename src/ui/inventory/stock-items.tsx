@@ -1,11 +1,9 @@
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, ChevronDown, Clock, Lock, PauseCircle, TrendingDown, XCircle } from "lucide-react";
-import type { ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 import type { ItemState, StockItem } from "@/modules/inventory/stock-by-item";
 import { fmtDate } from "@/lib/qty";
 import { cx } from "@/ui/core";
-import { Chip } from "@/ui/status";
-import { ITEM_STATE_LABEL } from "./item-status";
+import { StatusChip } from "@/ui/status";
 
 /**
  * Stock list, one row per item (owner review 2026-10-30; brief mockup "Inventory Management"). Rows are
@@ -13,26 +11,9 @@ import { ITEM_STATE_LABEL } from "./item-status";
  * the server read model `stockByItem`.
  */
 
-type Tone = "ok" | "warn" | "bad" | "q" | "hold" | "exp" | "rej";
-const STATE_LOOK: Record<ItemState, { tone: Tone; icon: ReactNode }> = {
-  ok: { tone: "ok", icon: <CheckCircle2 size={13} aria-hidden /> },
-  expiring: { tone: "warn", icon: <Clock size={13} aria-hidden /> },
-  waiting: { tone: "q", icon: <Lock size={13} aria-hidden /> },
-  on_hold: { tone: "hold", icon: <PauseCircle size={13} aria-hidden /> },
-  low: { tone: "warn", icon: <TrendingDown size={13} aria-hidden /> },
-  expired: { tone: "exp", icon: <Clock size={13} aria-hidden /> },
-  rejected: { tone: "rej", icon: <XCircle size={13} aria-hidden /> },
-  recalled: { tone: "bad", icon: <AlertTriangle size={13} aria-hidden /> },
-};
-
+/** ADR-143 R1: the one table (src/ui/status-words.ts, kind "stock_state"). */
 function ItemStateChip({ state }: { state: ItemState }) {
-  const l = STATE_LOOK[state];
-  return (
-    <Chip tone={l.tone}>
-      {l.icon}
-      {ITEM_STATE_LABEL[state]}
-    </Chip>
-  );
+  return <StatusChip status={state} kind="stock_state" />;
 }
 
 function ExpiryText({ date, days }: { date: string | null; days: number | null }) {

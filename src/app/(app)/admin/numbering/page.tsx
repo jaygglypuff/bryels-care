@@ -5,15 +5,13 @@ import { listNumberingAdmin } from "@/modules/governance";
 import { Card, CardTitle, PageHeader } from "@/ui/core";
 import { MoreDetails, PageIntro } from "@/ui/guide";
 import { PlainList, PlainRow } from "@/ui/plain-list";
-import { Banner, Chip } from "@/ui/status";
+import { Banner, Chip, StatusChip } from "@/ui/status";
 import { Forbidden } from "../../forbidden";
 import { NumberingVersionForm, VersionDecision } from "./forms";
 import { StepUpGate } from "../users/step-up-gate";
 
 export const metadata = { title: "How record numbers look" };
 
-const STATUS_TONE = { submitted: "appr", approved: "ok", rejected: "bad", cancelled: "neu" } as const;
-const STATUS_TEXT: Record<string, string> = { submitted: "Waits for OK", approved: "OK'd", rejected: "Not OK'd", cancelled: "Taken back" };
 const RESET_TEXT: Record<string, string> = { never: "counts up for ever", yearly: "starts again each year", monthly: "starts again each month", daily: "starts again each day" };
 
 /** Plain names of the numbered record kinds (ADR-088). */
@@ -75,7 +73,7 @@ export default async function NumberingPage() {
                   {r.versions.map((v) => (
                     <li key={v.id} className="py-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Chip tone={STATUS_TONE[v.status as keyof typeof STATUS_TONE] ?? "neu"}>{STATUS_TEXT[v.status] ?? v.status}</Chip>
+                        <StatusChip status={v.status} />
                         <span className="font-medium">Change {v.versionNo}</span>
                         <span className="font-mono">{v.pattern.replace("{PREFIX}", v.prefix)}</span>
                         <span className="text-muted">

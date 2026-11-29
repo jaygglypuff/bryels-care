@@ -5,6 +5,7 @@ import { Card, Field, Input, Select, Textarea } from "@/ui/core";
 import { FormMessage, SubmitButton } from "@/ui/form";
 import { FormSection } from "@/ui/form-section";
 import { saveSupplierAction } from "./actions";
+import { statusWord } from "@/ui/status-words";
 
 export type SupplierFormValues = {
   id?: string;
@@ -23,14 +24,6 @@ export type SupplierFormValues = {
   isActive: boolean;
   notes: string | null;
   category?: string | null;
-};
-
-/** QA6 W-04: the QA status is shown, never chosen here; QA decides it on the supplier page. */
-const STATUS_WORDS: Record<string, string> = {
-  new: "New – QA to check",
-  approved: "Approved by QA",
-  conditional: "Approved by QA with conditions",
-  suspended: "Stopped by QA (deliveries blocked)",
 };
 
 export function SupplierForm({ initial, categories, plain = false }: { initial?: SupplierFormValues; categories: { value: string; label: string }[]; /** Inside EditDetails on the record page: no card of its own. */ plain?: boolean }) {
@@ -101,7 +94,7 @@ export function SupplierForm({ initial, categories, plain = false }: { initial?:
               <div className="flex min-w-0 flex-col gap-1.5" data-testid="supplier-qa-status">
                 <span className="text-[13px] font-medium text-fg">QA status</span>
                 <p className="min-h-[36px] rounded-[6px] bg-surface-2 px-3 py-2 text-[14px]">
-                  {STATUS_WORDS[status] ?? status}
+                  {statusWord(status, "supplier")}
                   {initial?.qualityStatusReason ? ` · ${initial.qualityStatusReason}` : ""}
                 </p>
                 <p className="text-[12px] text-muted">QA decides this on the supplier page.</p>

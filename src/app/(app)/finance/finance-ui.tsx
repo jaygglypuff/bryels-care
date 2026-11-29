@@ -4,47 +4,21 @@ import { fmtDate, fmtDateTime, fmtMoney } from "@/lib/qty";
 import { roleCodesWords } from "@/lib/next-actors-words";
 import { cx } from "@/ui/core";
 import { FilterTabs } from "@/ui/plain-list";
-import { Chip } from "@/ui/status";
+import { Chip, StatusChip, type StatusKind } from "@/ui/status";
 
 /**
  * Shared finance display pieces (server components; grade-5 words, ADR-088). Status = icon + text + colour +
  * border, never colour alone; money always shows two decimals with the peso sign (amounts are numeric strings
  * from the services). The stored states never change, only the words people read.
  */
-
-type Tone = "ok" | "warn" | "bad" | "info" | "neu" | "appr" | "hold" | "rej" | "q" | "exp";
-type Icon = typeof CircleDashed;
-const TONES: Record<string, { tone: Tone; label: string; I: Icon }> = {
-  draft: { tone: "neu", label: "Draft – not in the books yet", I: CircleDashed },
-  submitted: { tone: "appr", label: "Waiting for approval", I: PauseCircle },
-  approved: { tone: "info", label: "Approved – save to the books next", I: CheckCircle2 },
-  issued: { tone: "info", label: "In the books – not paid yet", I: Send },
-  partially_paid: { tone: "warn", label: "Part paid", I: Clock },
-  paid: { tone: "ok", label: "Paid", I: CheckCircle2 },
-  closed: { tone: "neu", label: "Done", I: CheckCircle2 },
-  voided: { tone: "neu", label: "Cancelled (kept on record)", I: Ban },
-  cancelled: { tone: "neu", label: "Cancelled", I: Ban },
-  applied: { tone: "ok", label: "Taken off the invoice", I: CheckCircle2 },
-  disputed: { tone: "bad", label: "Does not match – check it", I: AlertOctagon },
-  posted: { tone: "info", label: "In the books – to pay", I: BookCheck },
-  recorded: { tone: "ok", label: "Saved to the books", I: BookCheck },
-  reconciled: { tone: "ok", label: "Checked with the bank", I: CheckCircle2 },
-  rejected: { tone: "rej", label: "Not approved", I: XCircle },
-  open: { tone: "ok", label: "Open", I: Unlock },
-  locked: { tone: "hold", label: "Closed (locked)", I: Lock },
-  proposed: { tone: "warn", label: "Waiting for the accountant's check", I: PauseCircle },
-  retired: { tone: "neu", label: "No longer used", I: Ban },
-  overdue: { tone: "bad", label: "Late", I: AlertOctagon },
-};
-
-export function FinanceStatus({ status, label }: { status: string; label?: string }) {
-  const t = TONES[status] ?? { tone: "neu" as const, label: status.replace(/_/g, " "), I: CircleDashed };
-  return (
-    <Chip tone={t.tone}>
-      <t.I size={13} aria-hidden />
-      {label ?? t.label}
-    </Chip>
-  );
+/**
+ * Finance statuses (ADR-143 R1): the words, colours and icons come from the one table (src/ui/status-words.ts).
+ * Without a `kind`, the kind is read from the state (only bills, payments, credits, periods and tax rates have states
+ * of their own); `label` only for a derived state ("This month", "In use now").
+ */
+const FIN_KIND: Record<string, StatusKind> = { posted: "bill", disputed: "bill", recorded: "payment", reconciled: "payment", applied: "credit_note", locked: "period", open: "period", proposed: "tax" };
+export function FinanceStatus({ status, label, kind }: { status: string; label?: string; kind?: StatusKind }) {
+  return <StatusChip status={status} kind={kind ?? FIN_KIND[status] ?? "invoice"} label={label} />;
 }
 
 export function Money({ value, className }: { value: string | null | undefined; className?: string }) {
@@ -156,7 +130,6 @@ export function HistoryCard({ history }: { history: { id: string; fromState: str
 }
 
 /** Expense claim states in words (the person who spent the money reads these). */
-export const CLAIM_WORD: Record<string, string> = { draft: "Draft – add the receipt and send", submitted: "Waiting for approval", approved: "Approved – finance saves it next", rejected: "Not approved", posted: "To pay back", paid: "Paid back", cancelled: "Taken back", voided: "Cancelled (kept on record)" };
 
 /** "How late" buckets in words (stored bucket keys unchanged). */
 export const LATE_WORD: Record<string, string> = { current: "Not due yet", "1_30": "1–30 days late", "31_60": "31–60 days late", "61_90": "61–90 days late", over_90: "More than 90 days late" };

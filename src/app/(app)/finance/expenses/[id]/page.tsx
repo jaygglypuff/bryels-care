@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { requireContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
 import { fmtDate, fmtDateTime, fmtMoney } from "@/lib/qty";
-import { EXPENSE_STATUS_LABEL, getExpenseClaim } from "@/modules/finance";
+import { getExpenseClaim } from "@/modules/finance";
 import { Card, CardTitle, Dl, LinkButton } from "@/ui/core";
 import { RecordHeader } from "@/ui/record";
 import { MoreDetails, NextStep, PageIntro } from "@/ui/guide";
@@ -13,7 +13,7 @@ import { MoreMenu } from "@/ui/more-menu";
 import { Banner } from "@/ui/status";
 import { Forbidden } from "../../../forbidden";
 import { FinanceCommand } from "../../commands";
-import { ApprovalCard, CLAIM_WORD, FinanceStatus, HistoryCard, Money, PostingsCard } from "../../finance-ui";
+import { ApprovalCard, FinanceStatus, HistoryCard, Money, PostingsCard } from "../../finance-ui";
 import { ReceiptForm } from "./receipt-form";
 
 export const metadata = { title: "Expense claim" };
@@ -64,7 +64,7 @@ export default async function ExpensePage({ params, searchParams }: { params: Pr
         typeLabel="Expense claim"
         reference={c.claimNumber}
         title={claimant}
-        chip={<FinanceStatus status={c.status} label={CLAIM_WORD[c.status] ?? EXPENSE_STATUS_LABEL[c.status]} />}
+        chip={<FinanceStatus status={c.status} kind="expense" />}
         actions={
           <MoreMenu compact>
             <div className="flex flex-col gap-3">

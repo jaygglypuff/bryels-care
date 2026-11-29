@@ -106,7 +106,7 @@ export default async function SupplierReturnPage({ params }: { params: Promise<{
                 <li key={l.id} className="flex flex-wrap items-start justify-between gap-2 px-3 py-3">
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold">{l.materialName}</span> <StatusChip status={l.lotStatus} />
+                      <span className="font-semibold">{l.materialName}</span> <StatusChip status={l.lotStatus} kind="lot" />
                     </p>
                     <p className="text-[14px] text-fg-2">
                       {fmtBase(l.qtyBase, l.baseUom)} from {l.locationName ?? l.locationCode}

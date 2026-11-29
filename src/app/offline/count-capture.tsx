@@ -136,7 +136,7 @@ export function CountCapture({ siteId, data, queue, onQueued }: { siteId: string
       </div>
       {lot && !unlabelled && (
         <p className="mt-2 flex flex-wrap items-center gap-2 text-[14px]" data-testid="oc-lot">
-          <span className="font-medium">{lot.lotNumber}</span> {lot.itemName} <StatusChip status={lot.qualityStatus} />
+          <span className="font-medium">{lot.lotNumber}</span> {lot.itemName} <StatusChip status={lot.qualityStatus} kind="lot" />
         </p>
       )}
       {errors.lot && <p className="mt-1 text-[12px] text-[var(--bad-fg)]">{errors.lot}</p>}

@@ -41,10 +41,10 @@ export type InvoiceStatus = InvoiceRow["status"];
 
 export const INVOICE_STATUS_LABEL: Record<string, string> = {
   draft: "Draft",
-  submitted: "Submitted",
+  submitted: "Waiting for approval",
   approved: "Approved",
   issued: "Issued",
-  partially_paid: "Partially paid",
+  partially_paid: "Partly paid",
   paid: "Paid",
   closed: "Closed",
   voided: "Voided",

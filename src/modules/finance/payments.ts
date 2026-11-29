@@ -38,7 +38,7 @@ export type PlanItem = { documentType: TargetType; documentId: string; amount: s
 
 export const PAYMENT_STATUS_LABEL: Record<string, string> = {
   draft: "Draft",
-  submitted: "Submitted",
+  submitted: "Waiting for approval",
   approved: "Approved",
   recorded: "Recorded",
   reconciled: "Reconciled",

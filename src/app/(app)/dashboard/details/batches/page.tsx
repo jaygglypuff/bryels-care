@@ -55,7 +55,7 @@ export default async function WeekBatchesPage({ searchParams }: { searchParams: 
                 </span>
                 <span className="flex items-center gap-2">
                   {b.done && <span className="text-[12px] font-medium text-[var(--ok-fg)]">Done</span>}
-                  <StatusChip status={b.status} />
+                  <StatusChip status={b.status} kind="batch" />
                 </span>
               </li>
             ))}

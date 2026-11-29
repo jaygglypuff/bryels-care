@@ -5,7 +5,7 @@ import { fmtDateTime } from "@/lib/qty";
 import { getTemplate, type TemplateDetail } from "@/modules/documents";
 import { Card, CardTitle, LinkButton } from "@/ui/core";
 import { RecordHeader } from "@/ui/record";
-import { Banner, Chip } from "@/ui/status";
+import { Banner, Chip, StatusChip } from "@/ui/status";
 import { MoreDetails, NextStep, PageIntro } from "@/ui/guide";
 import { RecordNo } from "@/ui/plain-list";
 import { Forbidden } from "../../../forbidden";
@@ -15,8 +15,6 @@ import { DefinitionEditor, TestPageButton, VersionOp, VersionReasonOp } from "..
 export const metadata = { title: "Layout" };
 export const dynamic = "force-dynamic";
 
-const TONE: Record<string, "ok" | "warn" | "neu" | "bad"> = { approved: "ok", draft: "neu", pending_approval: "warn", retired: "bad" };
-const STATUS_TEXT: Record<string, string> = { approved: "OK for printing", draft: "Draft – QA must OK it", pending_approval: "Waits for QA's OK", retired: "Not used any more" };
 
 
 export default async function TemplatePage({ params }: { params: Promise<{ id: string }> }) {
@@ -58,7 +56,7 @@ export default async function TemplatePage({ params }: { params: Promise<{ id: s
         <Card key={v.id} id={`v-${v.id}`}>
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <CardTitle>Version {v.versionNo}</CardTitle>
-            <Chip tone={TONE[v.status] ?? "neu"}>{STATUS_TEXT[v.status] ?? v.status.replace("_", " ")}</Chip>
+            <StatusChip status={v.status} kind="template" />
           </div>
           <p className="text-[13px] text-fg-2">
             Made by {v.authorName}, {fmtDateTime(v.createdAt)}

@@ -1,3 +1,4 @@
+import { DateInput } from "@/ui/date-input";
 import Link from "next/link";
 import { requireContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
@@ -10,7 +11,7 @@ import { ActionForm } from "@/ui/form";
 import { MoreDetails, NextStep, PageIntro } from "@/ui/guide";
 import { MoreMenu } from "@/ui/more-menu";
 import { NextStepBox } from "@/ui/next-step-box";
-import { Banner, Chip } from "@/ui/status";
+import { Banner, Chip, StatusChip, statusWord } from "@/ui/status";
 import { Forbidden } from "../../../forbidden";
 import { cancelOrderAction, closeOrderAction, confirmOrderAction, decideOrderAction, regenerateDocumentAction, sendOrderAction, shortCloseLineAction, submitOrderAction } from "../../actions";
 import { Amount, History, PoChip, Steps, SubNav, approverWords, fmtBase, money } from "../../_ui";
@@ -20,8 +21,6 @@ import { waitingFor } from "../../../waiting-for";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Purchase order" };
 
-const LINE_WORD: Record<string, string> = { open: "Still coming", received: "All here", short_closed: "Rest not coming", cancelled: "Cancelled" };
-const RECEIPT_WORD: Record<string, string> = { draft: "Not saved yet", posted: "Saved to stock", reversed: "Undone (kept on record)", cancelled: "Cancelled" };
 
 /** One purchase order: supplier first, the next step by state, items as phone rows, rare actions in ⋯ More. */
 export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sent?: string; saved?: string }> }) {
@@ -77,7 +76,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                           <Input id="supplierReference" name="supplierReference" defaultValue={po.supplierReference ?? ""} />
                         </Field>
                         <Field label="Promised delivery date" htmlFor="promisedDate">
-                          <Input id="promisedDate" type="date" name="promisedDate" defaultValue={po.promisedDate ?? ""} />
+                          <DateInput id="promisedDate" name="promisedDate" defaultValue={po.promisedDate ?? ""} />
                         </Field>
                       </ActionForm>
                     </div>
@@ -132,7 +131,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       ) : can.decide ? (
         <NextStepBox text="Next: approve this order, or send it back with what to change.">
           <div className="grid gap-4 sm:grid-cols-2">
-            <ActionForm action={decideOrderAction} hidden={{ purchaseOrderId: po.id, decision: "approve" }} submit={v.progress.steps.length > 1 ? `Approve (step ${v.progress.next?.step ?? 1})` : "Approve"} variant="cta" confirm={`Approve this order to ${v.supplier?.name ?? "the supplier"}${po.totalAmount ? ` for ₱${Number(po.totalAmount).toLocaleString("en-PH", { minimumFractionDigits: 2 })}` : ""}? Next, purchasing sends it to the supplier.`}>
+            <ActionForm action={decideOrderAction} hidden={{ purchaseOrderId: po.id, decision: "approve" }} submit={v.progress.steps.length > 1 ? `Approve (step ${v.progress.next?.step ?? 1})` : "Approve"} variant="cta" confirm={`Approve this order to ${v.supplier?.name ?? "the supplier"}${po.totalAmount ? ` for ${money(po.totalAmount, po.currency)}` : ""}? Next, purchasing sends it to the supplier.`}>
               <Input name="note" placeholder="Note (you can skip this)" aria-label="Approval note" />
             </ActionForm>
             <ActionForm action={decideOrderAction} hidden={{ purchaseOrderId: po.id, decision: "return" }} submit="Send back to change" variant="secondary">
@@ -187,7 +186,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold">{l.materialName}</span>
-                    {(sentOn || l.lineStatus !== "open") && <Chip tone={l.lineStatus === "received" ? "ok" : l.lineStatus === "open" ? "info" : "neu"}>{LINE_WORD[l.lineStatus] ?? l.lineStatus.replace(/_/g, " ")}</Chip>}
+                    {(sentOn || l.lineStatus !== "open") && <StatusChip status={l.lineStatus} kind="po_line" />}
                   </p>
                   <p className="text-[14px] text-fg-2">
                     Ordered {Number(l.qtyEntered).toLocaleString("en-PH", { maximumFractionDigits: 3 })} {l.uomEntered}
@@ -237,7 +236,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 <li key={r.id} className="py-2">
                   <Link className="flex min-h-[44px] flex-wrap items-center gap-x-2 text-[15px] hover:underline" href={`/inventory/receive/${r.id}`}>
                     <span className="font-medium text-primary-text">{fmtDateTime(r.receivedAt)}</span>
-                    <span className="text-fg-2">{RECEIPT_WORD[r.status] ?? r.status}</span>
+                    <span className="text-fg-2">{statusWord(r.status, "goods_receipt")}</span>
                     <span className="font-mono text-[12px] text-muted">
                       {r.receiptNumber ?? "draft"}
                       {r.supplierDocumentNumber ? ` · supplier paper ${r.supplierDocumentNumber}` : ""}

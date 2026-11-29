@@ -8,7 +8,7 @@ import { RecordHeader } from "@/ui/record";
 import { MoreDetails, NextStep, PageIntro } from "@/ui/guide";
 import { MoreMenu } from "@/ui/more-menu";
 import { QaStatusChip, Timeline } from "../../_ui";
-import { Banner, Chip } from "@/ui/status";
+import { Banner, Chip, statusWord } from "@/ui/status";
 import { Forbidden } from "../../../forbidden";
 import { ComplaintStatusChip, TraceMatchChip } from "../_ui";
 import { ClassifyForm, CloseForm, RaiseDeviationForm, ReopenForm, ResolveForm, StartInvestigationForm, UpdateComplaintForm } from "../forms";
@@ -19,7 +19,6 @@ export const metadata = { title: "Customer complaint" };
 
 export const dynamic = "force-dynamic";
 
-const RETURN_WORD: Record<string, string> = { draft: "Draft", submitted: "Waiting for approval", approved: "Approved", received: "Received – waiting for QA check", inspected: "QA decided", closed: "Closed", cancelled: "Cancelled" };
 
 export default async function ComplaintPage({ params, searchParams }: { params: Promise<{ complaintId: string }>; searchParams: Promise<{ logged?: string }> }) {
   const ctx = await requireContext();
@@ -191,7 +190,7 @@ export default async function ComplaintPage({ params, searchParams }: { params: 
                     <Link className="text-primary-text hover:underline" href={`/sales/returns/${r.id}`}>
                       {r.number}
                     </Link>
-                    <span className="text-[12px] text-muted">{RETURN_WORD[r.status] ?? r.status}</span>
+                    <span className="text-[12px] text-muted">{statusWord(r.status, "customer_return")}</span>
                   </span>
                 ))
               ) : (
@@ -228,7 +227,7 @@ export default async function ComplaintPage({ params, searchParams }: { params: 
         )}
 
         <Card>
-          <CardTitle>What happened</CardTitle>
+          <CardTitle>History</CardTitle>
           <Timeline rows={v.timeline} word={(s) => ({ open: "new", investigating: "QA looking into it", resolved: "answered", closed: "closed" })[s] ?? s} />
         </Card>
       </div>

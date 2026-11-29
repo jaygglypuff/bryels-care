@@ -75,7 +75,7 @@ export default async function NewSupplierReturnPage({ searchParams }: { searchPa
                 {lots.map((l) => (
                   <li key={`${l.lotId}-${l.locationId}`} className="flex flex-wrap items-center gap-2 px-3 py-2 text-[14px]">
                     <span className="font-medium">{l.materialName ?? l.materialCode}</span>
-                    <StatusChip status={l.status} />
+                    <StatusChip status={l.status} kind="lot" />
                     <span className="text-fg-2">
                       {fmtBase(l.qty, l.baseUom)} at {l.locationCode}
                     </span>

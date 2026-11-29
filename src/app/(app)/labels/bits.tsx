@@ -1,15 +1,5 @@
-import type { ReactNode } from "react";
-import { Ban, CheckCircle2, CircleDashed, Loader2, Printer, Trash2, XCircle } from "lucide-react";
-import { Chip } from "@/ui/status";
-
-const JOB: Record<string, { tone: "ok" | "warn" | "bad" | "info" | "neu"; label: string; icon: ReactNode }> = {
-  queued: { tone: "neu", label: "Waiting", icon: <CircleDashed size={13} aria-hidden /> },
-  rendering: { tone: "info", label: "Getting ready", icon: <Loader2 size={13} aria-hidden /> },
-  ready: { tone: "info", label: "Ready to print", icon: <Printer size={13} aria-hidden /> },
-  printed: { tone: "ok", label: "Printed", icon: <CheckCircle2 size={13} aria-hidden /> },
-  failed: { tone: "bad", label: "Did not print", icon: <XCircle size={13} aria-hidden /> },
-  cancelled: { tone: "neu", label: "Cancelled", icon: <Ban size={13} aria-hidden /> },
-};
+import { Trash2 } from "lucide-react";
+import { Chip, StatusChip } from "@/ui/status";
 
 /** Label job status with icon + words + tone (never colour alone). Voided printed labels say "Old label: throw away". */
 export function JobStatus({ status, voided }: { status: string; voided?: boolean }) {
@@ -19,13 +9,7 @@ export function JobStatus({ status, voided }: { status: string; voided?: boolean
         <Trash2 size={13} aria-hidden /> Old label: throw away
       </Chip>
     );
-  const s = JOB[status] ?? { tone: "neu" as const, label: status, icon: null };
-  return (
-    <Chip tone={s.tone}>
-      {s.icon}
-      {s.label}
-    </Chip>
-  );
+  return <StatusChip status={status} kind="label_job" />;
 }
 
 /** The word printed on the label for the lot's QA state (label templates print these; kept as on paper). */

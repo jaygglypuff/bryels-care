@@ -29,7 +29,7 @@ export type CreditNoteRow = typeof creditNotes.$inferSelect;
 
 export const CREDIT_NOTE_STATUS_LABEL: Record<string, string> = {
   draft: "Draft",
-  submitted: "Submitted",
+  submitted: "Waiting for approval",
   approved: "Approved",
   issued: "Issued",
   applied: "Applied",

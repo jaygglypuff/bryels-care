@@ -72,7 +72,7 @@ export default async function ClosurePage({ params }: { params: Promise<{ batchI
       <Card>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <CardTitle>Before closing</CardTitle>
-          <StatusChip status={v.batch.status} />
+          <StatusChip status={v.batch.status} kind="batch" />
         </div>
         <ul className="divide-y divide-line text-[14px]">
           {v.checks.map((c) => (

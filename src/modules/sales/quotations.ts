@@ -48,7 +48,7 @@ export const QUOTE_TRANSITIONS: Record<QuoteStatus, readonly QuoteStatus[]> = {
 };
 export const QUOTE_STATUS_LABEL: Record<QuoteStatus, string> = {
   draft: "Draft",
-  pending_approval: "Pending approval",
+  pending_approval: "Waiting for approval",
   sent: "Sent",
   accepted: "Accepted",
   rejected: "Rejected",

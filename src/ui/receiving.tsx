@@ -1,35 +1,12 @@
-import { AlertOctagon, Ban, CheckCircle2, CircleDashed, PauseCircle, RotateCcw, ShieldCheck } from "lucide-react";
-import { Chip } from "./status";
+import { StatusChip } from "./status";
 
-/** Status chips for receiving, holds and suppliers (icon + label + colour, never colour alone). */
+/** Status chips for deliveries in and suppliers (ADR-143: the words come from the one table, src/ui/status-words.ts). */
 export function ReceiptStatusChip({ status }: { status: string }) {
-  switch (status) {
-    case "draft":
-      return <Chip tone="neu"><CircleDashed size={13} /> Not finished</Chip>;
-    case "posted":
-      return <Chip tone="ok"><CheckCircle2 size={13} /> Saved to stock</Chip>;
-    case "reversed":
-      return <Chip tone="rej"><RotateCcw size={13} /> Undone (kept on record)</Chip>;
-    case "cancelled":
-      return <Chip tone="neu"><Ban size={13} /> Cancelled</Chip>;
-    default:
-      return <Chip>{status}</Chip>;
-  }
+  return <StatusChip status={status} kind="goods_receipt" />;
 }
 
 export function SupplierStatusChip({ status }: { status: string }) {
-  switch (status) {
-    case "approved":
-      return <Chip tone="ok"><ShieldCheck size={13} /> Approved</Chip>;
-    case "conditional":
-      return <Chip tone="warn"><PauseCircle size={13} /> Conditional</Chip>;
-    case "suspended":
-      return <Chip tone="bad"><AlertOctagon size={13} /> Suspended</Chip>;
-    case "new":
-      return <Chip tone="neu"><CircleDashed size={13} /> New</Chip>;
-    default:
-      return <Chip>{status}</Chip>;
-  }
+  return <StatusChip status={status} kind="supplier" />;
 }
 
 export function fmtBytes(n: number): string {

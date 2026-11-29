@@ -40,11 +40,11 @@ export type SupplierBillRow = typeof supplierBills.$inferSelect;
 
 export const BILL_STATUS_LABEL: Record<string, string> = {
   draft: "Draft",
-  submitted: "Submitted",
+  submitted: "Waiting for approval",
   disputed: "Disputed",
   approved: "Approved",
   posted: "Posted",
-  partially_paid: "Partially paid",
+  partially_paid: "Partly paid",
   paid: "Paid",
   closed: "Closed",
   voided: "Voided",

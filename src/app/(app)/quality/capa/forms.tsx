@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useState } from "react";
 import { Field, Input, Select, Textarea } from "@/ui/core";
 import { ActionForm } from "@/ui/form";
@@ -71,7 +72,7 @@ export function OpenCapaForm({
           </div>
           <OwnerSelect name="ownerId" people={owners} fe={fe} defaultValue={defaultOwner} />
           <Field label="Finish by (optional)" htmlFor="dueDate" error={fe.dueDate}>
-            <Input id="dueDate" name="dueDate" type="date" />
+            <DateInput id="dueDate" name="dueDate" />
           </Field>
           <div className="sm:col-span-2">
             <MoreDetails open={!!fe.sourceKind || !!fe.sourceReference || !!fe.siteId}>
@@ -139,7 +140,7 @@ export function EditCapaForm({ capaId, current, owners, canReassign }: { capaId:
           <div className="sm:col-span-2">
             <MoreDetails>
               <Field label="Finish by" htmlFor="dueDate" error={fe.dueDate}>
-                <Input id="dueDate" name="dueDate" type="date" defaultValue={current.dueDate ?? ""} />
+                <DateInput id="dueDate" name="dueDate" defaultValue={current.dueDate ?? ""} />
               </Field>
               {canReassign && <OwnerSelect name="ownerId" people={owners} fe={fe} defaultValue={current.ownerId} />}
             </MoreDetails>
@@ -168,7 +169,7 @@ export function AddActionForm({ capaId, owners, minDate }: { capaId: string; own
           </Field>
           <OwnerSelect name="ownerId" people={owners} fe={fe} label="Who does it?" />
           <Field label="Done by" htmlFor="dueDate" error={fe.dueDate}>
-            <Input id="dueDate" name="dueDate" type="date" required min={minDate} />
+            <DateInput id="dueDate" name="dueDate" required min={minDate} />
           </Field>
           <div className="sm:col-span-2">
             <MoreDetails>
@@ -207,7 +208,7 @@ export function SubmitCapaForm({ capaId, earliest, days }: { capaId: string; ear
     <ActionForm action={submitCapaAction} hidden={{ capaId }} submit="Send for the final check" variant="cta">
       {(fe) => (
         <Field label="Check that the fix worked on" htmlFor="effectivenessDueOn" error={fe.effectivenessDueOn} hint={`Not before ${earliest} (${days} days; setting quality.capa.effectiveness_check_days, QA to confirm the period).`}>
-          <Input id="effectivenessDueOn" name="effectivenessDueOn" type="date" min={earliest} defaultValue={earliest} />
+          <DateInput id="effectivenessDueOn" name="effectivenessDueOn" min={earliest} defaultValue={earliest} />
         </Field>
       )}
     </ActionForm>

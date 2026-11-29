@@ -2,22 +2,15 @@ import { AlertOctagon, CheckCircle2, CircleDashed, Clock, FileClock, Lock, Pause
 import type { ReactNode } from "react";
 import { roleCodesWords } from "@/lib/next-actors-words";
 import { fmtDate, fmtDateTime } from "@/lib/qty";
-import { Banner, Chip } from "@/ui/status";
+import { Banner, Chip, StatusChip } from "@/ui/status";
 import { Button, Card, CardTitle } from "@/ui/core";
 
-/** Version status with icon + text (never colour alone). label = derived effective/scheduled/superseded. */
+/** Version status (ADR-143: the one table, kind "version"). label = derived effective/scheduled/superseded. */
 export function VersionChip({ status, label }: { status: string; label?: string }) {
   const l = label ?? status;
-  if (status === "approved" && l === "effective") return <Chip tone="ok"><CheckCircle2 size={13} /> Approved · effective</Chip>;
-  if (status === "approved" && l === "scheduled") return <Chip tone="info"><Clock size={13} /> Approved · scheduled</Chip>;
-  if (status === "approved" && l === "superseded") return <Chip tone="exp"><FileClock size={13} /> Superseded</Chip>;
-  if (status === "approved") return <Chip tone="ok"><CheckCircle2 size={13} /> Approved</Chip>;
-  if (status === "pending_approval") return <Chip tone="appr"><PauseCircle size={13} /> Approval required</Chip>;
-  if (status === "rejected") return <Chip tone="rej"><XCircle size={13} /> Rejected</Chip>;
-  if (status === "retired") return <Chip tone="neu"><Lock size={13} /> Retired</Chip>;
-  return <Chip tone="neu"><CircleDashed size={13} /> Draft</Chip>;
+  const derived = status === "approved" && (l === "effective" || l === "scheduled" || l === "superseded") ? l : status;
+  return <StatusChip status={derived} kind="version" />;
 }
-
 export function EffectiveRange({ from, to }: { from: string | null; to: string | null }) {
   if (!from) return <span className="text-muted">Not set</span>;
   return (

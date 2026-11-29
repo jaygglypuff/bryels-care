@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useActionState, useState } from "react";
 import type { ActionState } from "@/lib/errors";
 import { type ButtonVariant, Field, Input, Textarea } from "@/ui/core";
@@ -112,7 +113,7 @@ export function DecisionForm({
           error={fe.effectiveFrom}
           hint={plain ? "New batches from this day use this version; the old version stops that day." : "New batches planned on or after this date use this revision; the current one is superseded on that date."}
         >
-          <Input id={`eff-${id}`} name="effectiveFrom" type="date" min={today} defaultValue={defaultEffectiveFrom && defaultEffectiveFrom >= today ? defaultEffectiveFrom : today} />
+          <DateInput id={`eff-${id}`} name="effectiveFrom" min={today} defaultValue={defaultEffectiveFrom && defaultEffectiveFrom >= today ? defaultEffectiveFrom : today} />
         </Field>
       )}
       <Field label={plain ? "Note (needed when it is not OK)" : "Note (required to reject)"} htmlFor={`note-${id}`} error={fe.note}>

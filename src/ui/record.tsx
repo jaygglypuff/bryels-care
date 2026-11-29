@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { cx } from "./core";
 import { Callout } from "./kit";
 import { type RecordStep, shortStepLabel } from "./record-steps";
-import { StatusChip } from "./status";
+import { StatusChip, type StatusKind } from "./status";
 
 /**
  * The record page template (harmony pass, owner 2026-11-08; replaces the R3 card header of ADR-082 §5). Server-safe:
@@ -34,6 +34,7 @@ export function RecordHeader({
   siteCode,
   status,
   statusLabel,
+  statusKind,
   chip,
   meta,
   steps = [],
@@ -53,7 +54,9 @@ export function RecordHeader({
   siteCode?: string | null;
   /** A state-machine status for the standard chip … */
   status?: string;
-  /** … with its word for this record type ("Waiting for approval"). */
+  /** … the kind of record for the one status table (ADR-143 R1) … */
+  statusKind?: StatusKind;
+  /** … or a derived word the table cannot know ("In progress · Weigh"). */
   statusLabel?: string;
   /** Or the module's own chip(s) instead of `status`. */
   chip?: ReactNode;
@@ -106,7 +109,7 @@ export function RecordHeader({
               {title}
             </h1>
           )}
-          {chip ?? (status ? <StatusChip status={status} label={statusLabel} /> : null)}
+          {chip ?? (status ? <StatusChip status={status} kind={statusKind} label={statusLabel} /> : null)}
         </div>
         {actions && <div className="flex shrink-0 items-center gap-2 [&_a]:min-h-[36px] [&_button]:min-h-[36px] pointer-coarse:[&_a]:min-h-[44px] pointer-coarse:[&_button]:min-h-[44px]">{actions}</div>}
       </div>

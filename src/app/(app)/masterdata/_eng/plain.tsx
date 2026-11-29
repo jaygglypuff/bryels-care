@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { CheckCircle2, CircleDashed, Clock, FileClock, HelpCircle, Lock, PauseCircle, XCircle } from "lucide-react";
-import { Chip } from "@/ui/status";
+import { StatusChip } from "@/ui/status";
+import { VersionChip } from "./ui";
 import { STEP_KIND_WORDS } from "@/modules/masterdata";
 
 /**
@@ -26,22 +27,12 @@ export const SELLABLE_ITEM_TEXT =
 
 /** Version status in plain words with an icon (never colour alone). label = derived effective/scheduled/superseded. */
 export function PlainVersionChip({ status, label }: { status: string; label?: string }) {
-  const l = label ?? status;
-  if (status === "approved" && l === "effective") return <Chip tone="ok"><CheckCircle2 size={13} aria-hidden /> In use</Chip>;
-  if (status === "approved" && l === "scheduled") return <Chip tone="info"><Clock size={13} aria-hidden /> Approved, starts later</Chip>;
-  if (status === "approved" && l === "superseded") return <Chip tone="exp"><FileClock size={13} aria-hidden /> Old version</Chip>;
-  if (status === "approved") return <Chip tone="ok"><CheckCircle2 size={13} aria-hidden /> Approved</Chip>;
-  if (status === "pending_approval") return <Chip tone="appr"><PauseCircle size={13} aria-hidden /> Waiting for OK</Chip>;
-  if (status === "rejected") return <Chip tone="rej"><XCircle size={13} aria-hidden /> Not OK&apos;d</Chip>;
-  if (status === "retired") return <Chip tone="neu"><Lock size={13} aria-hidden /> No longer used</Chip>;
-  return <Chip tone="neu"><CircleDashed size={13} aria-hidden /> Draft</Chip>;
+  return <VersionChip status={status} label={label} />;
 }
 
-/** Product and sellable-item status in plain words. */
+/** Product and sellable-item status in plain words (ADR-143: the one table, kind "item"). */
 export function PlainItemChip({ status }: { status: string }) {
-  if (status === "active") return <Chip tone="ok"><CheckCircle2 size={13} aria-hidden /> Ready to use</Chip>;
-  if (status === "discontinued") return <Chip tone="neu"><Lock size={13} aria-hidden /> No longer made</Chip>;
-  return <Chip tone="neu"><CircleDashed size={13} aria-hidden /> Draft</Chip>;
+  return <StatusChip status={status} kind="item" />;
 }
 
 /** "1 Jan 2027" or "today" style use-from text for a version. */

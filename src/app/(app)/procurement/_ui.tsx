@@ -1,67 +1,21 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import Decimal from "decimal.js";
-import { Ban, CheckCircle2, CircleDashed, PackageCheck, PauseCircle, Send, Truck, XCircle } from "lucide-react";
-import { PO_STATUS_LABEL, PR_STATUS_LABEL, SR_STATUS_LABEL, type PoStatus, type PrStatus, type SrStatus } from "@/modules/procurement";
+import { CheckCircle2, PauseCircle } from "lucide-react";
 import { roleCodesWords } from "@/lib/next-actors-words";
-import { fmtDateTime } from "@/lib/qty";
+import { fmtDateTime, fmtMoney } from "@/lib/qty";
 import { cx } from "@/ui/core";
-import { Chip } from "@/ui/status";
+import { Chip, StatusChip } from "@/ui/status";
 
 /**
  * Shared display helpers of the purchasing screens (Wave 4 W4A; grade-5 words ADR-088). No business logic here:
- * the stored states stay, only the words people read change.
+ * the stored states stay, only the words people read change. Status words: the one table (ADR-143,
+ * src/ui/status-words.ts).
  */
 
-type Tone = "neu" | "appr" | "info" | "q" | "ok" | "warn" | "bad";
-type Icon = typeof CircleDashed;
-
-const PO_TONE: Record<PoStatus, Tone> = { draft: "neu", submitted: "appr", approved: "info", sent: "info", partially_received: "q", received: "ok", closed: "neu", cancelled: "neu" };
-const PO_WORD: Record<PoStatus, string> = {
-  draft: "Draft – not sent for approval",
-  submitted: "Waiting for approval",
-  approved: "Approved – send it to the supplier",
-  sent: "Sent – waiting for the delivery",
-  partially_received: "Part delivered",
-  received: "All delivered",
-  closed: "Done",
-  cancelled: "Cancelled (kept on record)",
-};
-const PO_ICON: Record<PoStatus, Icon> = { draft: CircleDashed, submitted: PauseCircle, approved: CheckCircle2, sent: Send, partially_received: Truck, received: PackageCheck, closed: CheckCircle2, cancelled: Ban };
-
-const PR_TONE: Record<PrStatus, Tone> = { draft: "neu", submitted: "appr", approved: "ok", rejected: "bad", converted: "info", cancelled: "neu" };
-const PR_WORD: Record<PrStatus, string> = {
-  draft: "Draft – not sent for approval",
-  submitted: "Waiting for approval",
-  approved: "Approved – ready to order",
-  rejected: "Not approved",
-  converted: "Ordered",
-  cancelled: "Cancelled (kept on record)",
-};
-const PR_ICON: Record<PrStatus, Icon> = { draft: CircleDashed, submitted: PauseCircle, approved: CheckCircle2, rejected: XCircle, converted: Send, cancelled: Ban };
-
-const SR_TONE: Record<SrStatus, Tone> = { draft: "neu", submitted: "appr", approved: "info", posted: "ok", cancelled: "neu" };
-const SR_WORD: Record<SrStatus, string> = {
-  draft: "Draft – add what goes back",
-  submitted: "Waiting for approval",
-  approved: "Approved – send the goods back",
-  posted: "Sent back",
-  cancelled: "Cancelled (kept on record)",
-};
-const SR_ICON: Record<SrStatus, Icon> = { draft: CircleDashed, submitted: PauseCircle, approved: CheckCircle2, posted: Truck, cancelled: Ban };
-
-function StateChip({ tone, word, I }: { tone: Tone; word: string; I: Icon }) {
-  return (
-    <Chip tone={tone}>
-      <I size={13} aria-hidden />
-      {word}
-    </Chip>
-  );
-}
-
-export const PoChip = ({ status }: { status: string }) => <StateChip tone={PO_TONE[status as PoStatus] ?? "neu"} word={PO_WORD[status as PoStatus] ?? PO_STATUS_LABEL[status as PoStatus] ?? status} I={PO_ICON[status as PoStatus] ?? CircleDashed} />;
-export const PrChip = ({ status }: { status: string }) => <StateChip tone={PR_TONE[status as PrStatus] ?? "neu"} word={PR_WORD[status as PrStatus] ?? PR_STATUS_LABEL[status as PrStatus] ?? status} I={PR_ICON[status as PrStatus] ?? CircleDashed} />;
-export const SrChip = ({ status }: { status: string }) => <StateChip tone={SR_TONE[status as SrStatus] ?? "neu"} word={SR_WORD[status as SrStatus] ?? SR_STATUS_LABEL[status as SrStatus] ?? status} I={SR_ICON[status as SrStatus] ?? CircleDashed} />;
+export const PoChip = ({ status }: { status: string }) => <StatusChip status={status} kind="purchase_order" />;
+export const PrChip = ({ status }: { status: string }) => <StatusChip status={status} kind="purchase_request" />;
+export const SrChip = ({ status }: { status: string }) => <StatusChip status={status} kind="supplier_return" />;
 
 /** Plain word of a stored state for the history list (all three records share most states). */
 const STATE_WORD: Record<string, string> = {
@@ -95,11 +49,9 @@ export function fmtBase(qty: string | number | null | undefined, uom: string): s
   return `${n(d)} ${uom}`;
 }
 
-/** Money with the peso sign and two decimals ("₱12,500.00"); other currencies keep their code. Display only. */
+/** Money with the peso sign and two decimals ("₱12,500.00"); other currencies keep their code (ADR-143 R6: fmtMoney). */
 export function money(v: string | null | undefined, currency = "PHP"): string {
-  if (v === null || v === undefined) return "—";
-  const s = new Decimal(v).toNumber().toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return currency === "PHP" ? `₱${s}` : `${currency} ${s}`;
+  return fmtMoney(v, { currency, dash: true });
 }
 
 /**
@@ -156,14 +108,7 @@ export function Amount({ children, className }: { children: ReactNode; className
   return <span className={cx("whitespace-nowrap font-semibold tabular-nums text-fg", className)}>{children}</span>;
 }
 
-/** Supplier quality status in words (stored values unchanged). */
-const SUP_WORD: Record<string, { tone: Tone; word: string; I: Icon }> = {
-  approved: { tone: "ok", word: "OK to buy from", I: CheckCircle2 },
-  conditional: { tone: "warn", word: "OK with conditions", I: PauseCircle },
-  new: { tone: "warn", word: "New – QA to check", I: CircleDashed },
-  suspended: { tone: "bad", word: "Stopped – do not buy", I: Ban },
-};
+/** Supplier quality status in words (stored values unchanged; ADR-143 one table). */
 export function SupplierChip({ status }: { status: string }) {
-  const s = SUP_WORD[status] ?? { tone: "neu" as Tone, word: status, I: CircleDashed };
-  return <StateChip tone={s.tone} word={s.word} I={s.I} />;
+  return <StatusChip status={status} kind="supplier" />;
 }

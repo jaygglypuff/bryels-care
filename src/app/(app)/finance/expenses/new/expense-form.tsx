@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { Card, Field, Input, Select, Textarea } from "@/ui/core";
 import { ActionForm } from "@/ui/form";
 import { MoreDetails } from "@/ui/guide";
@@ -19,7 +20,7 @@ export function ExpenseForm({ categories, sites, currentSiteId, today }: { categ
                 <Input id="e-amount" name="amount" inputMode="decimal" placeholder="0.00" required />
               </Field>
               <Field label="When" htmlFor="e-date" error={fe.expenseDate}>
-                <Input id="e-date" name="expenseDate" type="date" max={today} defaultValue={today} required />
+                <DateInput id="e-date" name="expenseDate" max={today} defaultValue={today} required />
               </Field>
               <Field label="Kind" htmlFor="e-cat" error={fe.categoryCode}>
                 <Select id="e-cat" name="categoryCode" defaultValue={categories[0]?.code}>

@@ -19,12 +19,13 @@ export const PURPOSE_WORDS: Record<TakeoutPurpose, { label: string; short: strin
   other: { label: "Other (say what)", short: "Other", hint: "Write what happened." },
 };
 
+/** The same words as src/ui/status-words.ts (ADR-143 R1; kind "takeout"), for exports and messages. */
 export const STATUS_WORDS: Record<TakeoutStatus, string> = {
-  awaiting_approval: "Waiting for OK",
+  awaiting_approval: "Waiting for approval",
   posted: "Taken out",
   rejected: "Not approved",
   cancelled: "Cancelled",
-  reversed: "Undone",
+  reversed: "Undone (kept on record)",
 };
 
 export const isPurpose = (v: unknown): v is TakeoutPurpose => typeof v === "string" && (TAKEOUT_PURPOSES as readonly string[]).includes(v);

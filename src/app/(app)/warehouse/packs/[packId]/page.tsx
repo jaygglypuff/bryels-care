@@ -76,7 +76,7 @@ export default async function PackPage({ params, searchParams }: { params: Promi
         typeLabel="Boxing"
         reference={p.packNumber}
         title={v.productName}
-        chip={<StatusChip status={p.status} label={checking ? "Waiting for the check" : p.status === "open" ? "Boxing now" : undefined} />}
+        chip={<StatusChip status={checking ? "submitted" : p.status} kind="pack" />}
         meta={[cfg.sourceText ?? null]}
         actions={
           <MoreMenu compact>

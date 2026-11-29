@@ -7,14 +7,14 @@ import { MoreDetails, PageIntro } from "@/ui/guide";
 import { MoreMenu } from "@/ui/more-menu";
 import { PlainList, PlainRow } from "@/ui/plain-list";
 import { APPLIES_TEXT } from "./words";
-import { Chip } from "@/ui/status";
+import { Chip, StatusChip } from "@/ui/status";
 import { Forbidden } from "../../forbidden";
 
 export const metadata = { title: "Labels and printouts" };
 export const dynamic = "force-dynamic";
 
-const STATUS_TONE: Record<string, "ok" | "warn" | "neu" | "bad"> = { approved: "ok", draft: "neu", pending_approval: "warn", retired: "bad" };
-const STATUS_TEXT: Record<string, string> = { approved: "OK for printing", draft: "Draft – QA must OK it", pending_approval: "Waits for QA's OK", retired: "Not used any more" };
+
+
 
 
 export default async function TemplatesPage() {
@@ -64,7 +64,7 @@ export default async function TemplatesPage() {
                   href={`/admin/templates/labels/${l.id}`}
                   title={l.name}
                   code={l.code}
-                  status={<Chip tone={STATUS_TONE[l.status] ?? "neu"}>{STATUS_TEXT[l.status] ?? l.status}</Chip>}
+                  status={<StatusChip status={l.status} kind="template" />}
                   facts={`${APPLIES_TEXT[l.appliesTo] ?? l.appliesTo.replace(/_/g, " ")} · ${Number(l.mediaWidthMm)} × ${Number(l.mediaHeightMm)} mm · ${l.symbology === "qr" ? "QR code" : "bar code"}`}
                 />
               ))}

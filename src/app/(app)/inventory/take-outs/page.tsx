@@ -8,7 +8,7 @@ import { Help } from "@/ui/help/help";
 import { CellCode, CellMeta, DataTable, ListToolbar, Panel, TableFooter, Tabs, ToolbarSearch, type Column } from "@/ui/kit";
 import { FilterSelect } from "@/ui/kit-client";
 import { MoreMenu } from "@/ui/more-menu";
-import { Chip } from "@/ui/status";
+import { StatusChip } from "@/ui/status";
 import { Forbidden } from "../../forbidden";
 
 export const metadata = { title: "Taken out" };
@@ -17,14 +17,13 @@ export const dynamic = "force-dynamic";
 type Sp = { from?: string; to?: string; purpose?: string; channel?: string; person?: string; status?: string; q?: string };
 type Entry = Awaited<ReturnType<typeof listTakeouts>>["entries"][number];
 
-const TONE: Record<string, "ok" | "warn" | "neu" | "bad"> = { posted: "ok", awaiting_approval: "warn", reversed: "neu", rejected: "bad", cancelled: "neu" };
 
 const COLUMNS: Column<Entry>[] = [
   { key: "what", header: "What", primary: true, cell: (r) => <>{r.products}<CellMeta>{r.sentence}</CellMeta></> },
   { key: "pieces", header: "Pieces", align: "right", cell: (r) => <span className="tabular-nums">{r.pieces}</span> },
   { key: "day", header: "Day", cell: (r) => fmtDate(r.day) },
   { key: "who", header: "Person", hideBelow: "md", cell: (r) => r.personName },
-  { key: "state", header: "State", cell: (r) => <Chip tone={TONE[r.status] ?? "neu"}>{r.statusWord}</Chip> },
+  { key: "state", header: "State", cell: (r) => <StatusChip status={r.status} kind="takeout" /> },
   { key: "number", header: "Number", hideBelow: "lg", cell: (r) => <CellCode>{r.number}</CellCode> },
 ];
 

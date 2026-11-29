@@ -31,7 +31,7 @@ export function Expiry({ date, warnDays = 30, compact = false }: { date: string 
  */
 export function LotStatusChip({ status, expiresOn, className }: { status: string; expiresOn?: string | null; className?: string }) {
   const s = lotDisplayStatus(status, expiresOn ?? null);
-  return <StatusChip status={s} label={LOT_STATUS_WORDS[s]} className={className} />;
+  return <StatusChip status={s} kind="lot" className={className} />;
 }
 
 const KIND_TONE: Record<string, "ok" | "q" | "hold" | "rej" | "info" | "neu" | "appr"> = {

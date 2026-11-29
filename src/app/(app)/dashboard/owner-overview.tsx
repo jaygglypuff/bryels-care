@@ -76,7 +76,7 @@ function BatchCard({ b, showSite, highlight }: { b: BoardCard; showSite: boolean
         {highlight ? (
           <span className="inline-flex items-center gap-1 rounded-[4px] bg-white/15 px-2 py-0.5 text-[12px] font-medium">Next: QA review</span>
         ) : (
-          <StatusChip status={b.status} />
+          <StatusChip status={b.status} kind="batch" />
         )}
         <ArrowRight size={15} className={cx("transition-transform group-hover:translate-x-0.5", highlight ? "text-white/80" : "text-muted")} aria-hidden />
       </div>
@@ -182,7 +182,7 @@ function NearExpiry({ data, showSite }: { data: NonNullable<OwnerDashboard["near
               <Td className="whitespace-nowrap text-right tabular">{fmtOnHand(l.onHand, l.uom)}</Td>
               <Td className="font-mono text-[12px]">{l.locations}</Td>
               <Td>
-                <StatusChip status={l.status} />
+                <StatusChip status={l.status} kind="lot" />
               </Td>
             </tr>
           ))}
@@ -194,7 +194,7 @@ function NearExpiry({ data, showSite }: { data: NonNullable<OwnerDashboard["near
             <Link href={`/inventory/${l.id}`} className="block rounded-[8px] border border-line p-3 hover:border-line-strong">
               <div className="flex items-start justify-between gap-2">
                 <span className="font-mono text-[13px] text-primary-text">{l.lotNumber}</span>
-                <StatusChip status={l.status} />
+                <StatusChip status={l.status} kind="lot" />
               </div>
               <p className="mt-1 text-[14px] font-medium text-fg">{l.itemName}</p>
               <p className="mt-1 text-[13px]">

@@ -1,4 +1,5 @@
 import { pieceSizeWords } from "@/lib/piece-size";
+import { statusWord } from "@/ui/status";
 import type { Metadata } from "next";
 import { requireContext } from "@/lib/auth/context";
 import { fmtQty } from "@/lib/qty";
@@ -17,7 +18,6 @@ import { shelfText } from "./words";
 
 export const metadata: Metadata = { title: "Products" };
 
-const STATUS_WORDS: Record<string, string> = { draft: "Draft", active: "Ready to use", discontinued: "No longer made" };
 
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; family?: string; new?: string }> }) {
   const ctx = await requireContext();
@@ -75,7 +75,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                   <Select name="status" defaultValue={sp.status ?? ""}>
                     <option value="">All</option>
                     {PRODUCT_STATUSES.map((s) => (
-                      <option key={s} value={s}>{STATUS_WORDS[s] ?? s}</option>
+                      <option key={s} value={s}>{statusWord(s, "item")}</option>
                     ))}
                   </Select>
                 </label>

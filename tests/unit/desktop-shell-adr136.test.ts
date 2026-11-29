@@ -163,7 +163,7 @@ describe("tokens: rectangles, not pills", () => {
     const html = renderToStaticMarkup(createElement(StatusChip, { status: "released" }));
     expect(html).toContain("rounded-[4px]");
     expect(html).toContain("<svg");
-    expect(html).toContain("Released");
+    expect(html).toContain("OK to use"); // ADR-143 R1: the glossary word for a released lot
   });
   it("neutral surfaces; green only for primary, links, the active entry and focus; Inter for headings", () => {
     const css = src("src/app/globals.css");

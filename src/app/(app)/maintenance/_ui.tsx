@@ -1,6 +1,6 @@
 import { AlertOctagon, Ban, CheckCircle2, CircleDashed, Clock, PauseCircle, Wrench } from "lucide-react";
-import { type DueState, type MaintenanceWoStatus } from "@/modules/maintenance";
-import { Chip } from "@/ui/status";
+import { type DueState } from "@/modules/maintenance";
+import { Chip, StatusChip, statusWordLower } from "@/ui/status";
 
 /**
  * Maintenance chips in grade-5 words (ADR-088): "regular maintenance" (PM plan) and "repair job" (maintenance
@@ -19,19 +19,11 @@ export function DueChip({ state }: { state: string }) {
   );
 }
 
-const WO_TONE: Record<MaintenanceWoStatus, "info" | "appr" | "hold" | "ok" | "neu"> = { open: "info", in_progress: "appr", on_hold: "hold", completed: "ok", cancelled: "neu" };
-const WO_WORD: Record<MaintenanceWoStatus, string> = { open: "To do", in_progress: "Being worked on", on_hold: "Paused", completed: "Done", cancelled: "Cancelled" };
-const WO_ICON = { open: CircleDashed, in_progress: Wrench, on_hold: PauseCircle, completed: CheckCircle2, cancelled: Ban } as const;
+/** Repair job status (ADR-143: the one table, kind "maintenance"). */
 export function WoStatusChip({ status }: { status: string }) {
-  const I = WO_ICON[status as MaintenanceWoStatus] ?? CircleDashed;
-  return (
-    <Chip tone={WO_TONE[status as MaintenanceWoStatus] ?? "neu"}>
-      <I size={13} aria-hidden />
-      {WO_WORD[status as MaintenanceWoStatus] ?? status}
-    </Chip>
-  );
+  return <StatusChip status={status} kind="maintenance" />;
 }
-export const woWord = (s: string) => WO_WORD[s as MaintenanceWoStatus]?.toLowerCase() ?? s.replace(/_/g, " ");
+export const woWord = (s: string) => statusWordLower(s, "maintenance");
 
 export function PriorityChip({ priority }: { priority: string }) {
   if (priority === "normal" || priority === "low") return <span className="text-[12px] text-muted">{priority === "low" ? "can wait" : "normal"}</span>;

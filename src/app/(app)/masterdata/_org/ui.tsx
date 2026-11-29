@@ -1,25 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Card } from "@/ui/core";
-import { Banner, Chip } from "@/ui/status";
+import { Banner, StatusChip } from "@/ui/status";
 
-/** Shared presentational bits for the W2G master data screens (server components). */
-const TONES: Record<string, "ok" | "warn" | "bad" | "neu" | "info" | "hold"> = {
-  active: "ok",
-  draft: "neu",
-  pending_approval: "info",
-  approved: "ok",
-  rejected: "bad",
-  retired: "neu",
-  blocked: "hold",
-  down: "warn",
-  inactive: "neu",
-  discontinued: "neu",
-};
-
+/** Set-up record status (ADR-143: the one table; "blocked", "down", "inactive" are common words there). */
 export function StateChip({ status }: { status: string }) {
-  const label = status.replace(/_/g, " ");
-  return <Chip tone={TONES[status] ?? "neu"}>{label.charAt(0).toUpperCase() + label.slice(1)}</Chip>;
+  return <StatusChip status={status} />;
 }
 
 export function ActiveChip({ active }: { active: boolean }) {

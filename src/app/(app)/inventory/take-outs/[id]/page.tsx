@@ -10,7 +10,7 @@ import { Help } from "@/ui/help/help";
 import { ActionForm } from "@/ui/form";
 import { Callout, CellCode, Panel } from "@/ui/kit";
 import { RecordHeader } from "@/ui/record";
-import { Banner, Chip } from "@/ui/status";
+import { Banner, Chip, StatusChip } from "@/ui/status";
 import { Forbidden } from "../../../forbidden";
 import {
   cancelTakeoutAction,
@@ -21,13 +21,6 @@ import {
 export const metadata = { title: "Take-out" };
 export const dynamic = "force-dynamic";
 
-const TONE: Record<string, "ok" | "warn" | "neu" | "bad"> = {
-  posted: "ok",
-  awaiting_approval: "warn",
-  reversed: "neu",
-  rejected: "bad",
-  cancelled: "neu",
-};
 
 /** One take-out (ADR-138): what, from where, why, who; Undo (reversal), OK / Say no, Cancel when allowed. */
 export default async function TakeoutPage({
@@ -101,7 +94,7 @@ export default async function TakeoutPage({
         typeLabel="Take-out"
         reference={t.takeoutNumber}
         title={`${t.totalPieces} ${Number(t.totalPieces) === 1 ? "piece" : "pieces"} · ${t.sentence}`}
-        chip={<Chip tone={TONE[t.status] ?? "neu"}>{t.statusWord}</Chip>}
+        chip={<StatusChip status={t.status} kind="takeout" />}
         meta={[
           t.createdByName ? `${t.createdByName}` : null,
           fmtDateTime(t.createdAt),

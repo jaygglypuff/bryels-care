@@ -7,7 +7,7 @@ export function historyLabel(from: string | null, to: string): string {
   if (to === "allocated" && from && ["picking", "packed"].includes(from)) return "Getting from shelf stopped, stock still set aside";
   const plain: Record<string, string> = {
     draft: "Back to draft",
-    submitted: "Submitted",
+    submitted: "Sent for approval",
     pending_approval: "Sent for approval",
     confirmed: "Confirmed",
     allocated: "Set aside",

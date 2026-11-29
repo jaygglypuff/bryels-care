@@ -69,7 +69,6 @@ function DocList({ docs, receiptId, canVoid }: { docs: (Doc & { href: string | n
 }
 
 /** Receipt states in plain words (UX audit B #6): never "Draft" or "Posted" on the screen. */
-const RECEIPT_STATUS_WORD: Record<string, string> = { draft: "Not finished", posted: "Saved to stock", reversed: "Undone (kept on record)", cancelled: "Cancelled" };
 
 export default async function ReceiptPage({ params, searchParams }: { params: Promise<{ grId: string }>; searchParams: Promise<{ posted?: string; saved?: string }> }) {
   const ctx = await requireContext();
@@ -139,7 +138,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
         title={gr.supplierName}
         siteCode={ctx.allowedSites.find((x) => x.id === gr.siteId)?.code}
         status={gr.status}
-        statusLabel={RECEIPT_STATUS_WORD[gr.status]}
+        statusKind="goods_receipt"
         meta={[
           ["Received", fmtDateTime(gr.receivedAt)],
           ["Number on the supplier's paper", gr.supplierDocumentNumber],
@@ -155,7 +154,7 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
                 ? `Next: QA said OK. Put ${releasedLots.length === 1 ? "the lot" : "the lots"} away on the shelf.`
                 : undefined
         }
-        back={{ href: "/inventory/receipts", label: "Deliveries received" }}
+        back={{ href: "/inventory/receipts", label: "Deliveries in" }}
         secondary={
           gr.can.edit ? (
             <LinkButton href={`/inventory/receive/${gr.id}/edit`} variant="secondary" size="sm">

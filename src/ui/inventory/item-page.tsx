@@ -5,7 +5,7 @@ import type { ExpiryBucket, ItemLot, ItemMovement, ItemStock, PlaceRow, Supplier
 import { fmtDate, fmtDateTime } from "@/lib/qty";
 import { Card, cx } from "@/ui/core";
 import type { LotState } from "@/modules/inventory/stock-by-item";
-import { Chip } from "@/ui/status";
+import { Chip, StatusChip, statusWord } from "@/ui/status";
 
 /**
  * Item page pieces (owner question 2026-10-30). Pure presentation of the server read model `getItemStock`;
@@ -13,22 +13,22 @@ import { Chip } from "@/ui/status";
  */
 
 /**
- * One vocabulary on the item page (grade-5 usability test 2026-10-30): Ready to use / Waiting for QA check /
+ * One vocabulary on the item page (grade-5 usability test 2026-10-30): OK to use / Waiting for QA check /
  * Stopped by QA / Expired – do not use / Bad – do not use. A lot past its date never reads "Released".
  */
 export const LOT_WORDS: Record<LotState, string> = {
-  ok: "Ready to use",
-  expiring: "Ready to use",
-  waiting: "Waiting for QA check",
-  on_hold: "Stopped by QA",
-  expired: "Expired – do not use",
-  rejected: "Bad – do not use",
-  recalled: "Bad – do not use",
+  // ADR-143 R1: the one table (kind "stock_state"); a lot that expires soon is still OK to use.
+  ok: statusWord("ok", "stock_state"),
+  expiring: statusWord("ok", "stock_state"),
+  waiting: statusWord("waiting", "stock_state"),
+  on_hold: statusWord("on_hold", "stock_state"),
+  expired: statusWord("expired", "stock_state"),
+  rejected: statusWord("rejected", "stock_state"),
+  recalled: statusWord("recalled", "stock_state"),
 };
-const LOT_TONE: Record<LotState, "ok" | "warn" | "q" | "hold" | "exp" | "bad"> = { ok: "ok", expiring: "warn", waiting: "q", on_hold: "hold", expired: "exp", rejected: "bad", recalled: "bad" };
 
 function LotWordsChip({ state }: { state: LotState }) {
-  return <Chip tone={LOT_TONE[state]}>{LOT_WORDS[state]}</Chip>;
+  return <StatusChip status={state === "expiring" ? "ok" : state} kind="stock_state" />;
 }
 
 /** "Total 273.91 kg = ready 273.91 kg · waiting for QA check 0 kg · stopped by QA 0 kg · expired 0 kg · bad 0 kg". */

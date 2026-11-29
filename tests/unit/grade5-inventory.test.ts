@@ -95,7 +95,7 @@ describe("plain words and friendly units (ADR-088, ADR-090)", () => {
   it("names lot states and places without quarantine jargon", () => {
     expect(LOT_STATUS_WORDS.quarantine).toBe("Waiting for QA check");
     expect(LOT_STATUS_WORDS.on_hold).toBe("Stopped by QA");
-    expect(LOCATION_KIND_WORDS.quarantine).toBe("Waiting for QA check");
+    expect(LOCATION_KIND_WORDS.quarantine).toBe("QA waiting area"); // ADR-143 R2: the place (glossary)
     expect(LOCATION_KIND_WORDS.storage).toBe("Shelf");
   });
 

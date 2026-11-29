@@ -79,7 +79,7 @@ export const PO_STATUS_LABEL: Record<PoStatus, string> = {
   submitted: "Waiting for approval",
   approved: "Approved (not sent)",
   sent: "Sent to supplier",
-  partially_received: "Partially received",
+  partially_received: "Partly delivered",
   received: "Received",
   closed: "Closed",
   cancelled: "Cancelled",

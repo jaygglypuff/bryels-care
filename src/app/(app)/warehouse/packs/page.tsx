@@ -14,7 +14,6 @@ import { Cmd } from "../../sales/fulfilment-forms";
 export const metadata = { title: "Boxing" };
 
 const SOURCE: Record<string, string> = { batch_output: "Boxing a batch", sales_order: "Packing an order", repack: "Repack for a customer" };
-const PACK_WORDS: Record<string, string> = { open: "Boxing now", verified: "Checked", cancelled: "Cancelled", closed: "Done" };
 
 /**
  * Boxing (W08), grade-5 (ADR-088): finished lots that QA said OK and still have units to box, then the
@@ -77,7 +76,7 @@ export default async function PacksPage() {
                 title={p.productName ?? p.sku ?? "Boxing"}
                 status={
                   <>
-                    <StatusChip status={p.status} label={p.status === "open" && p.submittedAt ? "Waiting for the check" : PACK_WORDS[p.status]} />
+                    <StatusChip status={p.status === "open" && p.submittedAt ? "submitted" : p.status} kind="pack" />
                     {p.usedDefaultConfig && <Chip tone="warn">Usual box size used</Chip>}
                   </>
                 }

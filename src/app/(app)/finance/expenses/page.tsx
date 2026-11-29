@@ -6,7 +6,7 @@ import { EmptyState, LinkButton, PageHeader } from "@/ui/core";
 import { NextStep, PageIntro } from "@/ui/guide";
 import { PlainList, PlainRow } from "@/ui/plain-list";
 import { Forbidden } from "../../forbidden";
-import { CLAIM_WORD, FinanceStatus, RowAmount, StatusTabs } from "../finance-ui";
+import { FinanceStatus, RowAmount, StatusTabs } from "../finance-ui";
 
 export const metadata = { title: "Expense claims" };
 
@@ -34,7 +34,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
           {canOwn ? "Spent your own money for the company? Tap “Claim money I spent” and add a photo of the receipt." : "Claims from your sites show here."}
         </EmptyState>
       ) : (
-        <PlainList label="Expense claims">
+        <PlainList label="Expense claims" head={{ title: "Who", aside: "Amount" }}>
           {rows.map((r) => (
             <PlainRow
               key={r.id}
@@ -42,7 +42,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
               href={`/finance/expenses/${r.id}`}
               title={r.claimantName}
               code={r.claimNumber}
-              status={<FinanceStatus status={r.status} label={CLAIM_WORD[r.status] ?? EXPENSE_STATUS_LABEL[r.status]} />}
+              status={<FinanceStatus status={r.status} kind="expense" />}
               facts={`${r.categoryCode.replace(/_/g, " ")} · spent ${fmtDate(r.expenseDate)} · ${r.siteCode}`}
               aside={<RowAmount value={r.amount} />}
             />

@@ -47,7 +47,7 @@ function NodeRow({ n }: { n: TraceNode }) {
           <Link href={n.href} className="font-medium text-primary-text hover:underline">
             {n.kind === "shipment" ? `${n.orderNumber} · ${n.number}` : n.number}
           </Link>
-          {n.kind !== "supplier_lot" && (n.kind === "shipment" ? <StatusChip status={n.status} /> : <QaStatusChip status={n.status} />)}
+          {n.kind !== "supplier_lot" && (n.kind === "shipment" ? <StatusChip status={n.status} kind="shipment" /> : <QaStatusChip status={n.status} />)}
           {n.siteCode && <span className="text-[12px] text-muted">{n.siteCode}</span>}
         </div>
         <p className="text-[13px] text-fg-2">

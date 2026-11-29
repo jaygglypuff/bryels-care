@@ -28,7 +28,7 @@ function BatchCard({ b }: { b: BatchListRow }) {
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="whitespace-nowrap font-mono text-[13px] font-semibold text-fg">{b.batchNumber}</p>
-        <StatusChip status={b.status} />
+        <StatusChip status={b.status} kind="batch" />
       </div>
       <p className="mt-1 text-[14px] font-medium text-fg">{b.productName}</p>
       <p className="text-[12px] text-muted tabular">
@@ -125,7 +125,7 @@ export default async function BatchesPage() {
                   </Td>
                   <Td className="whitespace-nowrap">{fmtMass(b.plannedSizeG)}</Td>
                   <Td>
-                    <StatusChip status={b.status} />
+                    <StatusChip status={b.status} kind="batch" />
                   </Td>
                   <Td className="whitespace-nowrap">{progressLabel(b.status, b.stepsDone, b.stepsTotal)}</Td>
                   <Td className="whitespace-nowrap">{fmtDateTime(b.startedAt)}</Td>
