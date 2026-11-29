@@ -42,6 +42,7 @@ cannot finish without help; **Minor** words or layout.
 | P-17 | Minor | QA › Stop a lot | When QA stops a raw-material lot, the page does not say which batches already used it, including batches being made now. | The stop page lists "Used in batches" with their status (read only). |
 | P-18 | Minor | Production order sent for approval | The badge says **Draft** while the page says "Waiting for approval" and the order is in To approve. | Badge "Waiting for approval". |
 | P-19 | Minor | Close the batch | "controlled reopen", "co-approved", "Revisions and the snapshot never change", "SOP", "transcription". | Plain words. |
+| P-20 | Major | Get materials, after weighing | Once the ingredients are weighed, Get materials moves Coconut Oil (weighed 452 g of 451.984 g) to **"Not set aside for this batch — Use the oldest usable lot"** and asks to "use **0.024 g**" of the lye, "0.02 g" of the extract and "0.004 g" of the colour: the crumbs left of what was set aside. The operator thinks something is still to take. | A line that is weighed says "Weighed 452 g" and no lot advice; the crumbs of what was set aside for a line that is weighed are not shown as something to take. |
 
 Checked and fine: To approve inline Approve with the on-page "Yes, approve"; owner sees QA release
 because the demo has the owner override on (ADR-073, flagged for QA in A-GOV-OWNER); the weigh card's
