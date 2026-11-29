@@ -1,5 +1,5 @@
 import { requireContext } from "@/lib/auth/context";
-import { fmtDate, fmtDateTime } from "@/lib/qty";
+import { fmtDate, fmtDateTime, fmtMoney } from "@/lib/qty";
 import { friendlyUnit } from "@/lib/units";
 import { aslMaterialOptions, ensureReorderSuggestionsFresh, listReorderPolicies, listReorderSuggestions, whatToBuy } from "@/modules/procurement";
 import { supplierOptions } from "@/modules/masterdata";
@@ -75,7 +75,7 @@ export default async function ReorderPage({ searchParams }: { searchParams: Prom
                     {Number(r.neededBase) > 0 ? ` · production orders need ${fmtBase(r.neededBase, r.baseUom)}` : ""}
                   </p>
                   {r.forOrders.length > 0 && <p className="text-[13px] text-muted">For {r.forOrders.map((o) => `${o.productName} (${o.number}${o.neededBy ? `, ${fmtDate(o.neededBy)}` : ""})`).join("; ")}</p>}
-                  {r.supplierName && <p className="text-[13px] text-muted">Usually from {r.supplierName}{r.lastPrice ? `, last time ₱${Number(r.lastPrice.amount).toLocaleString("en-PH", { minimumFractionDigits: 2 })} per ${r.lastPrice.uom}` : ""}</p>}
+                  {r.supplierName && <p className="text-[13px] text-muted">Usually from {r.supplierName}{r.lastPrice ? `, last time ${fmtMoney(r.lastPrice.amount)} per ${r.lastPrice.uom}` : ""}</p>}
                 </div>
                 {ctx.can("procurement.purchase_request.create") && (
                   <LinkButton

@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useMemo, useState } from "react";
 import Decimal from "decimal.js";
 import { Plus, Trash2 } from "lucide-react";
@@ -77,7 +78,7 @@ export function QuoteForm({ customers, products, priceBooks, defaultValidUntil, 
             />
           </Field>
           <Field label="Good until" htmlFor="q-valid" error={fe.validUntil} hint="After this day the offer is too old to use">
-            <Input id="q-valid" name="validUntil" type="date" min={today} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} required />
+            <DateInput id="q-valid" name="validUntil" min={today} value={validUntil} onChange={(e) => setValidUntil(e.target.value)} required />
           </Field>
           {customer?.status === "on_hold" && (
             <p>

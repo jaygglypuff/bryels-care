@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useState } from "react";
 import { Button, Field, Input, Textarea } from "@/ui/core";
 import { ActionForm } from "@/ui/form";
@@ -70,7 +71,7 @@ export function ReorderForm({ orderId, today }: { orderId: string; today: string
     <ActionForm action={reorderAction} hidden={{ orderId }} submit="Make a new order like this" pending="Making the draft…" variant="secondary" className="flex flex-col gap-2">
       {(fe) => (
         <Field label="Deliver the new order by" htmlFor="reorder-date" error={fe.requestedDeliveryOn ?? fe.form}>
-          <Input id="reorder-date" name="requestedDeliveryOn" type="date" min={today} required />
+          <DateInput id="reorder-date" name="requestedDeliveryOn" min={today} required />
         </Field>
       )}
     </ActionForm>

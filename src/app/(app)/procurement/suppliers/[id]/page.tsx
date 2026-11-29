@@ -1,3 +1,4 @@
+import { DateInput } from "@/ui/date-input";
 import { requireContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
 import { fmtDate, fmtDateTime } from "@/lib/qty";
@@ -168,7 +169,7 @@ export default async function SupplierAslPage({ params, searchParams }: { params
                           </Field>
                           <MoreDetails>
                             <Field label="Audit date" htmlFor={`audit-${r.id}`}>
-                              <Input id={`audit-${r.id}`} type="date" name="auditDate" />
+                              <DateInput id={`audit-${r.id}`} name="auditDate" />
                             </Field>
                           </MoreDetails>
                         </ActionForm>
@@ -201,7 +202,7 @@ export default async function SupplierAslPage({ params, searchParams }: { params
                             <Input id={`c-${r.id}`} name="currency" defaultValue={r.currency ?? "PHP"} />
                           </Field>
                           <Field label="Price starts on" htmlFor={`e-${r.id}`}>
-                            <Input id={`e-${r.id}`} type="date" name="priceEffectiveFrom" defaultValue={r.priceEffectiveFrom ?? ""} />
+                            <DateInput id={`e-${r.id}`} name="priceEffectiveFrom" defaultValue={r.priceEffectiveFrom ?? ""} />
                           </Field>
                           <Field label="Supplier's own item number" htmlFor={`sp-${r.id}`}>
                             <Input id={`sp-${r.id}`} name="supplierPartNumber" defaultValue={r.supplierPartNumber ?? ""} />
@@ -273,7 +274,7 @@ export default async function SupplierAslPage({ params, searchParams }: { params
                   <Input id="supplierPartNumber" name="supplierPartNumber" />
                 </Field>
                 <Field label="Audit date" htmlFor="auditDate">
-                  <Input id="auditDate" type="date" name="auditDate" />
+                  <DateInput id="auditDate" name="auditDate" />
                 </Field>
               </MoreDetails>
             </ActionForm>

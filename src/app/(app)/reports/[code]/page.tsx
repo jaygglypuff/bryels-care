@@ -1,3 +1,4 @@
+import { DateInput } from "@/ui/date-input";
 import { notFound } from "next/navigation";
 import { requireContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
@@ -133,10 +134,10 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
                 {hasPeriod && (
                   <>
                     <Field label="From (your own dates)" htmlFor="from" error={fe.from}>
-                      <Input id="from" name="from" type="date" defaultValue={raw.from ?? ""} />
+                      <DateInput id="from" name="from" defaultValue={raw.from ?? ""} />
                     </Field>
                     <Field label="To (your own dates)" htmlFor="to" error={fe.to}>
-                      <Input id="to" name="to" type="date" defaultValue={raw.to ?? ""} />
+                      <DateInput id="to" name="to" defaultValue={raw.to ?? ""} />
                     </Field>
                   </>
                 )}

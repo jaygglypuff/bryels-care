@@ -19,6 +19,8 @@ export const GUIDE_FILES: Record<string, string> = {
   "role.operator": "role-operator.md",
   "role.warehouse": "role-warehouse.md",
   "role.qa": "role-qa.md",
+  "role.sales": "role-sales.md",
+  "role.finance": "role-finance.md",
   "start.words": "words.md",
   // ADR-072: the end-to-end walkthrough for the empty sandbox company (listed first on /help)
   "start.getting_started": "getting-started.md",
@@ -146,7 +148,10 @@ export function listGuides(): Guide[] {
 /** The five role guides on /help, in menu order, with the role codes each one is for (ADR-088). */
 export const ROLE_GUIDES: { key: string; label: string; roles: string[] }[] = [
   { key: "role.owner", label: "Owner", roles: ["owner_director"] },
-  { key: "role.site_manager", label: "Site manager", roles: ["site_manager", "production_planner", "system_admin", "finance", "sales_cs", "procurement", "auditor"] },
+  { key: "role.site_manager", label: "Site manager", roles: ["site_manager", "production_planner", "system_admin", "procurement", "auditor"] },
+  // ADR-143 R12: Help opens the guide of the person's own job.
+  { key: "role.sales", label: "Sales", roles: ["sales_cs"] },
+  { key: "role.finance", label: "Finance", roles: ["finance"] },
   { key: "role.operator", label: "Machine operator", roles: ["production_operator"] },
   { key: "role.warehouse", label: "Warehouse", roles: ["warehouse_operator"] },
   { key: "role.qa", label: "QA", roles: ["qa_qc"] },

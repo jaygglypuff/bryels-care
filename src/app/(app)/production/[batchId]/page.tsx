@@ -387,7 +387,7 @@ export default async function BatchRecordPage({ params }: Params) {
               ) : (
                 ex.outputs.map((o) => (
                   <p key={o.id} className="text-[13px]">
-                    Lot <span className="font-mono">{o.lotNumber}</span> · {fmtQty(o.qtyBase, o.baseUom, 0)} · {o.locationCode} · expires {fmtDate(o.expiresOn)} {o.qualityStatus && <StatusChip status={o.qualityStatus} />}
+                    Lot <span className="font-mono">{o.lotNumber}</span> · {fmtQty(o.qtyBase, o.baseUom, 0)} · {o.locationCode} · expires {fmtDate(o.expiresOn)} {o.qualityStatus && <StatusChip status={o.qualityStatus} kind="lot" />}
                   </p>
                 ))
               )}
@@ -435,7 +435,7 @@ export default async function BatchRecordPage({ params }: Params) {
             <CardTitle>Quality</CardTitle>
             {lastDisposition ? (
               <p className="flex items-center gap-2 text-[13px]">
-                <StatusChip status={lastDisposition.toStatus} /> {lastDisposition.decidedByName} · {fmtDateTime(lastDisposition.decidedAt)}
+                <StatusChip status={lastDisposition.toStatus} kind="batch" /> {lastDisposition.decidedByName} · {fmtDateTime(lastDisposition.decidedAt)}
               </p>
             ) : (
               <p className="text-[13px] text-muted">{batch.status === "awaiting_qc" ? "Waiting for the quality check." : "No quality decision yet."}</p>
@@ -454,7 +454,7 @@ export default async function BatchRecordPage({ params }: Params) {
             )}
           </Card>
           <Card>
-            <CardTitle>Timeline</CardTitle>
+            <CardTitle>History</CardTitle>
             {timeline.length === 0 ? (
               <p className="text-[13px] text-muted">No events yet.</p>
             ) : (

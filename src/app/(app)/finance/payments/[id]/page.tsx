@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
-import { fmtDate, fmtDateTime } from "@/lib/qty";
+import { fmtDate, fmtDateTime, fmtMoney } from "@/lib/qty";
 import { PAYMENT_METHOD_LABEL, getPayment, oneStepFor } from "@/modules/finance";
 import { paymentFigureLabels, paymentPlanWords } from "@/lib/payment-words";
 import { Card, CardTitle, Dl, LinkButton } from "@/ui/core";
@@ -49,7 +49,7 @@ export default async function PaymentPage({ params, searchParams }: { params: Pr
   // UX audit round 2 part 2: the form for the next step sits inside the one "What to do next" box.
   const doNow = (
     <>
-        {canSubmit && oneStep !== null && <FinanceCommand entity="payment" id={p.id} command="book" label="Save to the books" password variant="cta" hint={`Below ₱${oneStep.toLocaleString("en-PH")} you do it alone in one step (set by the owner). After this it cannot be changed. The day the money moved must be in a month that is not closed.`} />}
+        {canSubmit && oneStep !== null && <FinanceCommand entity="payment" id={p.id} command="book" label="Save to the books" password variant="cta" hint={`Below ${fmtMoney(String(oneStep), { whole: true })} you do it alone in one step (set by the owner). After this it cannot be changed. The day the money moved must be in a month that is not closed.`} />}
         {canSubmit && oneStep === null && <FinanceCommand entity="payment" id={p.id} command="submit" label="Send for approval" variant="cta" />}
         {canDecide && (
           <>

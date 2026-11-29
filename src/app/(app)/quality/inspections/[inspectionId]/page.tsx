@@ -220,7 +220,7 @@ export default async function InspectionPage({ params }: { params: Promise<{ ins
         )}
 
         <Card>
-          <CardTitle>What happened</CardTitle>
+          <CardTitle>History</CardTitle>
           <Timeline rows={v.timeline} word={inspectionWord} />
         </Card>
       </div>

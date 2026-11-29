@@ -103,7 +103,7 @@ export default async function HoldPage({ params, searchParams }: { params: Promi
             ["Outcome", h.resolution ? `${h.resolution === "released" ? "Let go" : "Not OK"} · ${h.closeReason} (${h.closedByName}, ${fmtDateTime(h.closedAt)})` : "—"],
           ]}
         />
-        <h3 className="mt-4 text-[14px] font-semibold">What happened</h3>
+        <h3 className="mt-4 text-[14px] font-semibold">History</h3>
         <div className="mt-2">
           <Timeline rows={h.timeline} word={(s) => ({ open: "stopped", investigating: "QA looking into it", closed: "no longer stopped" })[s] ?? s} />
         </div>

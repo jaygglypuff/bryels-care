@@ -164,7 +164,7 @@ export default async function WorkOrderPage({ params, searchParams }: { params: 
         </Card>
 
         <Card>
-          <CardTitle>What happened</CardTitle>
+          <CardTitle>History</CardTitle>
           <ol className="flex flex-col divide-y divide-line text-[13px]">
             {v.timeline.map((t, i) => (
               <li key={i} className="py-1.5">

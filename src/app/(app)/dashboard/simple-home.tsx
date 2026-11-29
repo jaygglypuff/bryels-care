@@ -3,7 +3,7 @@ import Decimal from "decimal.js";
 import { AlertTriangle, ArrowRight, Boxes, CheckCircle2, ClipboardCheck, Factory, PhilippinePeso } from "lucide-react";
 import type { ReactNode } from "react";
 import type { ActivityRow, OperationsCenter, OwnerHome, StockAlertCounts } from "@/modules/analytics";
-import { fmtDateTime } from "@/lib/qty";
+import { fmtDateTime, fmtMoney } from "@/lib/qty";
 import { ColumnChart } from "@/ui/charts/charts";
 import { ChartFrame } from "@/ui/charts/chart-frame";
 import { axisFmt, fmtKpi, hhmm, shortDate } from "@/ui/charts/format";
@@ -24,7 +24,7 @@ export type { AttentionItem } from "./home-next";
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en-PH")} ${n === 1 ? one : many}`;
 
 /** Whole pesos for the big card number (the drill-down shows centavos). */
-const peso = (v: string) => `₱${new Decimal(v).toDecimalPlaces(0).toNumber().toLocaleString("en-PH")}`;
+const peso = (v: string) => fmtMoney(v, { whole: true }); // ADR-143 R6
 
 /**
  * The owner's "needs attention" list (ADR-083), built from live counts only: decisions waiting, late

@@ -1,3 +1,4 @@
+import { DateInput } from "@/ui/date-input";
 import { requireContext } from "@/lib/auth/context";
 import { fmtDateTime } from "@/lib/qty";
 import { deliveryContents } from "../delivery-words";
@@ -8,7 +9,7 @@ import { FilterTabs, PlainList, PlainRow } from "@/ui/plain-list";
 import { Forbidden } from "../../forbidden";
 import { ShipChip } from "../orders/sales-ui";
 
-export const metadata = { title: "Deliveries" };
+export const metadata = { title: "Deliveries out" };
 
 const TABS = [
   ["open", "Being prepared"],
@@ -30,13 +31,13 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
   const monthStart = today.slice(0, 8) + "01";
   return (
     <>
-      <PageHeader title="Deliveries" subtitle={ctx.currentSite.name} />
+      <PageHeader title="Deliveries out" subtitle={ctx.currentSite.name} />
       <PageIntro>This screen is for every delivery to a customer: being prepared, sent out, or delivered. Tap one to see the next step.</PageIntro>
       <FilterTabs label="Delivery status" active={tab} tabs={TABS.map(([t, label]) => [t, `${label} (${counts[t] ?? 0})`, `/sales/shipments?status=${t}`] as const)} />
       {rows.length === 0 ? (
         <EmptyState title="No deliveries here">A delivery starts when the warehouse begins to get an order from the shelf (on the To get from shelf screen).</EmptyState>
       ) : (
-        <PlainList label="Deliveries">
+        <PlainList label="Deliveries out" head={{ title: "Customer" }}>
           {rows.map((s) => (
             <PlainRow
               key={s.id}
@@ -61,10 +62,10 @@ export default async function ShipmentsPage({ searchParams }: { searchParams: Pr
             <form method="get" action="/api/v1/sales/shipments/export" className="grid grid-cols-1 gap-3 sm:grid-cols-4 sm:items-end">
               <input type="hidden" name="siteId" value={ctx.currentSiteId} />
               <Field label="From" htmlFor="from">
-                <Input id="from" name="from" type="date" defaultValue={monthStart} required />
+                <DateInput id="from" name="from" defaultValue={monthStart} required />
               </Field>
               <Field label="To" htmlFor="to">
-                <Input id="to" name="to" type="date" defaultValue={today} required />
+                <DateInput id="to" name="to" defaultValue={today} required />
               </Field>
               <Field label="File" htmlFor="format">
                 <Select id="format" name="format" defaultValue="xlsx">

@@ -1,3 +1,4 @@
+import { DateInput } from "@/ui/date-input";
 import { aheadOrOwed } from "@/lib/statement-words";
 import { isAre, plural } from "@/lib/plural";
 import Link from "next/link";
@@ -49,7 +50,7 @@ export default async function StatementPage({ params, searchParams }: { params: 
                 <label className="text-[14px] font-medium" htmlFor="asOf">
                   Show it as of another day
                 </label>
-                <Input id="asOf" name="asOf" type="date" defaultValue={st.asOf} />
+                <DateInput id="asOf" name="asOf" defaultValue={st.asOf} />
                 <button className={buttonClass("secondary")} type="submit">
                   Show
                 </button>

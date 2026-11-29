@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useActionState, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import type { ActionState } from "@/lib/errors";
@@ -38,7 +39,7 @@ export function PlanTestEditor({ init }: { init: { planId: string; name: string;
           <Input id="ip-name" value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label="Use from (date)" htmlFor="ip-eff" error={fe.effectiveFrom}>
-          <Input id="ip-eff" type="date" min={init.today} value={eff} onChange={(e) => setEff(e.target.value)} />
+          <DateInput id="ip-eff" min={init.today} value={eff} onChange={(e) => setEff(e.target.value)} />
         </Field>
       </div>
       <MoreDetails open={!!(fe.samplingInstructions || fe.changeSummary)}>

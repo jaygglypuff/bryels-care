@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Decimal from "decimal.js";
 import { ArrowLeft, ArrowRight, Plus, Trash2 } from "lucide-react";
@@ -226,7 +227,7 @@ export function NewOrderForm({
               )}
             </div>
             <Field label="Deliver by" htmlFor="requestedDeliveryOn" error={fe.requestedDeliveryOn}>
-              <Input id="requestedDeliveryOn" name="requestedDeliveryOn" type="date" min={today} required value={deliveryOn} onChange={(e) => setDeliveryOn(e.target.value)} />
+              <DateInput id="requestedDeliveryOn" name="requestedDeliveryOn" min={today} required value={deliveryOn} onChange={(e) => setDeliveryOn(e.target.value)} />
             </Field>
             <div className="md:col-span-2">
               <MoreDetails open={!!(fe.customerPoNumber || fe.shipToAddressId || fe.billToAddressId)}>

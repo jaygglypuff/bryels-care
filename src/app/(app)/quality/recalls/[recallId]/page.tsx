@@ -308,7 +308,7 @@ export default async function RecallCasePage({ params, searchParams }: { params:
 
 
         <Card>
-          <CardTitle>What happened</CardTitle>
+          <CardTitle>History</CardTitle>
           <Timeline rows={v.timeline} word={(s) => ({ draft: "being prepared", submitted: "waiting for approval", approved: "approved", notifying: "telling customers", recovering: "getting products back", closed: "done", cancelled: "cancelled" })[s] ?? s} />
         </Card>
       </div>

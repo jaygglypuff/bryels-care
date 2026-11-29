@@ -1,3 +1,4 @@
+import { DateInput } from "@/ui/date-input";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { requireContext } from "@/lib/auth/context";
@@ -79,10 +80,10 @@ export default async function PlanPage() {
               <CardTitle>Build a plan</CardTitle>
               <CommandForm action={buildPlanAction} fields={{}} label="Build plan from demand" variant="cta" pendingText="Building…">
                 <Field label="Period start" htmlFor="periodStart">
-                  <Input id="periodStart" name="periodStart" type="date" defaultValue={today} required />
+                  <DateInput id="periodStart" name="periodStart" defaultValue={today} required />
                 </Field>
                 <Field label="Period end" htmlFor="periodEnd">
-                  <Input id="periodEnd" name="periodEnd" type="date" defaultValue={end} required />
+                  <DateInput id="periodEnd" name="periodEnd" defaultValue={end} required />
                 </Field>
                 <Field label="Notes" htmlFor="notes">
                   <Textarea id="notes" name="notes" maxLength={500} className="min-h-[56px]" />

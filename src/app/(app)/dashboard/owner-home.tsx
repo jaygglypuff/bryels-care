@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { ShopShelfCard } from "./shop-shelf-card";
-import Decimal from "decimal.js";
 import { AlertTriangle, ArrowRight, Bell, CheckCircle2, ClipboardCheck, ListChecks, PhilippinePeso, Plus, Truck, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import type { AuthContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
 import type { Permission } from "@/lib/permissions";
-import { fmtDate } from "@/lib/qty";
+import { fmtDate, fmtMoney } from "@/lib/qty";
 import { checksWaitingForMe, getOperationsCenter, needsMeBreakdown, getOwnerHome, getWorkFlowCounts, type CheckItem } from "@/modules/analytics";
 import { myApprovalCount } from "@/modules/action-centre";
 import { notInvoicedShipments, payablesSummary, receivablesSummary } from "@/modules/finance";
@@ -25,7 +24,7 @@ import { firstActionable, salesItems } from "./home-next";
 import { businessActivity } from "./activity-sentence";
 
 /** Whole pesos for the big card number (the drill-down shows centavos). */
-const peso = (v: string | null | undefined) => `₱${new Decimal(v ?? 0).toDecimalPlaces(0).toNumber().toLocaleString("en-PH")}`;
+const peso = (v: string | null | undefined) => fmtMoney(v, { whole: true }); // ADR-143 R6
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en-PH")} ${n === 1 ? one : many}`;
 
 /**

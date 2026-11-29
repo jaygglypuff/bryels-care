@@ -7,7 +7,7 @@ import {
   AlertTriangle, BarChart3, Bell, Boxes, Building2, CalendarDays, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, ClipboardList, Clock, Cloud, CloudOff, CloudUpload, Database, Factory, FlaskConical, GitBranch, GitMerge,
   HelpCircle, Home, ListChecks, Menu, PackagePlus, PhilippinePeso, ScanLine, ScrollText, Settings, ShieldCheck, ShoppingCart, SlidersHorizontal, Truck, UserRound, Warehouse, Wrench, X,
 } from "lucide-react";
-import { activeEntry, crumbsFor, groupEntries, groupHref, type NavBadges, type NavGroup, type NavItem, type Tab } from "./nav";
+import { activeEntry, crumbsFor, groupEntries, groupHref, groupSections, type NavBadges, type NavGroup, type NavItem, type Tab } from "./nav";
 import { cx } from "@/ui/core";
 import { Logo, LogoMark } from "@/ui/brand";
 import { NavigationProgress } from "@/ui/navigation-progress";
@@ -197,6 +197,9 @@ export function Shell({ nav, tabs, user, sites, currentSiteId, homeHref = "/dash
     if (next) document.documentElement.dataset.sidebar = "collapsed";
     else delete document.documentElement.dataset.sidebar;
   };
+  // ADR-143 R11: the areas whose "More" pages were opened by hand (this visit only).
+  const [moreOpen, setMoreOpen] = useState<string[]>([]);
+  const toggleMore = (label: string) => setMoreOpen((m) => (m.includes(label) ? m.filter((x) => x !== label) : [...m, label]));
   const toggleArea = (label: string) => {
     const next = closed.includes(label) ? closed.filter((x) => x !== label) : [...closed, label];
     setClosed(next);
@@ -345,6 +348,9 @@ export function Shell({ nav, tabs, user, sites, currentSiteId, homeHref = "/dash
       }
       const open = !closed.includes(g.label) || here;
       const n = areaBadge(g);
+      const { main, sections } = groupSections(g);
+      const rare = sections.flatMap((s) => s.items);
+      const moreOn = moreOpen.includes(g.label) || rare.some((i) => i.href === activeHref);
       return (
         <li key={g.label} className="mt-1">
           <button
@@ -360,7 +366,27 @@ export function Shell({ nav, tabs, user, sites, currentSiteId, homeHref = "/dash
             <CountBadge n={n} />
             <ChevronDown size={14} aria-hidden className={cx("shrink-0 text-muted transition-transform", !open && "-rotate-90")} />
           </button>
-          {open && <ul className="mb-1 mt-0.5 flex flex-col gap-px">{items.map((i) => entry(i, big))}</ul>}
+          {open && (
+            <ul className="mb-1 mt-0.5 flex flex-col gap-px">
+              {main.map((i) => entry(i, big))}
+              {rare.length > 0 && (
+                // ADR-143 R11: rare pages folded under "More" inside the area; open by itself when the page is one of them.
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => toggleMore(g.label)}
+                    aria-expanded={moreOn}
+                    className={cx("flex w-full items-center gap-1.5 rounded-[6px] pl-9 pr-2 text-left text-[13.5px] leading-tight text-fg-2 hover:bg-surface-3 hover:text-fg", big ? "min-h-[44px] text-[15px]" : "min-h-[32px] pointer-coarse:min-h-[44px]")}
+                    data-testid={`nav-more-${g.label}`}
+                  >
+                    <span className="min-w-0 flex-1">{moreOn ? "Fewer" : `More (${rare.length})`}</span>
+                    <ChevronDown size={14} aria-hidden className={cx("shrink-0 text-muted transition-transform", !moreOn && "-rotate-90")} />
+                  </button>
+                  {moreOn && <ul className="flex flex-col gap-px">{rare.map((i) => entry(i, big))}</ul>}
+                </li>
+              )}
+            </ul>
+          )}
         </li>
       );
     });

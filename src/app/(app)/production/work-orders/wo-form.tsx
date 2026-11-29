@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useActionState, useMemo, useState } from "react";
 import { D, fmtQty } from "@/lib/qty";
 import { Card, Field, Input, Select, Textarea } from "@/ui/core";
@@ -101,10 +102,10 @@ export function WorkOrderForm({ mode, options, initial }: { mode: "create" | "ed
             <Input id="batchCount" name="batchCount" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} required />
           </Field>
           <Field label="Planned start" htmlFor="plannedStart" error={fe.plannedStart}>
-            <Input id="plannedStart" name="plannedStart" type="date" value={start} onChange={(e) => setStart(e.target.value)} required />
+            <DateInput id="plannedStart" name="plannedStart" value={start} onChange={(e) => setStart(e.target.value)} required />
           </Field>
           <Field label="Planned end" htmlFor="plannedEnd" error={fe.plannedEnd}>
-            <Input id="plannedEnd" name="plannedEnd" type="date" defaultValue={initial?.plannedEnd ?? plusDays(options.today, 2)} required />
+            <DateInput id="plannedEnd" name="plannedEnd" defaultValue={initial?.plannedEnd ?? plusDays(options.today, 2)} required />
           </Field>
           <Field label="Production line" htmlFor="productionLineId" error={fe.productionLineId}>
             <Select id="productionLineId" name="productionLineId" defaultValue={initial?.productionLineId ?? ""}>

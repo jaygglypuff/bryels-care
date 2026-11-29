@@ -1,3 +1,4 @@
+import { DateInput } from "@/ui/date-input";
 import { requireContext } from "@/lib/auth/context";
 import { bulkDispositionCandidates, type BulkFilter } from "@/modules/quality";
 import { Card, CardTitle, EmptyState, Input, LinkButton, PageHeader, Select, buttonClass } from "@/ui/core";
@@ -79,11 +80,11 @@ export default async function BulkDispositionPage({ searchParams }: { searchPara
             </label>
             <label className="flex flex-col gap-1 text-[13px] font-medium">
               Use by, from
-              <Input type="date" name="expiresFrom" defaultValue={sp.expiresFrom ?? ""} />
+              <DateInput name="expiresFrom" defaultValue={sp.expiresFrom ?? ""} />
             </label>
             <label className="flex flex-col gap-1 text-[13px] font-medium">
               Use by, until
-              <Input type="date" name="expiresTo" defaultValue={sp.expiresTo ?? ""} />
+              <DateInput name="expiresTo" defaultValue={sp.expiresTo ?? ""} />
             </label>
             <label className="flex flex-col gap-1 text-[13px] font-medium">
               Lot number starts with (optional)

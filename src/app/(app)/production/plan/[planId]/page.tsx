@@ -1,3 +1,4 @@
+import { DateInput } from "@/ui/date-input";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -118,7 +119,7 @@ export default async function PlanDetailPage({ params }: { params: Promise<{ pla
                 ) : d.actions.canConvert ? (
                   <CommandForm action={planCommandAction} fields={{ planId: p.id, command: "convert", planLineId: l.id }} label="Create production order" variant="secondary" size="sm">
                     <Field label="Planned start" htmlFor={`start-${l.id}`}>
-                      <Input id={`start-${l.id}`} name="plannedStart" type="date" defaultValue={addDays(manilaToday(), 1)} />
+                      <DateInput id={`start-${l.id}`} name="plannedStart" defaultValue={addDays(manilaToday(), 1)} />
                     </Field>
                   </CommandForm>
                 ) : null}

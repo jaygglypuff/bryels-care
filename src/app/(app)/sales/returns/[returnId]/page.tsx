@@ -225,7 +225,7 @@ export default async function ReturnPage({ params }: { params: Promise<{ returnI
           </div>
         </Card>
 
-        <MoreDetails title="What happened">
+        <MoreDetails title="History">
           <ol className="flex flex-col gap-1 text-[13px]">
             {v.timeline.map((t, i) => (
               <li key={i}>

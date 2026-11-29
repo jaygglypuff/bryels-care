@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useState } from "react";
 import { Field, Input, Select, Textarea } from "@/ui/core";
 import { ActionForm } from "@/ui/form";
@@ -104,7 +105,7 @@ export function CreatePlanForm({ equipment, technicians, preselected, dueSoonDay
               </Field>
               {trigger === "time" ? (
                 <Field label="First time on (empty = today + the days above)" htmlFor="firstDueOn" error={fe.firstDueOn}>
-                  <Input id="firstDueOn" name="firstDueOn" type="date" />
+                  <DateInput id="firstDueOn" name="firstDueOn" />
                 </Field>
               ) : (
                 <Field label="Count" htmlFor="usageMetric" error={fe.usageMetric}>
@@ -140,7 +141,7 @@ export function EditPlanForm({ plan, technicians }: { plan: { id: string; title:
                 <Input id="p-intervalDays" name="intervalDays" inputMode="numeric" defaultValue={plan.intervalDays ?? ""} />
               </Field>
               <Field label="Next time on" htmlFor="p-nextDueOn" error={fe.nextDueOn}>
-                <Input id="p-nextDueOn" name="nextDueOn" type="date" defaultValue={plan.nextDueOn ?? ""} />
+                <DateInput id="p-nextDueOn" name="nextDueOn" defaultValue={plan.nextDueOn ?? ""} />
               </Field>
             </>
           ) : (
@@ -189,7 +190,7 @@ export function PlanWorkOrderForm({ planId, technicians, defaultAssignee, defaul
         <div className="grid gap-3 sm:grid-cols-3">
           <PeopleSelect id="pw-assignedTo" name="assignedTo" people={technicians} label="Who does it?" defaultValue={defaultAssignee} fe={fe} />
           <Field label="Do it by" htmlFor="pw-dueDate" error={fe.dueDate}>
-            <Input id="pw-dueDate" name="dueDate" type="date" defaultValue={defaultDue ?? ""} />
+            <DateInput id="pw-dueDate" name="dueDate" defaultValue={defaultDue ?? ""} />
           </Field>
           <PrioritySelect id="pw-priority" fe={fe} />
         </div>
@@ -223,7 +224,7 @@ export function CreateWorkOrderForm({ equipment, technicians, preselected }: { e
                 </Select>
               </Field>
               <Field label="Fix by (optional)" htmlFor="w-dueDate" error={fe.dueDate}>
-                <Input id="w-dueDate" name="dueDate" type="date" />
+                <DateInput id="w-dueDate" name="dueDate" />
               </Field>
               <Field label="More about the problem (optional)" htmlFor="w-description" error={fe.description}>
                 <Textarea id="w-description" name="description" maxLength={4000} />
@@ -258,7 +259,7 @@ export function AssignForm({ workOrderId, technicians, current }: { workOrderId:
         <div className="grid gap-3 sm:grid-cols-3">
           <PeopleSelect id="a-assignedTo" name="assignedTo" people={technicians} label="Who does it?" defaultValue={current.assignedTo} fe={fe} />
           <Field label="Do it by" htmlFor="a-dueDate" error={fe.dueDate}>
-            <Input id="a-dueDate" name="dueDate" type="date" defaultValue={current.dueDate ?? ""} />
+            <DateInput id="a-dueDate" name="dueDate" defaultValue={current.dueDate ?? ""} />
           </Field>
           <PrioritySelect id="a-priority" fe={fe} defaultValue={current.priority} />
         </div>

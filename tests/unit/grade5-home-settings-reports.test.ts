@@ -86,8 +86,8 @@ describe("grade-5 home, settings, reports, help and operations screens", () => {
     expect(codeFromName("  ", "TPL-")).toBe("TPL");
   });
 
-  it("help has five role guides, each 'Your day in 5 steps', plus 'Words we use'", () => {
-    expect(ROLE_GUIDES.map((r) => r.label)).toEqual(["Owner", "Site manager", "Machine operator", "Warehouse", "QA"]);
+  it("help has seven role guides, each 'Your day in 5 steps', plus 'Words we use'", () => {
+    expect(ROLE_GUIDES.map((r) => r.label)).toEqual(["Owner", "Site manager", "Sales", "Finance", "Machine operator", "Warehouse", "QA"]);
     for (const r of ROLE_GUIDES) {
       const g = loadGuide(r.key);
       expect(g, r.key).not.toBeNull();

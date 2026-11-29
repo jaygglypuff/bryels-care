@@ -43,6 +43,9 @@ const ROLE_GUIDE: Record<string, string> = {
   production_operator: "role.operator",
   warehouse_operator: "role.warehouse",
   qa_qc: "role.qa",
+  // ADR-143 R12: sales and finance read their own day.
+  sales_cs: "role.sales",
+  finance: "role.finance",
 };
 
 export function guideKeyFor(pathname: string, roles: readonly string[]): string {

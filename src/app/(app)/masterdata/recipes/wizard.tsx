@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Copy, Plus, Search, Trash2, X } from "lucide-react";
@@ -457,7 +458,7 @@ export function RecipeWizard({ options, initial, start, intro }: { options: Reci
                 <Label htmlFor="rw-from" hint="Optional. The approver decides the final day.">
                   Use from
                 </Label>
-                <Input id="rw-from" type="date" min={options.today} value={d.useFrom} onChange={(e) => set({ useFrom: e.target.value })} />
+                <DateInput id="rw-from" min={options.today} value={d.useFrom} onChange={(e) => set({ useFrom: e.target.value })} />
                 <ErrorText text={errors.useFrom} />
                 <WhatIsThis>The first day new batches may use this version. Batches planned before that day keep using the version before it. (In the detailed screens this is called the &quot;effective date&quot;.)</WhatIsThis>
               </div>

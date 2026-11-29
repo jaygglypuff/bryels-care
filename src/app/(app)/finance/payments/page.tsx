@@ -1,6 +1,6 @@
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { requireContext } from "@/lib/auth/context";
-import { fmtDate } from "@/lib/qty";
+import { fmtDate, fmtMoney } from "@/lib/qty";
 import { PAYMENT_METHOD_LABEL, listPayments } from "@/modules/finance";
 import { EmptyState, LinkButton, PageHeader } from "@/ui/core";
 import { PageIntro } from "@/ui/guide";
@@ -36,7 +36,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
           When money comes in or goes out, write it down with “Record a payment”, or from the invoice or bill it pays.
         </EmptyState>
       ) : (
-        <PlainList label="Payments">
+        <PlainList label="Payments" head={{ title: "Customer", aside: "Amount" }}>
           {rows.map((r) => (
             <PlainRow
               key={r.id}
@@ -51,7 +51,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
               code={r.paymentNumber}
               status={<FinanceStatus status={r.status} />}
               facts={`${r.direction === "inbound" ? "Money in" : "Money out"} · ${fmtDate(r.paidOn)} · ${PAYMENT_METHOD_LABEL[r.method as keyof typeof PAYMENT_METHOD_LABEL] ?? r.method}`}
-              aside={<RowAmount value={r.amount} note={Number(r.unapplied) > 0 ? `₱${Number(r.unapplied).toLocaleString("en-PH", { minimumFractionDigits: 2 })} kept for later` : undefined} />}
+              aside={<RowAmount value={r.amount} note={Number(r.unapplied) > 0 ? `${fmtMoney(r.unapplied)} kept for later` : undefined} />}
             />
           ))}
         </PlainList>

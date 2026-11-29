@@ -62,7 +62,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             {canCreate ? "Make a purchase order for a supplier we may buy from, or from an approved request to buy." : "Purchasing makes the orders. Ask them if you expected one here."}
           </EmptyState>
         ) : (
-          <PlainList label="Purchase orders">
+          <PlainList label="Purchase orders" head={{ title: "Supplier", aside: "Amount" }}>
             {rows.map((r) => (
               <PlainRow
                 key={r.id}

@@ -1,3 +1,4 @@
+import { DateInput } from "@/ui/date-input";
 import { isAre, plural } from "@/lib/plural";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -263,11 +264,11 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div className="flex flex-col gap-1.5">
                           <label htmlFor="grant-from" className="text-[13px] font-medium text-fg">Starts (empty = today)</label>
-                          <Input id="grant-from" name="validFrom" type="date" />
+                          <DateInput id="grant-from" name="validFrom" />
                         </div>
                         <div className="flex flex-col gap-1.5">
                           <label htmlFor="grant-to" className="text-[13px] font-medium text-fg">Ends (optional)</label>
-                          <Input id="grant-to" name="validTo" type="date" />
+                          <DateInput id="grant-to" name="validTo" />
                         </div>
                       </div>
                       <label htmlFor="grant-reason" className="text-[13px] font-medium text-fg">Note (optional)</label>

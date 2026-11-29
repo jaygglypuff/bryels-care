@@ -1,8 +1,8 @@
 ---
 key: start.words
 title: Words we use
-version: 1
-updated_at: 2026-10-31
+version: 2
+updated_at: 2026-11-29
 sop: Glossary; the same words as docs/PRD.md and the "What is this?" boxes
 ---
 
@@ -20,7 +20,9 @@ Most screens use everyday words. Six industry words stay, because they are on th
 ## Plain words on the screens
 
 - **OK to use** = released by QA. **Not OK – don't use** = rejected. **Stopped by QA** = on hold.
-- **Waiting for QA check** = not checked yet (quarantine).
+- **Waiting for QA check** = not checked yet (quarantine). It waits in the **QA waiting area**.
+- **Waiting for approval** = sent to someone for their OK. **Done** = finished. **Undone (kept on record)** = a saved record that was reversed; it stays in the history.
+- **Deliveries in** = deliveries from suppliers. **Deliveries out** = deliveries to customers.
 - **Production order** = the plan to make a product: which product, how many, by when.
 - **Save for good** = post: after this it cannot be changed, only corrected with a new record.
 - **To approve** = waits for someone's OK (approval).

@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button, Card, CardTitle, Field, Input, Select } from "@/ui/core";
@@ -64,7 +65,7 @@ export function PriceListForm({ customers, products, today, initial, initialCust
             </Field>
           )}
           <Field label="Starts on" htmlFor="effectiveFrom" error={fe.effectiveFrom} hint="The old prices stop on this day">
-            <Input id="effectiveFrom" name="effectiveFrom" type="date" value={v.effectiveFrom} onChange={set("effectiveFrom")} required />
+            <DateInput id="effectiveFrom" name="effectiveFrom" value={v.effectiveFrom} onChange={set("effectiveFrom")} required />
           </Field>
         </div>
       </Card>

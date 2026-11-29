@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useActionState } from "react";
 import type { ActionState } from "@/lib/errors";
 import { Field, Input, Select } from "@/ui/core";
@@ -131,10 +132,10 @@ export function RuleForm({ value, opts }: { value: RuleFormValue; opts: Opts }) 
             </Select>
           </Field>
           <Field label="Starts on" htmlFor={p("from")} error={fe.effectiveFrom}>
-            <Input id={p("from")} name="effectiveFrom" type="date" defaultValue={value.effectiveFrom} required />
+            <DateInput id={p("from")} name="effectiveFrom" defaultValue={value.effectiveFrom} required />
           </Field>
           <Field label="Ends before" htmlFor={p("to")} error={fe.effectiveTo}>
-            <Input id={p("to")} name="effectiveTo" type="date" defaultValue={value.effectiveTo ?? ""} />
+            <DateInput id={p("to")} name="effectiveTo" defaultValue={value.effectiveTo ?? ""} />
           </Field>
           <Field label="Where this rule comes from" htmlFor={p("src")} error={fe.source} hint="For example the owner's memo">
             <Input id={p("src")} name="source" defaultValue={value.source ?? ""} />

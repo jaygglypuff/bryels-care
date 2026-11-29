@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useState } from "react";
 import { Field, Input, Select, Textarea } from "@/ui/core";
 import { ActionForm } from "@/ui/form";
@@ -85,7 +86,7 @@ export function CreateChangeForm({
                 </Select>
               </Field>
               <Field label="Done by (optional)" htmlFor="targetDate" error={fe.targetDate}>
-                <Input id="targetDate" name="targetDate" type="date" />
+                <DateInput id="targetDate" name="targetDate" />
               </Field>
             </MoreDetails>
           </div>
@@ -121,7 +122,7 @@ export function EditChangeForm({ changeControlId, current, riskLevels }: { chang
                 <Textarea id="implementationPlan" name="implementationPlan" maxLength={4000} defaultValue={current.implementationPlan ?? ""} />
               </Field>
               <Field label="Done by" htmlFor="targetDate" error={fe.targetDate}>
-                <Input id="targetDate" name="targetDate" type="date" defaultValue={current.targetDate ?? ""} />
+                <DateInput id="targetDate" name="targetDate" defaultValue={current.targetDate ?? ""} />
               </Field>
             </MoreDetails>
           </div>

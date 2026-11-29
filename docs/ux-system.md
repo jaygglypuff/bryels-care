@@ -21,6 +21,8 @@ actions queue), `docs/reports-and-templates.md` (document content), `docs/PRD.md
 
 ---
 
+> **ADR-143 (2026-11-29): the rule book `docs/ui/rules.md` (R1–R23) is the one way to do each thing; where it and an older section here disagree, the rule book wins.**
+
 ## 0. Standard business system (ADR-136, phase 1, 2026-11-14) — read this first
 
 > The owner, 2026-11-14: "I am still not convinced with the UI, also in desktop mode. There are still a lot of

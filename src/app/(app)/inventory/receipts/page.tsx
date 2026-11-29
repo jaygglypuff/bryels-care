@@ -11,7 +11,7 @@ import { ReceiptStatusChip } from "@/ui/receiving";
 import { Chip } from "@/ui/status";
 import { Forbidden } from "../../forbidden";
 
-export const metadata = { title: "Deliveries received" };
+export const metadata = { title: "Deliveries in" };
 
 const TABS = [
   ["", "All"],
@@ -42,7 +42,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Deliveries received"
+        title="Deliveries in"
         subtitle={ctx.currentSite.name}
         actions={
           <>
@@ -82,7 +82,7 @@ export default async function ReceiptsPage({ searchParams }: { searchParams: Pro
           {filtered ? "Try another supplier name or state." : canCreate ? "When a delivery arrives, tap Receive a delivery." : "Deliveries written down at this site show here."}
         </EmptyState>
       ) : (
-        <PlainList label="Deliveries received">
+        <PlainList label="Deliveries in" head={{ title: "Supplier" }}>
           {rows.map((r) => (
             <PlainRow
               key={r.id}

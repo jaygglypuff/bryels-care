@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import Decimal from "decimal.js";
 import { useMemo, useState } from "react";
 import { fmtMoney } from "@/lib/qty";
@@ -150,7 +151,7 @@ export function BillForm({
             {/* Round 4 (UX re-audit C #7): the date (today unless changed) and the spending kind are folded; open by itself on an error. */}
             <MoreDetails title="Date, what it was for, and kind" open={!!(fe.billDate || fe.categoryCode) || (kind === "bill" && !receiptId)}>
               <Field label="Date on the bill" htmlFor="b-date" error={fe.billDate} hint="Its month must not be closed.">
-                <Input id="b-date" name="billDate" type="date" defaultValue={today} required />
+                <DateInput id="b-date" name="billDate" defaultValue={today} required />
               </Field>
               {kind === "bill" && !receiptId && (
                 <Field label="What was it for?" htmlFor="b-cat" error={fe.categoryCode}>

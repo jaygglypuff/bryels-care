@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Button, Field, Input, Select, Textarea } from "@/ui/core";
 import { ActionForm, FormMessage, SubmitButton, useInPlaceAction } from "@/ui/form";
@@ -109,7 +110,7 @@ export function NotYetForm({ batchId, today }: { batchId: string; today: string 
             <Input id="ny-reason" name="reason" required maxLength={1000} autoComplete="off" placeholder="For example: waiting for the pH retest" />
           </Field>
           <Field label="Check again on" htmlFor="ny-date" error={fe.checkAgainOn}>
-            <Input id="ny-date" name="checkAgainOn" type="date" required min={today} />
+            <DateInput id="ny-date" name="checkAgainOn" required min={today} />
           </Field>
         </div>
       )}

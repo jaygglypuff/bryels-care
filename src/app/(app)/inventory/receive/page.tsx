@@ -44,7 +44,7 @@ export default async function ReceivePage({ searchParams }: { searchParams: Prom
           <MoreMenu>
             <div className="flex flex-col gap-2">
               <Help screen="inventory.receive" />
-              {ctx.can("procurement.goods_receipt.view") && <LinkButton href="/inventory/receipts" variant="secondary">Deliveries received</LinkButton>}
+              {ctx.can("procurement.goods_receipt.view") && <LinkButton href="/inventory/receipts" variant="secondary">Deliveries in</LinkButton>}
               {ctx.can("inventory.movement.post") && <LinkButton href="/inventory/receive/put-away" variant="secondary">Put away</LinkButton>}
             </div>
           </MoreMenu>

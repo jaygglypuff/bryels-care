@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useState } from "react";
 import { Button, Card, CardTitle, Field, Input, Select } from "@/ui/core";
 import { ActionForm } from "@/ui/form";
@@ -39,7 +40,7 @@ export function ProposeTaxForm({ kinds, today, codes = [] }: { kinds: { value: s
                 </Select>
               </Field>
               <Field label="Starts on" htmlFor="t-from" error={fe.effectiveFrom}>
-                <Input id="t-from" name="effectiveFrom" type="date" defaultValue={today} required />
+                <DateInput id="t-from" name="effectiveFrom" defaultValue={today} required />
               </Field>
             </div>
             <PW id="t-pw" error={fe.password} />
@@ -109,7 +110,7 @@ export function TaxRowCommand({ id, command, label, variant = "secondary" }: { i
           )}
           {command === "retire" && (
             <Field label="Stop using it from" htmlFor={`${f}-to`} error={fe.effectiveTo}>
-              <Input id={`${f}-to`} name="effectiveTo" type="date" />
+              <DateInput id={`${f}-to`} name="effectiveTo" />
             </Field>
           )}
           {command !== "reject" && <PW id={`${f}-p`} error={fe.password} />}

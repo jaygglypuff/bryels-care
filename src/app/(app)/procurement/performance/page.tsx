@@ -1,3 +1,4 @@
+import { DateInput } from "@/ui/date-input";
 import { requireContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
 import { fmtDate } from "@/lib/qty";
@@ -37,10 +38,10 @@ export default async function PerformancePage({ searchParams }: { searchParams: 
       <Card>
         <form method="get" className="mb-4 grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
           <Field label="From" htmlFor="from">
-            <Input id="from" type="date" name="from" defaultValue={data?.from ?? sp.from ?? ""} />
+            <DateInput id="from" name="from" defaultValue={data?.from ?? sp.from ?? ""} />
           </Field>
           <Field label="To" htmlFor="to">
-            <Input id="to" type="date" name="to" defaultValue={data?.to ?? sp.to ?? ""} />
+            <DateInput id="to" name="to" defaultValue={data?.to ?? sp.to ?? ""} />
           </Field>
           <button type="submit" className="col-span-2 inline-flex min-h-[44px] items-center justify-center rounded-[6px] border border-line bg-surface px-5 text-[14px] font-medium hover:bg-surface-2 sm:col-span-1">
             Show

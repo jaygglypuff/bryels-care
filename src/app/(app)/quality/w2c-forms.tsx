@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { Field, Input, Select, Textarea, cx } from "@/ui/core";
 import { MoreDetails } from "@/ui/guide";
@@ -295,7 +296,7 @@ export function CloseDeviationForm({ deviationId, rootCause }: { deviationId: st
           </Field>
           <MoreDetails>
             <Field label="Check again on (optional): did the fix work?" htmlFor="effectivenessCheckOn" error={fe.effectivenessCheckOn}>
-              <Input id="effectivenessCheckOn" name="effectivenessCheckOn" type="date" />
+              <DateInput id="effectivenessCheckOn" name="effectivenessCheckOn" />
             </Field>
           </MoreDetails>
         </>
@@ -314,7 +315,7 @@ export function ConditionalRequestForm({ batchId }: { batchId: string }) {
           </Field>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Look at it again on" htmlFor="reviewDate" error={fe.reviewDate}>
-              <Input id="reviewDate" name="reviewDate" type="date" required />
+              <DateInput id="reviewDate" name="reviewDate" required />
             </Field>
             <Field label="Why?" htmlFor="cr-reason" error={fe.reason}>
               <Input id="cr-reason" name="reason" required minLength={5} maxLength={1000} />

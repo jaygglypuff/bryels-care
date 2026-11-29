@@ -430,7 +430,7 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
           ))}
 
           <Card>
-            <CardTitle>What happened</CardTitle>
+            <CardTitle>History</CardTitle>
             {d.history.length === 0 ? (
               <p className="text-[13px] text-muted">No changes yet.</p>
             ) : (

@@ -1,3 +1,4 @@
+import { DateInput } from "@/ui/date-input";
 import Link from "next/link";
 import { ChevronDown, Search } from "lucide-react";
 import { requireContext } from "@/lib/auth/context";
@@ -88,7 +89,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
             <div className="flex flex-wrap items-end gap-2">
               <div className="flex flex-col gap-1">
                 <label htmlFor="asOf" className="text-[14px] font-medium">On this day</label>
-                <Input id="asOf" name="asOf" type="date" defaultValue={asOf} />
+                <DateInput id="asOf" name="asOf" defaultValue={asOf} />
               </div>
               <button className={buttonClass("secondary")}>Show</button>
             </div>

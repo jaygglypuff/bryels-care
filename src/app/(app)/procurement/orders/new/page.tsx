@@ -1,3 +1,5 @@
+import Decimal from "decimal.js";
+import { fmtMoney } from "@/lib/qty";
 import { requireContext } from "@/lib/auth/context";
 import { approvedMaterialsFor, convertibleRequestLines, lastPurchasePrices, poFormOptions, requestCoverHint } from "@/modules/procurement";
 import { Card, CardTitle, EmptyState, LinkButton, PageHeader } from "@/ui/core";
@@ -42,9 +44,11 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
   // ADR-131 (bugs B3/B6): say what the request really named, and what the approval covers.
   const namedChosen = !!chosen && named.includes(chosen.id);
   const namedOther = !!chosen && named.length > 0 && !namedChosen;
-  const approvedAmount = fromRequest?.length && fromRequest.every((l) => l.estimatedUnitAmount !== null) ? fromRequest.reduce((s, l) => s + Number(l.qty) * Number(l.estimatedUnitAmount), 0) : null;
+  // ADR-143 R6: summed with decimal.js (was floating point); the number for the wizard is display-only.
+  const approvedDec = fromRequest?.length && fromRequest.every((l) => l.estimatedUnitAmount !== null) ? fromRequest.reduce((s, l) => s.plus(new Decimal(l.qty).times(l.estimatedUnitAmount!)), new Decimal(0)) : null;
+  const approvedAmount = approvedDec ? approvedDec.toNumber() : null;
   // ADR-132 §12: the request's OKs carry over only when an order of that amount needs no more OKs than it had.
-  const hint = approvedAmount !== null && request ? await requestCoverHint(ctx, request, approvedAmount.toFixed(2)).catch(() => null) : null;
+  const hint = approvedAmount !== null && request ? await requestCoverHint(ctx, request, approvedDec!.toFixed(2)).catch(() => null) : null;
   const moreOks = !!hint && hint.requestSteps < hint.orderSteps;
   const neededBy = fromRequest?.map((l) => l.neededByDate).filter((d): d is string => !!d).sort()[0] ?? null;
   return (
@@ -74,8 +78,8 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
                 : approvedAmount !== null
                   ? prices
                     ? moreOks
-                      ? `The request was approved for up to ₱${approvedAmount.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, with ${hint!.requestSteps === 1 ? "1 OK" : `${hint!.requestSteps} OKs`}. An order this big needs ${hint!.orderSteps} OKs, so the order is sent for its OKs when you save it.`
-                      : `The request was approved for up to ₱${approvedAmount.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}. Up to that amount the order needs no second OK; above it, it does.`
+                      ? `The request was approved for up to ${fmtMoney(approvedDec)}, with ${hint!.requestSteps === 1 ? "1 OK" : `${hint!.requestSteps} OKs`}. An order this big needs ${hint!.orderSteps} OKs, so the order is sent for its OKs when you save it.`
+                      : `The request was approved for up to ${fmtMoney(approvedDec)}. Up to that amount the order needs no second OK; above it, it does.`
                     : "Up to the amount the request was approved for, the order needs no second OK."
                   : "The request had no price, so the order needs an OK of its own."}
             </Banner>

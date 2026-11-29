@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useActionState, useState } from "react";
 import type { ActionState } from "@/lib/errors";
 import { Field, Input, Select, Textarea } from "@/ui/core";
@@ -34,7 +35,7 @@ export function ServiceRecordForm({ equipmentId, idempotencyKey, today }: { equi
         </Field>
         {(kind === "calibration" || kind === "preventive_maintenance") && (
           <Field label="Next due date" htmlFor="nextDueDate" error={fe.nextDueDate} hint="Empty = service date + configured interval.">
-            <Input id="nextDueDate" name="nextDueDate" type="date" min={today} />
+            <DateInput id="nextDueDate" name="nextDueDate" min={today} />
           </Field>
         )}
         <Field label="Certificate / reference no. (optional)" htmlFor="referenceNumber" error={fe.referenceNumber}>

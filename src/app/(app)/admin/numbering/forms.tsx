@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useActionState } from "react";
 import type { ActionState } from "@/lib/errors";
 import { Field, Input, Select } from "@/ui/core";
@@ -41,7 +42,7 @@ export function NumberingVersionForm({ documentType, current, today }: { documen
             <Input id={p("width")} name="sequenceWidth" type="number" min={1} max={12} defaultValue={current.sequenceWidth} />
           </Field>
           <Field label="Starts on" htmlFor={p("from")} error={fe.effectiveFrom}>
-            <Input id={p("from")} name="effectiveFrom" type="date" min={today} defaultValue={today} required />
+            <DateInput id={p("from")} name="effectiveFrom" min={today} defaultValue={today} required />
           </Field>
         </div>
         <label className="flex min-h-[44px] items-center gap-2 text-[14px]">

@@ -145,7 +145,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
             </LinkButton>
           ) : undefined
         }
-        back={{ href: "/sales/shipments", label: "Deliveries" }}
+        back={{ href: "/sales/shipments", label: "Deliveries out" }}
         actions={
           <>
             <Help screen="sales.fulfilment" />
@@ -228,7 +228,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
                 <li key={l.id} className="flex items-start justify-between gap-3 py-2.5">
                   <div className="min-w-0 text-[14px]">
                     <p className="font-medium">
-                      {l.boxNumber ? <>Box <span className="font-mono">{l.boxNumber}</span></> : "Loose pieces"} {l.qualityStatus !== "released" && <StatusChip status={l.qualityStatus} />}
+                      {l.boxNumber ? <>Box <span className="font-mono">{l.boxNumber}</span></> : "Loose pieces"} {l.qualityStatus !== "released" && <StatusChip status={l.qualityStatus} kind="lot" />}
                       {l.isOverShipment ? <span className="ml-1 text-[12px] text-[var(--warn-fg)]">more than ordered</span> : null}
                     </p>
                     <p className="text-[13px] text-fg-2">
@@ -291,7 +291,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
           </div>
         </Card>
 
-        <MoreDetails title="What happened">
+        <MoreDetails title="History">
           {v.history.length === 0 ? (
             <p className="text-[13px] text-muted">Nothing recorded yet.</p>
           ) : (

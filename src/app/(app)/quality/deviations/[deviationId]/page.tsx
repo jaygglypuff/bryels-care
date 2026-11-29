@@ -198,7 +198,7 @@ export default async function DeviationPage({ params, searchParams }: { params: 
         )}
 
         <Card>
-          <CardTitle>What happened (history)</CardTitle>
+          <CardTitle>History</CardTitle>
           <Timeline rows={v.timeline} word={(s) => ({ open: "new", investigating: "QA looking into it", closed: "closed" })[s] ?? s} />
         </Card>
       </div>

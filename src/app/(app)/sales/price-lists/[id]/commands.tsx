@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useState } from "react";
 import { Button, Field, Input, Textarea } from "@/ui/core";
 import { ActionForm } from "@/ui/form";
@@ -37,7 +38,7 @@ export function NewVersionForm({ priceListId, today }: { priceListId: string; to
     <ActionForm action={newVersionAction} hidden={{ priceListId }} submit="Start new prices from these" variant="secondary" pending="Making the draft…">
       {(fe) => (
         <Field label="New prices start on" htmlFor="nv-from" error={fe.effectiveFrom ?? fe.form}>
-          <Input id="nv-from" name="effectiveFrom" type="date" min={today} defaultValue={today} required />
+          <DateInput id="nv-from" name="effectiveFrom" min={today} defaultValue={today} required />
         </Field>
       )}
     </ActionForm>

@@ -116,7 +116,7 @@ export const NAV: NavGroup[] = [
       { label: "Customer orders", href: "/sales", permission: "sales.sales_order.view" },
       { label: "Customers", href: "/sales/customers", permission: "masterdata.customer.view" },
       { label: "Price offers", href: "/sales/quotations", permission: "sales.quote.view" },
-      { label: "Deliveries", href: "/sales/shipments", permission: "sales.shipment.view" },
+      { label: "Deliveries out", href: "/sales/shipments", permission: "sales.shipment.view" },
       { label: "Customer returns", href: "/sales/returns", permission: "sales.customer_return.view" },
       { label: "Orders as a board", href: "/sales/board", permission: "sales.sales_order.view" },
       ...inSection("Packing and sending", [
@@ -185,7 +185,7 @@ export const NAV: NavGroup[] = [
       ]),
       ...inSection("Receiving", [
         { label: "Receive a delivery", href: "/inventory/receive", permission: "procurement.goods_receipt.create" },
-        { label: "Deliveries received", href: "/inventory/receipts", permission: "procurement.goods_receipt.view" },
+        { label: "Deliveries in", href: "/inventory/receipts", permission: "procurement.goods_receipt.view" },
         { label: "Put away", href: "/inventory/receive/put-away", permission: "inventory.movement.post" },
       ]),
       ...inSection("Stock", [

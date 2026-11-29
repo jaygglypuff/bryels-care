@@ -64,7 +64,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
           {awaiting.length ? "Make an invoice from a delivery above." : "Invoices are made from deliveries that went out to customers. When a delivery leaves, it shows here."}
         </EmptyState>
       ) : (
-        <PlainList label="Invoices">
+        <PlainList label="Invoices" head={{ title: "Customer", aside: "Amount" }}>
           {rows.map((r) => (
             <PlainRow
               key={r.id}

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
-import { fmtDate, fmtDateTime, fmtQty } from "@/lib/qty";
+import { fmtDate, fmtDateTime, fmtMoney, fmtQty } from "@/lib/qty";
 import { getInvoice, oneStepFor, taxCodeOptionsFor } from "@/modules/finance";
 import { customerEmailReady } from "@/modules/sales";
 import { invoiceGivenWords } from "@/lib/send-words";
@@ -58,7 +58,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   // UX audit round 2 part 2: the form for the next step sits inside the one "What to do next" box.
   const doNow = (
     <>
-        {canSubmit && oneStep !== null && <FinanceCommand entity="invoice" id={i.id} command="book" label="Save to the books" password variant="cta" hint={`Below ₱${oneStep.toLocaleString("en-PH")} you do it alone in one step (set by the owner). It gets its number and the customer's days to pay start. After this it cannot be changed: a mistake is fixed with a credit (money back).`} />}
+        {canSubmit && oneStep !== null && <FinanceCommand entity="invoice" id={i.id} command="book" label="Save to the books" password variant="cta" hint={`Below ${fmtMoney(String(oneStep), { whole: true })} you do it alone in one step (set by the owner). It gets its number and the customer's days to pay start. After this it cannot be changed: a mistake is fixed with a credit (money back).`} />}
         {canSubmit && oneStep === null && <FinanceCommand entity="invoice" id={i.id} command="submit" label="Send for approval" variant="cta" />}
         {canDecide && (
           <>

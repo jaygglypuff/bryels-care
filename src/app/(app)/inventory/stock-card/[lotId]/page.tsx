@@ -1,3 +1,4 @@
+import { DateInput } from "@/ui/date-input";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireContext } from "@/lib/auth/context";
@@ -90,11 +91,11 @@ export default async function StockCardPage({ params, searchParams }: { params: 
         {locationId && <input type="hidden" name="location" value={locationId} />}
         <div>
           <label htmlFor="from" className="text-[13px] font-medium">From</label>
-          <Input id="from" name="from" type="date" defaultValue={from} />
+          <DateInput id="from" name="from" defaultValue={from} />
         </div>
         <div>
           <label htmlFor="to" className="text-[13px] font-medium">To</label>
-          <Input id="to" name="to" type="date" defaultValue={to} />
+          <DateInput id="to" name="to" defaultValue={to} />
         </div>
         <button className={buttonClass("secondary") + " col-span-2 self-end sm:col-span-1"}>Show these dates</button>
       </form>

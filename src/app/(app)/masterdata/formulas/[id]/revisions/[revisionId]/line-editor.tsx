@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useActionState, useEffect, useState } from "react";
 import Decimal from "decimal.js";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
@@ -117,7 +118,7 @@ export function FormulaLineEditor({ init, materials, today }: { init: EditorInit
           <Input id="yield" inputMode="decimal" value={yieldPct} onChange={(e) => setYieldPct(e.target.value)} />
         </Field>
         <Field label="Use from (optional)" htmlFor="eff" error={fe.effectiveFrom} hint="The last person to say OK confirms the day.">
-          <Input id="eff" type="date" min={today} value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
+          <DateInput id="eff" min={today} value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} />
         </Field>
       </div>
       <Field label="What changed and why" htmlFor="chg" error={fe.changeSummary}>

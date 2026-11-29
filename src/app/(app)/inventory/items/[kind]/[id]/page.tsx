@@ -177,7 +177,7 @@ export default async function ItemPage({ params, searchParams }: { params: Promi
         </>
       )}
 
-      <Section id="history" title="What happened lately" hint="The last things that happened to this item.">
+      <Section id="history" title="History" hint="The last things that happened to this item.">
         {r.movements.length === 0 ? <Quiet>Nothing has happened to it yet.</Quiet> : <MovementList movements={r.movements} showLink={r.movements.length >= 10} />}
       </Section>
     </div>

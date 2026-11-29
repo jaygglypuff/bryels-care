@@ -46,7 +46,9 @@ describe("frame Help (UX re-audit C #9)", () => {
     // ADR-131: purchasing and finance screens have their own guides now; a screen without one gets the role guide.
     expect(guideKeyFor("/finance", ["finance"])).toBe("finance.money");
     expect(guideKeyFor("/procurement/orders/x", [])).toBe("procurement.buying");
-    expect(guideKeyFor("/admin/users", ["finance"])).toBe("role.site_manager");
+    // ADR-143 R12: finance and sales have their own role guides.
+    expect(guideKeyFor("/admin/users", ["finance"])).toBe("role.finance");
+    expect(guideKeyFor("/admin/users", ["procurement"])).toBe("role.site_manager");
     expect(guideKeyFor("/admin/users", [])).toBe("start.everyday_basics");
   });
   it("the shell shows one Help button on every screen (44 px on touch screens, ADR-136)", () => {

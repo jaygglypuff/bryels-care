@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useActionState, useRef, useState, type FormEvent } from "react";
 import { AlertTriangle, ChevronDown, Plus, Trash2 } from "lucide-react";
 import type { ActionState } from "@/lib/errors";
@@ -450,7 +451,7 @@ export function ReceiveForm({
                     </div>
                   ) : (
                     <Field label={mat?.expiryRequired === false ? "Expiry date (only if printed on it)" : "Expiry date"} htmlFor={id("exp")} error={err("expiresOn")} hint={mat?.expiryRequired === false ? "Packaging often has no expiry date: leave it empty. Never make one up." : mat?.shelfLifeDays && !l.expiryTouched ? `Filled in from the ${mat.shelfLifeDays}-day shelf life. Change it to the date on the label.` : "The date on the supplier's label."}>
-                      <Input id={id("exp")} type="date" value={l.expiresOn} onChange={(e) => update(l.key, { expiresOn: e.target.value, expiryTouched: true })} required={mat?.expiryRequired !== false} className="min-w-0" />
+                      <DateInput id={id("exp")} value={l.expiresOn} onChange={(e) => update(l.key, { expiresOn: e.target.value, expiryTouched: true })} required={mat?.expiryRequired !== false} className="min-w-0" />
                     </Field>
                   )}
                 </div>
@@ -502,10 +503,10 @@ export function ReceiveForm({
                       <Input id={id("brand")} autoComplete="off" value={l.brand ?? ""} placeholder={mat?.brand ?? ""} onChange={(e) => update(l.key, { brand: e.target.value })} />
                     </Field>
                     <Field label="Made on (optional)" htmlFor={id("mfg")} error={err("manufacturedOn")}>
-                      <Input id={id("mfg")} type="date" value={l.manufacturedOn} onChange={(e) => update(l.key, { manufacturedOn: e.target.value })} className="min-w-0" />
+                      <DateInput id={id("mfg")} value={l.manufacturedOn} onChange={(e) => update(l.key, { manufacturedOn: e.target.value })} className="min-w-0" />
                     </Field>
                     <Field label="Retest date (optional)" htmlFor={id("retest")} error={err("retestOn")}>
-                      <Input id={id("retest")} type="date" value={l.retestOn} onChange={(e) => update(l.key, { retestOn: e.target.value })} className="min-w-0" />
+                      <DateInput id={id("retest")} value={l.retestOn} onChange={(e) => update(l.key, { retestOn: e.target.value })} className="min-w-0" />
                     </Field>
                     <Field label="How many sacks, drums or boxes? (optional)" htmlFor={id("containers")} error={err("containerCount")}  hint="One label is printed for each.">
                       <Input id={id("containers")} inputMode="numeric" value={l.containerCount} onChange={(e) => update(l.key, { containerCount: e.target.value })} />

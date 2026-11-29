@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { Button, Field, Input, Textarea } from "@/ui/core";
 import { FormMessage } from "@/ui/form";
 import { MoreDetails } from "@/ui/guide";
@@ -13,7 +14,7 @@ export function EditLotForm({ lotId, v }: { lotId: string; v: { manufacturedOn: 
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Expiry date" htmlFor="expiresOn" error={fe.expiresOn}>
-          <Input id="expiresOn" name="expiresOn" type="date" defaultValue={v.expiresOn ?? ""} />
+          <DateInput id="expiresOn" name="expiresOn" defaultValue={v.expiresOn ?? ""} />
         </Field>
         <Field label="Supplier's code on the sack" htmlFor="supplierLotNumber" hint="From the supplier's label (leave empty if it has none).">
           <Input id="supplierLotNumber" name="supplierLotNumber" maxLength={100} defaultValue={v.supplierLotNumber ?? ""} />
@@ -21,7 +22,7 @@ export function EditLotForm({ lotId, v }: { lotId: string; v: { manufacturedOn: 
       </div>
       <MoreDetails open={!!fe.manufacturedOn || !!fe.brand}>
         <Field label="Made on" htmlFor="manufacturedOn" error={fe.manufacturedOn}>
-          <Input id="manufacturedOn" name="manufacturedOn" type="date" defaultValue={v.manufacturedOn ?? ""} />
+          <DateInput id="manufacturedOn" name="manufacturedOn" defaultValue={v.manufacturedOn ?? ""} />
         </Field>
         {v.isMaterial && (
           <Field label="Brand" htmlFor="brand" error={fe.brand}>

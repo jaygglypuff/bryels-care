@@ -75,7 +75,7 @@ describe("office roles (C report)", () => {
 
   it("purchasing: Home, Buying, Suppliers; purchasing appears once", () => {
     expect(areas("procurement")).toEqual(["Home", "Buying", "Suppliers"]);
-    expect(tabsOf("procurement", "Buying")).toEqual(["What to buy", "Requests to buy", "Purchase orders", "Deliveries coming", "Deliveries received"]);
+    expect(tabsOf("procurement", "Buying")).toEqual(["What to buy", "Requests to buy", "Purchase orders", "Deliveries coming", "Deliveries in"]);
     expect(hrefsOf("procurement").filter((h) => h === "/procurement/orders").length).toBe(1);
   });
 

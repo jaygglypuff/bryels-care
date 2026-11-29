@@ -40,7 +40,7 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
           When a supplier sends a bill, type it in with “Enter a supplier bill”. Questions? Ask finance.
         </EmptyState>
       ) : (
-        <PlainList label="Supplier bills">
+        <PlainList label="Supplier bills" head={{ title: "Supplier", aside: "Amount" }}>
           {rows.map((r) => (
             <PlainRow
               key={r.id}

@@ -193,7 +193,7 @@ export default async function ChangePage({ params, searchParams }: { params: Pro
 
 
         <Card>
-          <CardTitle>What happened</CardTitle>
+          <CardTitle>History</CardTitle>
           <Timeline rows={v.timeline} word={(s) => ({ draft: "being written", submitted: "waiting for approval", approved: "approved", rejected: "not approved", implemented: "change made", closed: "done", cancelled: "cancelled" })[s] ?? s} />
         </Card>
       </div>

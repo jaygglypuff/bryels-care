@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useActionState, useContext, type ReactNode } from "react";
 import type { ActionState } from "@/lib/errors";
+import { DateInput } from "@/ui/date-input";
 import { Field, Input, LinkButton, Select, Textarea, cx } from "@/ui/core";
 import { FormMessage, SubmitButton } from "@/ui/form";
 
@@ -82,6 +83,9 @@ export function TextField({
   const error = useErr(name);
   return (
     <Field label={label} htmlFor={`f-${name}`} error={error} hint={hint}>
+      {type === "date" ? (
+        <DateInput id={`f-${name}`} name={name} defaultValue={defaultValue ?? ""} readOnly={readOnly} aria-invalid={!!error} />
+      ) : (
       <Input
         id={`f-${name}`}
         name={name}
@@ -94,6 +98,7 @@ export function TextField({
         aria-invalid={!!error}
         className={cx(mono && "font-mono", readOnly && "bg-surface-2 text-muted")}
       />
+      )}
     </Field>
   );
 }

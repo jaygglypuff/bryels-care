@@ -235,7 +235,7 @@ export default async function LotPage({ params, searchParams }: { params: Promis
       <LotMigrationSection ctx={ctx} lotId={lot.id} />
 
       <section id="movements" className="space-y-2">
-        <h2 className="text-[16px] font-semibold">What happened to it</h2>
+        <h2 className="text-[16px] font-semibold">History</h2>
         <MovementList
           showItem={false}
           label="Stock changes of this lot"

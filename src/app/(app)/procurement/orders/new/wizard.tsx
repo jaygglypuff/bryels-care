@@ -1,7 +1,9 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import Decimal from "decimal.js";
 import { useEffect, useState } from "react";
 import { Check, Plus, Trash2 } from "lucide-react";
+import { fmtMoney } from "@/lib/qty";
 import { fmtFriendly, toBaseQty, unitChoices } from "@/lib/units";
 import { belowMinimum, startingOrderQty } from "@/lib/po-amount";
 import { suggestArrival, isSunday } from "@/lib/arrive-date";
@@ -48,7 +50,7 @@ export function WizardSteps({ current }: { current: 1 | 2 | 3 | 4 }) {
   );
 }
 
-const peso = (d: Decimal) => "₱" + d.toNumber().toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const peso = (d: Decimal) => fmtMoney(d); // ADR-143 R6
 const niceDate = (iso: string) => new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const isPrice = (v: string) => /^\d+(\.\d{1,4})?$/.test(v.trim());
 
@@ -319,7 +321,7 @@ export function NewOrderWizard({
                   : `Suggested: ${niceDate(suggestion.date)} (never today or a Sunday).`
             }
           >
-            <Input id="arrive" type="date" min={today} value={arriveOn} onChange={(e) => setArrive(e.target.value || null)} />
+            <DateInput id="arrive" min={today} value={arriveOn} onChange={(e) => setArrive(e.target.value || null)} />
           </Field>
           <p className="mt-1 text-[14px] text-fg-2" aria-live="polite">
             {niceDate(arriveOn)}

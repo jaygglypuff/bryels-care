@@ -419,7 +419,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
                         <p className="text-[13px] text-fg-2">
                           Expires {fmtDate(a.expiresOn)}
                           {left !== null ? ` (${left} days left)` : ""}{" "}
-                          {status !== "shipped" && a.qualityStatus !== "released" && <StatusChip status={a.qualityStatus} />}
+                          {status !== "shipped" && a.qualityStatus !== "released" && <StatusChip status={a.qualityStatus} kind="lot" />}
                         </p>
                         <p className="text-[13px] text-fg-2">
                           <LineName name={a.productName} code={a.sku} /> · lot <span className="font-mono text-[12px]">{a.lotNumber}</span>
@@ -481,7 +481,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
             </div>
           </Panel>
 
-          <Panel title="What happened">
+          <Panel title="History">
             <ol className="flex flex-col gap-2 text-[13px]" data-testid="order-history">
               {[...orderHistory(transitions, { at: order.createdAt, byName: data.createdByName }), ...data.lineChanges.map((c) => ({ key: c.id, label: c.label, at: new Date(c.at), who: c.who, reason: c.reason }))].sort((a, b) => a.at.getTime() - b.at.getTime()).map((h) => (
                 <li key={h.key} className="flex flex-col border-l-2 border-line pl-3">

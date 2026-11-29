@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useState } from "react";
 import { Button, Field, Input, Select, Textarea } from "@/ui/core";
 import { ActionForm } from "@/ui/form";
@@ -267,7 +268,7 @@ export function RequirementForm({ customerId, products, artwork, today }: { cust
               </Field>
             )}
             <Field label="Starts on" htmlFor="r-from" error={fe.effectiveFrom}>
-              <Input id="r-from" name="effectiveFrom" type="date" defaultValue={today} required />
+              <DateInput id="r-from" name="effectiveFrom" defaultValue={today} required />
             </Field>
             <div className="sm:col-span-2">
               <MoreDetails open={!!fe.changeSummary}>

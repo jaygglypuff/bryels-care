@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useMemo, useState, type ReactNode } from "react";
 import { D, fmtQty } from "@/lib/qty";
 import { Field, Input, Select, Textarea } from "@/ui/core";
@@ -84,10 +85,10 @@ export function ProductionOrderForm({ formulas, lines, today, prefill, initialPr
               <Input id="quantityUnits" name="quantityUnits" inputMode="numeric" pattern="[0-9]*" value={pieces} onChange={(e) => setPieces(e.target.value.replace(/[^0-9]/g, ""))} placeholder={per ? `e.g. ${per}` : ""} />
             </Field>
             <Field label="Needed by" htmlFor="neededBy" error={fe.neededBy} hint="Optional. The order shows Late after this day.">
-              <Input id="neededBy" name="neededBy" type="date" defaultValue={prefill?.neededBy ?? ""} />
+              <DateInput id="neededBy" name="neededBy" defaultValue={prefill?.neededBy ?? ""} />
             </Field>
             <Field label="Start date" htmlFor="plannedStart" error={fe.plannedStart}>
-              <Input id="plannedStart" name="plannedStart" type="date" defaultValue={today} required />
+              <DateInput id="plannedStart" name="plannedStart" defaultValue={today} required />
             </Field>
             {!prefill && (
               <Field label="Made for" htmlFor="madeFor" error={fe.madeFor} hint="No customer order: what is it for? Optional.">
@@ -124,7 +125,7 @@ export function ProductionOrderForm({ formulas, lines, today, prefill, initialPr
               <Input id="batchCount" name="batchCount" inputMode="numeric" defaultValue="" />
             </Field>
             <Field label="Finish by" htmlFor="plannedEnd" error={fe.plannedEnd} hint="Empty = same day as the start.">
-              <Input id="plannedEnd" name="plannedEnd" type="date" />
+              <DateInput id="plannedEnd" name="plannedEnd" />
             </Field>
             <Field label="Production line" htmlFor="productionLineId" error={fe.productionLineId}>
               <Select id="productionLineId" name="productionLineId" defaultValue="">
@@ -263,7 +264,7 @@ export function DailyLogForm({ workOrderId, defectTypes, batches, today, initial
           </details>
           <MoreDetails>
             <Field label="Day" htmlFor={`${p}logDate`} error={fe.logDate}>
-              <Input id={`${p}logDate`} name="logDate" type="date" max={today} defaultValue={initial?.logDate ?? today} />
+              <DateInput id={`${p}logDate`} name="logDate" max={today} defaultValue={initial?.logDate ?? today} />
             </Field>
             <Field label="Shift (optional)" htmlFor={`${p}shift`} error={fe.shift}>
               <Input id={`${p}shift`} name="shift" maxLength={40} defaultValue={initial?.shift ?? ""} placeholder="Morning" />

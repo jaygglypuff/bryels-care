@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { Field, Input, Select } from "@/ui/core";
 import { ActionForm } from "@/ui/form";
 import { confirmPolicyAction, dryRunAction, executePurgeAction, placeHoldAction, releaseHoldAction, savePolicyAction, signOffDrillAction } from "./actions";
@@ -57,7 +58,7 @@ export function PolicyEditForm(p: PolicyFormProps) {
               </Select>
             </Field>
             <Field label="Effective from" htmlFor={id("from")}>
-              <Input id={id("from")} name="effectiveFrom" type="date" defaultValue={p.today} required />
+              <DateInput id={id("from")} name="effectiveFrom" defaultValue={p.today} required />
             </Field>
           </div>
           <Field label="Source of the new value" htmlFor={id("reason")} error={fe.reason} hint="Name the reviewer's memo or decision; the change is unconfirmed until confirmed.">

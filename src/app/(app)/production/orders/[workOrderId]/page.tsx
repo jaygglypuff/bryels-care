@@ -536,7 +536,7 @@ export default async function ProductionOrderPage({ params, searchParams }: { pa
             )}
             {history.length > 0 && (
               <details className="mt-3" data-testid="order-history">
-                <summary className="min-h-[44px] cursor-pointer py-2.5 text-[14px] font-medium">What happened to this order</summary>
+                <summary className="min-h-[44px] cursor-pointer py-2.5 text-[14px] font-medium">History</summary>
                 <ol className="mt-2 flex max-h-[360px] flex-col gap-2 overflow-y-auto text-[13px]">
                   {history.map((h, i) => (
                     <li key={i} className="border-l-2 border-line pl-3">

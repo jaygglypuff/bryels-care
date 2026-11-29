@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button, Field, Input, Select, Textarea } from "@/ui/core";
@@ -84,7 +85,7 @@ export function RequestForm({ materials, suppliers, prices, neededBy, today, pre
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Needed by" htmlFor="neededByDate" error={fe.neededByDate} hint="Suggested: one week from today. Change it if you need it sooner.">
-              <Input id="neededByDate" type="date" name="neededByDate" min={today} defaultValue={neededBy} />
+              <DateInput id="neededByDate" name="neededByDate" min={today} defaultValue={neededBy} />
             </Field>
             <Field label="Why do we need it?" htmlFor="justification" error={fe.justification}>
               <Textarea id="justification" name="justification" rows={2} placeholder="For example: soap batch next week" defaultValue={prefill?.why ?? ""} />

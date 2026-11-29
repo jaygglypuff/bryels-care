@@ -50,7 +50,7 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
           {canCreate ? "Tap New price offer, choose the customer and the products; the usual prices fill in." : "The sales team makes price offers. Ask them if one is missing."}
         </EmptyState>
       ) : (
-        <PlainList label="Price offers">
+        <PlainList label="Price offers" head={{ title: "Customer", aside: "Amount" }}>
           {rows.map((q) => (
             <PlainRow
               key={q.id}

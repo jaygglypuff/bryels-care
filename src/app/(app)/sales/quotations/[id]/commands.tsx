@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useState } from "react";
 import { Button, Field, Input, Textarea } from "@/ui/core";
 import { ActionForm } from "@/ui/form";
@@ -38,7 +39,7 @@ export function ConvertQuoteForm({ quoteId, today }: { quoteId: string; today: s
       {(fe) => (
         <div className="grid grid-cols-1 gap-3">
           <Field label="Deliver by" htmlFor="cv-date" error={fe.requestedDeliveryOn ?? fe.form}>
-            <Input id="cv-date" name="requestedDeliveryOn" type="date" min={today} required />
+            <DateInput id="cv-date" name="requestedDeliveryOn" min={today} required />
           </Field>
           <Field label="Customer's order no. (optional)" htmlFor="cv-po" error={fe.customerPoNumber}>
             <Input id="cv-po" name="customerPoNumber" maxLength={60} />

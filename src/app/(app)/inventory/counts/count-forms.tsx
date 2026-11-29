@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useEffect, useState } from "react";
 import { fmtFriendly } from "@/lib/units";
 import { Button, Field, Input, Select, Textarea } from "@/ui/core";
@@ -52,7 +53,7 @@ export function PlanCountForm({ locations, counters, kinds }: { locations: { id:
           </Select>
         </Field>
         <Field label="Day of the count" htmlFor="scheduledFor" error={fe.scheduledFor} hint="Empty: today.">
-          <Input id="scheduledFor" name="scheduledFor" type="date" />
+          <DateInput id="scheduledFor" name="scheduledFor" />
         </Field>
         <label className="flex min-h-[44px] items-center gap-2 text-[14px]">
           <input type="checkbox" name="isBlind" defaultChecked className="size-5 accent-[var(--primary)]" /> Counters do not see how much should be there (better counts)

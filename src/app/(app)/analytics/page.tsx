@@ -4,7 +4,7 @@ import { ArrowRight, Boxes, Factory, PhilippinePeso } from "lucide-react";
 import type { ReactNode } from "react";
 import { requireContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
-import { fmtQty } from "@/lib/qty";
+import { fmtMoney, fmtQty } from "@/lib/qty";
 import { type KpiTile, getKpiTile, getTopProducts, listStockAlerts, listWeekBatches, stockAlertCounts } from "@/modules/analytics";
 import { Card, EmptyState, PageHeader, cx } from "@/ui/core";
 import { MoreDetails, PageIntro } from "@/ui/guide";
@@ -18,7 +18,7 @@ export const metadata = { title: "Reports" };
 /** Four weeks of sales; the chart groups the days into four weeks so it reads on a phone. */
 const DAYS = 28;
 
-const peso = (v: string) => `₱${new Decimal(v).toDecimalPlaces(0).toNumber().toLocaleString("en-PH")}`;
+const peso = (v: string) => fmtMoney(v, { whole: true }); // ADR-143 R6
 const dayLabel = (date: string) => new Date(date + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 /**

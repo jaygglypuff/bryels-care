@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useState } from "react";
 import { fmtDate, fmtMoney } from "@/lib/qty";
 import { Card, CardTitle, Field, Input, Select, Textarea } from "@/ui/core";
@@ -47,7 +48,7 @@ export function PaymentForm({ parties, open, methods, today, initial, prefill = 
                 <Input id="p-amount" name="amount" inputMode="decimal" required placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} />
               </Field>
               <Field label="When the money moved" htmlFor="p-date" error={fe.paidOn}>
-                <Input id="p-date" name="paidOn" type="date" max={today} defaultValue={today} required />
+                <DateInput id="p-date" name="paidOn" max={today} defaultValue={today} required />
               </Field>
               <Field label="How" htmlFor="p-method" error={fe.method}>
                 <Select id="p-method" name="method" defaultValue="bank_transfer">

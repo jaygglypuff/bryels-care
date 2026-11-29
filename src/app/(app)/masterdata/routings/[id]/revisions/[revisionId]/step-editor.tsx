@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import { useActionState, useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import type { ActionState } from "@/lib/errors";
@@ -153,7 +154,7 @@ export function RoutingStepEditor({
       <input type="hidden" name="payload" value={payload} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Use from (optional)" htmlFor="r-eff" error={fe.effectiveFrom} hint="The last person to say OK confirms the day.">
-          <Input id="r-eff" type="date" min={today} value={eff} onChange={(e) => setEff(e.target.value)} />
+          <DateInput id="r-eff" min={today} value={eff} onChange={(e) => setEff(e.target.value)} />
         </Field>
         <Field label="What changed and why" htmlFor="r-chg" error={fe.changeSummary}>
           <Input id="r-chg" value={chg} onChange={(e) => setChg(e.target.value)} />

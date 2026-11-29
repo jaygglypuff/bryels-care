@@ -34,7 +34,7 @@ export default async function CreditNotesPage({ searchParams }: { searchParams: 
           Open a sent invoice and choose ⋯ More → “Give a credit (money back)”.
         </EmptyState>
       ) : (
-        <PlainList label="Credits (money back)">
+        <PlainList label="Credits (money back)" head={{ title: "Customer", aside: "Amount" }}>
           {rows.map((r) => (
             <PlainRow
               key={r.id}
