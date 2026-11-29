@@ -163,12 +163,15 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
                   items={[
                     ["Most they may owe", <Money key="l" value={d.credit.limit} />],
                     ["Days to pay", d.credit.paymentTermsDays != null ? `${d.credit.paymentTermsDays} days` : "—"],
-                    ["Open orders worth", <Money key="e" value={d.credit.exposure} />],
+                    // QA round 6 S-01: what they owe us in two plain parts; paid invoices count nothing.
+                    ["Orders not billed yet", <Money key="n" value={d.credit.notBilled} />],
+                    ["Invoices still to pay", <Money key="i" value={d.credit.invoicesToPay} />],
+                    ["Together", <Money key="e" value={d.credit.exposure} />],
                     ["Still allowed", <Money key="a" value={d.credit.available} />],
                     ["Tax number", c.taxIdentifier ?? "—"],
                   ]}
                 />
-                <p className="mt-2 text-[12px] text-muted">Open orders count from confirmed up to billed. Unpaid invoices are not counted yet.</p>
+                <p className="mt-2 text-[12px] text-muted">The credit check adds orders from confirmed until they are billed, and what is still to pay on their invoices. Paid invoices do not count.</p>
                 {ctx.can("finance.credit_terms.approve") && <CreditTermsForm c={c} />}
               </>
             ) : (

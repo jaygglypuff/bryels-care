@@ -638,6 +638,27 @@ export async function customerStatement(ctx: AuthContext, customerId: string, op
   };
 }
 
+/**
+ * QA round 6 S-01 (ADR-140): the customer's invoices for the sales credit check (registered as the sales module's
+ * `CustomerReceivablesSource` in src/modules/wiring.ts). Every site of the organization, like the order part of the
+ * check. Billed per order = the total of every live invoice (not cancelled or voided); still to pay = the open amount
+ * of invoices in the books plus the total of invoices on their way to the books.
+ */
+export async function customerReceivables(q: DbOrTx, organizationId: string, customerId: string) {
+  const rows = await q
+    .select({ orderId: invoices.salesOrderId, status: invoices.status, total: invoices.totalAmount, paid: invoices.paidAmount, credited: invoices.creditedAmount })
+    .from(invoices)
+    .where(and(eq(invoices.organizationId, organizationId), eq(invoices.customerId, customerId), notInArray(invoices.status, ["cancelled", "voided"])));
+  const billedByOrder = new Map<string, Decimal>();
+  let stillToPay = D(0);
+  for (const r of rows) {
+    billedByOrder.set(r.orderId, (billedByOrder.get(r.orderId) ?? D(0)).plus(r.total));
+    if ((OPEN_INVOICE_STATUSES as readonly string[]).includes(r.status)) stillToPay = stillToPay.plus(Decimal.max(D(r.total).minus(r.paid).minus(r.credited), 0));
+    else if (["draft", "submitted", "approved"].includes(r.status)) stillToPay = stillToPay.plus(r.total);
+  }
+  return { billedByOrder, stillToPay };
+}
+
 /** Customers with posted invoices in the caller's sites (statement picker). */
 export async function statementCustomers(ctx: AuthContext) {
   ctx.require("finance.invoice.view");

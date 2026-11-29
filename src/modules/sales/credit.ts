@@ -23,17 +23,49 @@ import { isUuid, money, salesTaxRatePct } from "./crm-support";
 /** Order states whose value counts as credit exposure. */
 export const EXPOSURE_STATUSES = ["confirmed", "allocated", "picking", "packed", "partially_shipped", "shipped", "invoiced"] as const;
 
-/** Sum of line values × (1 + tax rate) of the customer's exposure orders, excluding one order. */
-export async function creditExposure(q: DbOrTx, organizationId: string, customerId: string, excludeOrderId?: string | null): Promise<Decimal> {
+/**
+ * QA round 6 S-01 (ADR-140, A-QA6-SAL-01): what the customer's invoices add to the credit check, from finance
+ * (registered in src/modules/wiring.ts; sales does not read finance's tables). `billedByOrder`: the total of every
+ * live invoice (not cancelled or voided) per order; `stillToPay`: what is still to pay on invoices in the books
+ * (sent, part paid) plus the total of invoices on their way to the books (draft, sent for approval, approved).
+ */
+export type CustomerReceivables = { billedByOrder: Map<string, Decimal>; stillToPay: Decimal };
+export type CustomerReceivablesSource = (q: DbOrTx, organizationId: string, customerId: string) => Promise<CustomerReceivables>;
+const RECEIVABLES_KEY = "__bc_customer_receivables_source__";
+export function registerCustomerReceivablesSource(fn: CustomerReceivablesSource) {
+  (globalThis as unknown as Record<string, CustomerReceivablesSource>)[RECEIVABLES_KEY] = fn;
+}
+
+/** The two parts of what a customer owes us for the credit check (tax included). */
+export async function creditExposureParts(q: DbOrTx, organizationId: string, customerId: string, excludeOrderId?: string | null): Promise<{ notBilled: Decimal; invoicesToPay: Decimal; total: Decimal }> {
   const where = [eq(salesOrders.organizationId, organizationId), eq(salesOrders.customerId, customerId), inArray(salesOrders.status, [...EXPOSURE_STATUSES])];
   if (excludeOrderId) where.push(ne(salesOrders.id, excludeOrderId));
-  const [r] = await q
-    .select({ v: sql<string>`coalesce(sum(${salesOrderLines.qtyUnits} * ${salesOrderLines.unitPrice}), 0)::text` })
+  const rows = await q
+    .select({ orderId: salesOrders.id, v: sql<string>`coalesce(sum(${salesOrderLines.qtyUnits} * ${salesOrderLines.unitPrice}), 0)::text` })
     .from(salesOrderLines)
     .innerJoin(salesOrders, eq(salesOrders.id, salesOrderLines.salesOrderId))
-    .where(and(...where));
+    .where(and(...where))
+    .groupBy(salesOrders.id);
   const rate = await salesTaxRatePct(q, organizationId);
-  return new Decimal(r?.v ?? 0).times(new Decimal(100).plus(rate)).div(100);
+  const fn = (globalThis as unknown as Record<string, CustomerReceivablesSource | undefined>)[RECEIVABLES_KEY];
+  const rec = fn ? await fn(q, organizationId, customerId) : null;
+  let notBilled = new Decimal(0);
+  for (const r of rows) {
+    const value = new Decimal(r.v).times(new Decimal(100).plus(rate)).div(100);
+    // A billed order is counted through its invoices, never twice; a part-billed order counts its unbilled rest.
+    notBilled = notBilled.plus(rec ? Decimal.max(value.minus(rec.billedByOrder.get(r.orderId) ?? 0), 0) : value);
+  }
+  const invoicesToPay = rec?.stillToPay ?? new Decimal(0);
+  return { notBilled, invoicesToPay, total: notBilled.plus(invoicesToPay) };
+}
+
+/**
+ * What the customer owes us for the credit check: the value not billed yet of their open orders plus what is still
+ * to pay on their invoices (S-01). Before ADR-140 it was the value of every order from confirmed to billed, so a paid
+ * order (orders stay "billed") kept using the limit and an unpaid invoice counted only through its order.
+ */
+export async function creditExposure(q: DbOrTx, organizationId: string, customerId: string, excludeOrderId?: string | null): Promise<Decimal> {
+  return (await creditExposureParts(q, organizationId, customerId, excludeOrderId)).total;
 }
 
 export type CreditOutcome = {
@@ -77,8 +109,11 @@ export async function creditSummary(ctx: AuthContext, customerId: string) {
   if (!isUuid(customerId)) throw new DomainError("not_found", "Customer not found.");
   const [c] = await db.select().from(customers).where(and(eq(customers.id, customerId), eq(customers.organizationId, ctx.organizationId))).limit(1);
   if (!c) throw new DomainError("not_found", "Customer not found.");
-  const exposure = await creditExposure(db, ctx.organizationId, c.id);
+  const parts = await creditExposureParts(db, ctx.organizationId, c.id);
+  const exposure = parts.total;
   return {
+    notBilled: money(parts.notBilled),
+    invoicesToPay: money(parts.invoicesToPay),
     limit: c.creditLimitAmount === null ? null : money(c.creditLimitAmount),
     paymentTermsDays: c.paymentTermsDays,
     exposure: money(exposure),
