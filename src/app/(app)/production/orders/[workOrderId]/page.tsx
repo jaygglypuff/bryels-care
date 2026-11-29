@@ -15,7 +15,7 @@ import { Banner, Chip } from "@/ui/status";
 import { Help } from "@/ui/help/help";
 import { WhoCanHelp } from "@/ui/who-can-help";
 import { Forbidden } from "../../../forbidden";
-import { AssignForm, ApproveButton, CancelOrderForm, DailyLogForm, PlanBatchButton, SetAsideAgainButton } from "../forms";
+import { AssignForm, ApproveButton, CancelOrderForm, EndEarlyForm, DailyLogForm, PlanBatchButton, SetAsideAgainButton } from "../forms";
 import { WorkOrderForm } from "../../work-orders/wo-form";
 import { ActionButton, DefectTables, NeededBy, OrderStatusChip, OrderWarning } from "../parts";
 import { Hourglass } from "lucide-react";
@@ -255,6 +255,14 @@ export default async function ProductionOrderPage({ params, searchParams }: { pa
           </ScrollHere>
         </div>
       )}
+      {v.endedEarly && (
+        <div className="mb-4" data-testid="ended-early">
+          <Banner tone="neu" title={`Ended with ${v.endedEarly.made} of ${v.endedEarly.planned} batches made`}>
+            {v.endedEarly.reason}
+            {v.endedEarly.byName ? ` — ${v.endedEarly.byName}${v.endedEarly.at ? `, ${fmtDateTime(v.endedEarly.at)}` : ""}` : ""}
+          </Banner>
+        </div>
+      )}
       {v.status === "cancelled" ? (
         <div className="mb-4">
           <Banner tone="neu" title="Cancelled">{wo.cancelReason}</Banner>
@@ -422,6 +430,18 @@ export default async function ProductionOrderPage({ params, searchParams }: { pa
             <div className="rounded-[8px] bg-surface p-5 border border-line">
               <AssignForm workOrderId={wo.id} current={v.assignee?.id ?? null} people={people} />
             </div>
+          )}
+          {v.canEndEarly && (
+            // QA6 P-05 (ADR-141): an order being made whose other batches will not be made.
+            <details className="rounded-[8px] bg-surface p-5 border border-line" data-testid="end-early">
+              <summary className="min-h-[44px] cursor-pointer py-2.5 text-[14px] font-medium">End the order with what was made</summary>
+              <p className="mt-1 text-[14px] text-fg-2">
+                Use this when the other {v.notStartedCount === 1 ? "batch" : `${v.notStartedCount} batches`} will not be made, for example the customer took fewer.
+              </p>
+              <div className="mt-2">
+                <EndEarlyForm workOrderId={wo.id} dropped={v.notStartedCount} />
+              </div>
+            </details>
           )}
           {v.canCancel && (
             <details className="rounded-[8px] bg-surface p-5 border border-line">

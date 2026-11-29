@@ -1,0 +1,5 @@
+ALTER TABLE "work_orders" ADD COLUMN "ended_early_reason" text;--> statement-breakpoint
+ALTER TABLE "work_orders" ADD COLUMN "ended_early_by" uuid;--> statement-breakpoint
+ALTER TABLE "work_orders" ADD COLUMN "ended_early_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "work_orders" ADD CONSTRAINT "work_orders_ended_early_by_users_id_fk" FOREIGN KEY ("ended_early_by") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "work_orders" ADD CONSTRAINT "ck_work_orders_ended_early" CHECK ("work_orders"."ended_early_reason" is null or (length(trim("work_orders"."ended_early_reason")) >= 5 and "work_orders"."ended_early_by" is not null and "work_orders"."ended_early_at" is not null and "work_orders"."status" in ('completed','closed')));

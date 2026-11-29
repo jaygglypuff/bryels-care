@@ -469,7 +469,76 @@ export async function cancelWorkOrder(ctx: AuthContext, workOrderId: string, rea
   });
 }
 
-const STARTED: readonly string[] = ["in_process", "awaiting_qc", "quarantined", "released", "rework_approved", "closed"];
+/**
+ * QA6 P-05 (ADR-141): "End the order with what was made". An order in progress whose other batches will not be made
+ * (no materials, the customer took fewer) used to stay In progress forever: Cancel refuses once a batch started. The
+ * site manager (production.work_order.void at the site) ends it with a reason: batches not started are dropped
+ * (planned → rejected, as Cancel does), what is still set aside for the order or those batches goes back, and the
+ * order moves in_progress → completed through the state machine with the reason, who and when. Batches being made
+ * (materials at the making area, or started and not finished) must be finished first. Idempotent with a key.
+ */
+export async function endWorkOrderEarly(ctx: AuthContext, workOrderId: string, input: { reason: string; idempotencyKey?: string | null }) {
+  ctx.require("production.work_order.void");
+  const why = input.reason?.trim() ?? "";
+  if (why.length < 5) throw new DomainError("validation", "Say why the order ends now (at least 5 characters).", { field: "reason", fieldErrors: { reason: "Say why (at least 5 characters)." } });
+  if (why.length > 500) throw new DomainError("validation", "Use at most 500 characters.", { field: "reason", fieldErrors: { reason: "Use at most 500 characters." } });
+  return db.transaction(async (tx) => {
+    const wo = await lockWorkOrder(tx, ctx, workOrderId);
+    if (!ctx.canAt("production.work_order.void", wo.siteId)) throw new DomainError("forbidden", "You cannot end production orders at this site.");
+    const { result } = await idempotent(tx, ctx, input.idempotencyKey, "production.work_order.end_early", async () => {
+      if (wo.status !== "in_progress") {
+        throw new DomainError(
+          "state",
+          ["draft", "planned", "released"].includes(wo.status)
+            ? `Production order ${wo.workOrderNumber} has no batch made yet. Cancel it instead.`
+            : `Production order ${wo.workOrderNumber} is ${WORK_ORDER_STATUS_WORDS[wo.status as WorkOrderStatus] ?? wo.status}; only an order being made can end early.`,
+          { machine: "work_order", from: wo.status, to: "completed" },
+        );
+      }
+      const bs = await tx.select().from(batches).where(eq(batches.workOrderId, wo.id)).for("update");
+      const busy = bs.filter((b) => b.status === "materials_staged" || b.status === "in_process");
+      if (busy.length) {
+        const b = busy[0];
+        throw new DomainError(
+          "state",
+          b.status === "in_process"
+            ? `Batch ${b.batchNumber} is being made. Finish it first, then end the order.`
+            : `The materials of batch ${b.batchNumber} are at the making area. Make the batch first, then end the order.`,
+          { batchNumber: b.batchNumber },
+        );
+      }
+      const made = bs.filter((b) => b.startedAt !== null);
+      if (!made.length) throw new DomainError("state", `No batch of production order ${wo.workOrderNumber} was made. Cancel it instead.`);
+      const dropped = bs.filter((b) => b.status === "planned" || b.status === "draft");
+      for (const b of dropped) {
+        await transitionBatch(tx, ctx, b, "rejected", { reason: `Production order ${wo.workOrderNumber} ended with what was made: ${why}` });
+        await endReservationsForDemand(tx, ctx, "batch", b.id, "cancelled", `Production order ${wo.workOrderNumber} ended early: ${why}`);
+        await audit(tx, ctx, { action: "production.batch.abandoned", entityType: "batch", entityId: b.id, entityNumber: b.batchNumber, siteId: b.siteId, reason: why, before: { status: b.status }, after: { status: "rejected" } });
+      }
+      const ended = await endReservationsForDemand(tx, ctx, "work_order", wo.id, "cancelled", `Production order ${wo.workOrderNumber} ended early: ${why}`);
+      const now = new Date();
+      await transitionWorkOrder(tx, ctx, wo, "completed", { reason: why, set: { endedEarlyReason: why, endedEarlyBy: ctx.userId, endedEarlyAt: now } });
+      await audit(tx, ctx, {
+        action: "production.work_order.ended_early",
+        entityType: "work_order",
+        entityId: wo.id,
+        entityNumber: wo.workOrderNumber,
+        siteId: wo.siteId,
+        reason: why,
+        before: { status: "in_progress", batchCount: wo.batchCount },
+        after: { status: "completed", batchesMade: made.length, batchesDropped: dropped.map((b) => b.batchNumber), reservationsEnded: ended },
+      });
+      // Every batch already closed: the order closes now (the usual rule).
+      await syncWorkOrderProgress(tx, ctx, wo.id);
+      return { workOrderNumber: wo.workOrderNumber, batchesMade: made.length, batchCount: wo.batchCount, batchesDropped: dropped.map((b) => b.batchNumber), reservationsEnded: ended };
+    });
+    return result;
+  });
+}
+
+const WORK_ORDER_STATUS_WORDS: Partial<Record<WorkOrderStatus, string>> = { completed: "made", closed: "done", cancelled: "cancelled" };
+
+const STARTED: readonly string[] =["in_process", "awaiting_qc", "quarantined", "released", "rework_approved", "closed"];
 const AT_OR_AFTER_QC: readonly string[] = ["awaiting_qc", "quarantined", "released", "rejected", "rework_approved", "closed"];
 
 /**

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireContext } from "@/lib/auth/context";
 import { type ActionState, toActionState } from "@/lib/errors";
 import { refreshCurrentPage } from "@/lib/in-place";
-import { addDailyLog, approveProductionOrder, assignProductionOrder, cancelWorkOrder, correctDailyLog, createBatchFromWorkOrder, createProductionOrder, reserveWorkOrderShortages } from "@/modules/production";
+import { addDailyLog, approveProductionOrder, assignProductionOrder, cancelWorkOrder, correctDailyLog, endWorkOrderEarly, createBatchFromWorkOrder, createProductionOrder, reserveWorkOrderShortages } from "@/modules/production";
 
 /**
  * Server actions of the production order screens (ADR-074). Thin adapters: read the form, call the
@@ -104,6 +104,19 @@ export async function cancelProductionOrderAction(_: ActionState, fd: FormData):
     const r = await cancelWorkOrder(ctx, uuid.parse(str(fd, "workOrderId")), str(fd, "reason") ?? "");
     refreshCurrentPage();
     return { ok: true, message: `Production order ${r.workOrderNumber} cancelled. Materials set aside for it are free again.` };
+  } catch (e) {
+    return toActionState(e);
+  }
+}
+
+/** QA6 P-05 (ADR-141): end an order being made with what was made (batches not started are dropped). */
+export async function endProductionOrderEarlyAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  try {
+    const ctx = await requireContext();
+    const r = await endWorkOrderEarly(ctx, uuid.parse(str(fd, "workOrderId")), { reason: str(fd, "reason") ?? "", idempotencyKey: str(fd, "idempotencyKey") });
+    refreshCurrentPage();
+    const dropped = r.batchesDropped.length ? ` Batch ${r.batchesDropped.join(", ")} will not be made.` : "";
+    return { ok: true, message: `Production order ${r.workOrderNumber} ended with ${r.batchesMade} of ${r.batchCount} batches made.${dropped} Materials set aside for it are free again.` };
   } catch (e) {
     return toActionState(e);
   }

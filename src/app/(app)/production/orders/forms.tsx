@@ -3,8 +3,9 @@ import { useMemo, useState, type ReactNode } from "react";
 import { D, fmtQty } from "@/lib/qty";
 import { Field, Input, Select, Textarea } from "@/ui/core";
 import { ActionForm } from "@/ui/form";
+import { useClientKey } from "@/ui/use-client-key";
 import { BatchChoice } from "./batch-choice";
-import { addDailyLogAction, approveProductionOrderAction, assignProductionOrderAction, cancelProductionOrderAction, correctDailyLogAction, createProductionOrderAction, planBatchAction, setAsideAgainAction } from "./actions";
+import { addDailyLogAction, approveProductionOrderAction, assignProductionOrderAction, cancelProductionOrderAction, correctDailyLogAction, endProductionOrderEarlyAction, createProductionOrderAction, planBatchAction, setAsideAgainAction } from "./actions";
 
 /**
  * Client forms of the production order screens (ADR-074). Few fields visible; the rest under
@@ -181,6 +182,30 @@ export function CancelOrderForm({ workOrderId }: { workOrderId: string }) {
       {(fe) => (
         <Field label="Why cancel?" htmlFor="cancel-reason" error={fe.reason}>
           <Textarea id="cancel-reason" name="reason" required minLength={5} maxLength={500} className="min-h-[56px]" />
+        </Field>
+      )}
+    </ActionForm>
+  );
+}
+
+/** QA6 P-05 (ADR-141): "End the order with what was made" (site manager or owner). */
+export function EndEarlyForm({ workOrderId, dropped }: { workOrderId: string; dropped: number }) {
+  const key = useClientKey();
+  return (
+    <ActionForm
+      action={endProductionOrderEarlyAction}
+      hidden={{ workOrderId, idempotencyKey: key }}
+      submit="End the order now"
+      pending="Ending…"
+      variant="secondary"
+      size="sm"
+      confirm={`End this order with what was made? ${dropped === 1 ? "The batch that was not started" : `The ${dropped} batches that were not started`} will not be made, and the materials set aside for ${dropped === 1 ? "it" : "them"} become free again.`}
+      messageBelow
+      className="flex flex-col gap-2"
+    >
+      {(fe) => (
+        <Field label="Why does the order end now?" htmlFor="end-reason" error={fe.reason} hint="For example: the customer took fewer, or a material ran out.">
+          <Textarea id="end-reason" name="reason" required minLength={5} maxLength={500} className="min-h-[56px]" />
         </Field>
       )}
     </ActionForm>

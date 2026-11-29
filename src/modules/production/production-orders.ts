@@ -430,7 +430,22 @@ export async function getProductionOrder(ctx: AuthContext, workOrderId: string, 
   // ADR-116: a draft order is approved by fixing the recipe and steps in use on its start day; when one is not approved
   // (or not in use yet) the screen says so in the same plain sentence the approval would refuse with.
   const notReady = wo.status === "draft" ? (await productReadiness(ctx, wo.productId, wo.plannedStart)).sentence : null;
+  // QA6 P-05 (ADR-141): an order being made whose other batches will not be made ends with what was made.
+  const notStarted = d.batches.filter((b) => b.status === "planned" || b.status === "draft");
+  const busy = d.batches.some((b) => b.status === "materials_staged" || b.status === "in_process");
+  const canEndEarly =
+    wo.status === "in_progress" && notStarted.length > 0 && !busy && live.some((b) => b.startedAt !== null) && ctx.can("production.work_order.void") && ctx.canAt("production.work_order.void", wo.siteId);
+  const [endedBy] = wo.endedEarlyBy ? await db.select({ name: users.displayName }).from(users).where(eq(users.id, wo.endedEarlyBy)).limit(1) : [];
+  const endedEarly = wo.endedEarlyReason
+    ? { reason: wo.endedEarlyReason, byName: endedBy?.name ?? null, at: wo.endedEarlyAt, made: live.filter((b) => b.startedAt !== null).length, planned: wo.batchCount }
+    : null;
   return {
+    /** QA6 P-05: "Ended with 1 of 2 batches made: why (who, when)"; null when the order did not end early. */
+    endedEarly,
+    /** QA6 P-05: the person may end this order with what was made (site manager or owner; batches not started remain). */
+    canEndEarly,
+    /** How many batches would be dropped by ending early. */
+    notStartedCount: notStarted.length,
     /** Draft order whose product can't be made on its start day yet: why, and who approves next (ADR-116). */
     notReady,
     /** Approved, but no batch exists yet: nothing to do on the floor until someone plans one. */
