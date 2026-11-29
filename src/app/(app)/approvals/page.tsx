@@ -9,7 +9,7 @@ import Link from "next/link";
 import { EmptyState, LinkButton, PageHeader, cx } from "@/ui/core";
 import { Panel } from "@/ui/kit";
 import { Banner, Chip } from "@/ui/status";
-import { InlineDecision } from "./forms";
+import { DecisionNotice, InlineDecision } from "./forms";
 import { INLINE_DECISIONS } from "./inline";
 
 registerAppHooks(); // cross-module action-item sources and approval verdicts (src/modules/wiring.ts); cheap and idempotent
@@ -70,7 +70,7 @@ function Row({ a, decidable, first = false, pick, selected = false }: { a: Appro
         {decidable && !inline && <p className="mt-1 text-[13px] text-muted">Open the record to decide (it needs more details than a tap).</p>}
       </div>
       <div className={cx("flex w-full shrink-0 flex-col gap-2 md:w-72 md:items-stretch", pick && "xl:hidden")}>
-        {showInline && <InlineDecision kind={a.kind} entityId={a.entityId} what={a.what} rejectLabel={inline.reject} primary={first} />}
+        {showInline && <InlineDecision key={a.id} kind={a.kind} entityId={a.entityId} what={a.what} rejectLabel={inline.reject} primary={first} />}
         <LinkButton href={href} variant={first && decidable && !inline ? "primary" : "secondary"} className="w-full">
           Open
         </LinkButton>
@@ -123,7 +123,7 @@ function Detail({ a, first }: { a: ApprovalRow; first: boolean }) {
         </dl>
         {a.selfApprovalNote && <p className="mt-2 text-[13px] font-medium text-fg-2">{a.selfApprovalNote}</p>}
         <div className="mt-4 flex flex-col gap-2">
-          {inline ? <InlineDecision kind={a.kind} entityId={a.entityId} what={a.what} rejectLabel={inline.reject} primary={first} /> : <p className="text-[13px] text-muted">Open the record to decide (it needs more details than a tap).</p>}
+          {inline ? <InlineDecision key={a.id} kind={a.kind} entityId={a.entityId} what={a.what} rejectLabel={inline.reject} primary={first} /> : <p className="text-[13px] text-muted">Open the record to decide (it needs more details than a tap).</p>}
           <LinkButton href={href} variant={first && !inline ? "primary" : "secondary"} className="w-full">
             Open
           </LinkButton>
@@ -159,6 +159,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
         }
       />
       <PageIntro>This screen is for the owner, managers and QA: things that wait for your yes or no, oldest first. Press Approve to decide here, or Open to read everything first.</PageIntro>
+      <DecisionNotice />
       {!refreshed && <Banner tone="warn" title="This list may be a few minutes old">It could not be updated just now. Open the page again in a minute.</Banner>}
       <div className={cx(selected && "xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,440px)] xl:items-start xl:gap-5")}>
         <Panel
@@ -185,7 +186,8 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
             </ul>
           )}
         </Panel>
-        {selected && <Detail a={selected} first={selected.id === decidable[0]?.id} />}
+        {/* QA round 6 S-31: a fresh panel for each item, so an open "Yes, approve" never carries over to the next one. */}
+        {selected && <Detail key={selected.id} a={selected} first={selected.id === decidable[0]?.id} />}
       </div>
       {waiting.length > 0 && (
         <details className="rounded-[8px] border border-line bg-surface">
