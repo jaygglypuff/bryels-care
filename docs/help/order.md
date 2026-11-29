@@ -1,8 +1,8 @@
 ---
 key: sales.order
 title: Enter and confirm a customer order
-version: 4
-updated_at: 2026-11-08
+version: 5
+updated_at: 2026-11-29
 sop: Not yet mapped. The QA document controller enters the SOP number in the SOP register (docs/training-plan.md §4)
 ---
 
@@ -22,7 +22,7 @@ An order goes: draft → confirmed (or waits for an OK) → stock set aside → 
 
 ## Set the stock aside
 
-1. When the order is confirmed, press **Set aside the stock**. Finished goods that QA said OK to are set aside, whole boxes first, the ones that expire first.
+1. When the order is confirmed, press **Set aside the stock**. Finished goods that QA said OK to are set aside, whole boxes first, the ones that expire first. Stock on the **online shop shelf** is kept for online orders and samples and is left out; if there is some, a box **Also use the online shop shelf** shows: tick it only when you agreed to use those pieces for this order.
 2. **Not enough stock**: only part is set aside. Press **Set aside the rest** when more stock is ready, or tell the customer.
 3. **Let the stock go** (under **⋯ More**) gives the stock back with a reason, for example when the customer postpones.
 
@@ -49,5 +49,7 @@ An order goes: draft → confirmed (or waits for an OK) → stock set aside → 
 If an order due earlier also needs the same stock, **Set aside the stock** says so ("Order SO-… is due earlier and also needs this stock") and asks before it sets aside. Set that one aside first unless you agreed otherwise.
 
 ## Customers with no credit limit
+
+The credit check adds the customer's orders from confirmed until they are billed, and what is still to pay on their invoices. Paid invoices do not count. The customer page shows the two parts (**Orders not billed yet**, **Invoices still to pay**) to finance.
 
 A new customer has no credit limit until finance sets one. Their orders up to the amount in Settings (₱50,000 unless the owner changed it) are confirmed at once; a bigger order waits for an OK.

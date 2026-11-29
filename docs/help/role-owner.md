@@ -1,8 +1,8 @@
 ---
 key: role.owner
 title: Owner – your day in 5 steps
-version: 4
-updated_at: 2026-11-14
+version: 5
+updated_at: 2026-11-29
 sop: Training guide; not an SOP
 ---
 
@@ -12,7 +12,7 @@ You see the whole business. You do not need to do floor work; you decide and you
 
 1. Open **Home**. The green box says what YOU should do next. When nothing needs you it says so, and names who else is working ("Waiting on others: Nina (QA) checks 1 finished batch").
 2. Look at the four cards: **Sales this month**, **Customers owe us**, **We owe suppliers** and **Needs you**. Tap a card to see what is behind the number. A zero is grey, never red.
-3. Tap **Needs me** (top menu; on a phone, the bottom bar). It has three tabs: **To approve**, **Problems & alerts** and **Messages**. Press **Approve** on each line, or **Open** to read everything first. As the owner you may also approve your own requests, and approve a recipe and its steps alone (no separate QA review; a setting only you can change).
+3. Tap **Needs me** (top menu; on a phone, the bottom bar). It has three tabs: **To approve**, **Problems & alerts** and **Messages**. Press **Approve** on each line, or **Open** to read everything first. After you decide, a green line at the top says what you decided and the item leaves the list; the next item opens closed, so one tap never decides two things. On a computer the item you chose with **Show here** is the one on the right. As the owner you may also approve your own requests, and approve a recipe and its steps alone (no separate QA review; a setting only you can change).
 4. The top menu follows your questions: **Sell** (orders, customers, deliveries), **Make** (production, the plan, quality), **Buy & stock** (stock, what to buy, purchase orders, suppliers) and **Money** (invoices, bills, payments, reports). Each has at most five tabs and one **More** list.
 5. When something looks wrong, open **Full history of changes** (on Home, under **Recent activity**). It shows who changed what, when and why. Nothing there can be deleted.
 

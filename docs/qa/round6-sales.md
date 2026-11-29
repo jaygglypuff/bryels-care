@@ -20,23 +20,23 @@ The fixes are recorded as ADR-140 in `docs/decision-log.md` and the assumptions 
 
 | ID | Severity | Where | Status |
 |---|---|---|---|
-| S-31 | blocker | To approve, desktop side panel | open |
-| S-01 | major | Credit check and customer page | open |
-| S-02 | major (owner decides) | Set aside takes the online shop shelf | open |
-| S-03 | major | Credits and big payments never reach To approve | open |
-| S-04 | major | Machine codes and bare numbers in money errors | open |
-| S-05 | major | A payment bigger than the invoice is refused | open |
-| S-06 | minor | Part-paid invoice says "not paid yet" | open |
-| S-07 | minor | Payment page says "draft" after it was saved to the books | open |
-| S-08 | major | Statement says "They owe us ₱-1,120.00" | open |
-| S-09 | minor | Phone bar lights up Home on money pages | open |
-| S-10 | minor | "Invoice issued in error (full void)" still asks the amount | open |
-| S-11 | major (accountant) | No way to give money back on a paid invoice | open |
-| S-12 | minor | "Other (explain) (explain)" in the return reasons | open |
-| S-13 | minor | To approve row of a customer return says nothing about what came back | open |
-| S-14 | minor | Board card of an approved order still shows the credit-check reason | open |
-| S-15 | minor | Customer page shows "PHP 72.00" next to "₱" everywhere else | open |
-| S-16 | minor | Finance reads "Questions? Ask finance." on the statements page | open |
+| S-31 | blocker | To approve, desktop side panel | fixed |
+| S-01 | major | Credit check and customer page | fixed |
+| S-02 | major (owner decides) | Set aside takes the online shop shelf | fixed (safe default; owner to confirm, A-QA6-SAL-02) |
+| S-03 | major | Credits and big payments never reach To approve | fixed |
+| S-04 | major | Machine codes and bare numbers in money errors | fixed |
+| S-05 | major | A payment bigger than the invoice is refused | fixed |
+| S-06 | minor | Part-paid invoice says "not paid yet" | fixed |
+| S-07 | minor | Payment page says "draft" after it was saved to the books | fixed |
+| S-08 | major | Statement says "They owe us ₱-1,120.00" | fixed (words; using the money is for the accountant, A-QA6-SAL-05) |
+| S-09 | minor | Phone bar lights up Home on money pages | fixed |
+| S-10 | minor | "Invoice issued in error (full void)" still asks the amount | fixed |
+| S-11 | major (accountant) | No way to give money back on a paid invoice | not fixed: accountant decides (A-QA6-SAL-05); the paid invoice and the refusal now say why |
+| S-12 | minor | "Other (explain) (explain)" in the return reasons | fixed |
+| S-13 | minor | To approve row of a customer return says nothing about what came back | fixed |
+| S-14 | minor | Board card of an approved order still shows the credit-check reason | fixed |
+| S-15 | minor | Customer page shows "PHP 72.00" next to "₱" everywhere else | fixed |
+| S-16 | minor | Finance reads "Questions? Ask finance." on the statements page | fixed |
 
 ---
 

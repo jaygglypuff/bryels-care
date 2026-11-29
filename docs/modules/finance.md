@@ -521,7 +521,7 @@ and a test that recomputes it from the posted ledger for a fixed fictional perio
 | A-FIN-24 | A reversal of a document in a locked period posts in the current open period with both periods shown | n/a | Accountant |
 | A-FIN-25 | Payment provider: PayMongo first; PaymentRecord only from a verified webhook or server-side status query; fees recorded at payout | adapter | Owner (Q-C-03) |
 | A-FIN-26 | Single currency PHP (ADR-019); `currency` columns exist but multi-currency documents are out of scope | n/a | Owner |
-| A-FIN-27 | Credit check (W09-03) open balance = receivables outstanding per customer including unapplied payments and credit notes | n/a | Finance, Sales |
+| A-FIN-27 | Credit check (W09-03) open balance = receivables outstanding per customer including unapplied payments and credit notes | Built by ADR-140 (A-QA6-SAL-01) without unapplied payments: they are not subtracted until the accountant decides refunds (A-QA6-SAL-05) | Finance, Sales |
 | A-FIN-28 | The system's invoice may not be the legally required tax document; until confirmed it is labelled "Billing invoice" on the template | template | Accountant |
 
 ### 10.2 Questions

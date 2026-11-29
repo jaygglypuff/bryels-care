@@ -1,8 +1,8 @@
 ---
 key: finance.money
 title: Invoices, payments, supplier bills and the month end
-version: 1
-updated_at: 2026-11-08
+version: 2
+updated_at: 2026-11-29
 sop: Not yet mapped. The QA document controller enters the SOP number in the SOP register (docs/training-plan.md §4)
 ---
 
@@ -17,8 +17,22 @@ Money in: invoice → in the books → given to the customer → paid. Money out
 ## Payments
 
 1. On an invoice, press **Record a payment**. The amount and the invoice are filled in.
-2. The payment shows **Will pay on invoices or bills** and **Left over (kept on their account)**.
-3. Below the owner's amount, press **Save to the books** (one step). Above it, it goes for approval.
+2. They paid only part? Change **How much**: the invoice's amount follows. They paid more than the invoice? Type what they paid: the invoice gets what is still to pay and the form says how much is **kept on their account for later**.
+3. The payment shows **Will pay on invoices or bills** and **Left over (kept on their account)**.
+4. Below the owner's amount, press **Save to the books** (one step). Above it, press **Send for approval**: it shows in **To approve** for the other finance person or the owner.
+5. A part-paid invoice says **part paid: ₱… still to pay**.
+
+## Credits (money back)
+
+1. On an invoice that is not fully paid, press **⋯ More → Give a credit (money back)**. Choose why, explain in a few words and type how much (with tax). It can never be more than what is still to pay.
+2. **Invoice issued in error (full void)** gives back the whole invoice (no amount to type) when nobody has paid or credited it yet. Otherwise type the money back.
+3. **Send for approval**. The credit shows in **To approve** for the other finance person or the owner (never the person who made it). They press **Approve** or **Send back** with what to change.
+4. After approval, **Save to the books**: the credit is taken off the invoice.
+5. A paid invoice cannot get a credit. Money back after payment (a refund, or credit kept for the next invoice) is not in the app yet: the accountant decides how it is done.
+
+## Statements
+
+**Customer statements** shows, per customer, what they still owe and how late. A customer who paid more than they owed shows **Paid ahead** with the amount we keep for them (never a minus amount).
 
 ## Supplier bills
 
