@@ -48,14 +48,14 @@ export async function createOrderAction(_: ActionState, fd: FormData): Promise<A
 
 /** ADR-131 (B-owner problem 13): the set-aside button as a form with a confirm step (the order id comes in the form). */
 export async function allocateFormAction(prev: ActionState, fd: FormData): Promise<ActionState> {
-  return allocateAction(String(fd.get("orderId") ?? ""), prev);
+  return allocateAction(String(fd.get("orderId") ?? ""), prev, { includeShopShelf: fd.get("includeShopShelf") === "1" });
 }
 
-export async function allocateAction(orderId: string, _: ActionState): Promise<ActionState> {
+export async function allocateAction(orderId: string, _: ActionState, opts: { includeShopShelf?: boolean } = {}): Promise<ActionState> {
   const ctx = await requireContext();
   let r: Awaited<ReturnType<typeof allocateOrder>>;
   try {
-    r = await allocateOrder(ctx, orderId);
+    r = await allocateOrder(ctx, orderId, opts);
   } catch (e) {
     return plainShortfallState(toActionState(e));
   }

@@ -7,7 +7,7 @@ import Decimal from "decimal.js";
 import { requireContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
 import { D, daysUntil, fmtDate, fmtDateTime, fmtQty } from "@/lib/qty";
-import { AMENDABLE_ORDER_STATUSES, customerEmailReady, fulfilmentForOrder, getOrder, manilaToday, orderDaysLate, salesBusinessDate } from "@/modules/sales";
+import { AMENDABLE_ORDER_STATUSES, customerEmailReady, fulfilmentForOrder, getOrder, manilaToday, orderDaysLate, salesBusinessDate, shopShelfStockForOrder } from "@/modules/sales";
 import { earlierOrdersNeedingSameStock, orderCanShipFrom, productionOrdersForSalesOrder, salesOrderShortfalls, type MakeForLine } from "@/modules/production";
 import { fmtDayMonth } from "@/lib/qty";
 import { AllocateForm, EmailConfirmation, LineChange } from "./order-actions";
@@ -126,7 +126,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
               {earlier.map((e) => `Order ${e.orderNumber} (${e.customerName}, due ${fmtDayMonth(e.requestedDeliveryOn)}) is due earlier and also needs this stock.`).join(" ")} Stock goes first to the order due first: set that one aside first unless you agreed otherwise.
             </p>
           )}
-          <AllocateForm orderId={order.id} label={hasAllocations ? "Set aside the rest" : "Set aside the stock"} confirm={allocateConfirm} />
+          <AllocateForm orderId={order.id} label={hasAllocations ? "Set aside the rest" : "Set aside the stock"} confirm={allocateConfirm} shopShelfPieces={(await shopShelfStockForOrder(ctx, order.id)).toString()} />
         </DoNext>
       ) : (
         <DoNext text="Order confirmed." waitingFor={`Waiting for ${await whoDoes(ctx, "inventory.allocation.create", order.siteId, "the warehouse")} to set aside the stock.`} />

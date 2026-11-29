@@ -29,8 +29,11 @@ export type StockCandidate = {
 /**
  * Released finished-goods stock in storage locations of a site, net of open allocations and active
  * reservations, in FEFO order (earliest expiry first, lots without expiry last). Expired lots are excluded.
+ * QA round 6 S-02 (ADR-140, A-QA6-SAL-02, owner to confirm): stock on the online shop shelf (`locations.takeout_shelf`,
+ * ADR-138) is kept for online orders and samples, so it is not free for customer orders unless the caller chooses it
+ * (`includeShopShelf`, "Also use the online shop shelf" when setting aside).
  */
-export async function freeFinishedStock(q: DbOrTx, siteId: string, productIds?: string[], opts: { excludeDemandIds?: string[] } = {}): Promise<StockCandidate[]> {
+export async function freeFinishedStock(q: DbOrTx, siteId: string, productIds?: string[], opts: { excludeDemandIds?: string[]; includeShopShelf?: boolean } = {}): Promise<StockCandidate[]> {
   const where = [
     eq(inventoryLots.siteId, siteId),
     eq(inventoryLots.itemKind, "product"),
@@ -39,6 +42,7 @@ export async function freeFinishedStock(q: DbOrTx, siteId: string, productIds?: 
     eq(locations.isActive, true),
     gt(inventoryBalances.qtyBase, "0"),
   ];
+  if (!opts.includeShopShelf) where.push(eq(locations.takeoutShelf, false));
   if (productIds) {
     if (productIds.length === 0) return [];
     where.push(inArray(inventoryLots.productId, productIds));

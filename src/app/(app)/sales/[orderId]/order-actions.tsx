@@ -9,8 +9,20 @@ import { changeOrderLineAction, emailOrderConfirmationAction } from "../orders/a
  * "Set aside the stock" with a confirm step (ADR-131, B-owner problem 13). When an order due earlier needs the same
  * products, the confirm question says so (owner decision: the earliest delivery date goes first).
  */
-export function AllocateForm({ orderId, label = "Set aside the stock", confirm }: { orderId: string; label?: string; confirm: string }) {
-  return <ActionForm action={allocateFormAction} hidden={{ orderId }} submit={label} variant="cta" size="lg" pending="Setting aside…" confirm={confirm} />;
+export function AllocateForm({ orderId, label = "Set aside the stock", confirm, shopShelfPieces = "0" }: { orderId: string; label?: string; confirm: string; /** QA round 6 S-02: free pieces of these products on the online shop shelf. */ shopShelfPieces?: string }) {
+  return (
+    <ActionForm action={allocateFormAction} hidden={{ orderId }} submit={label} variant="cta" size="lg" pending="Setting aside…" confirm={confirm}>
+      {Number(shopShelfPieces) > 0 ? (
+        <label className="flex min-h-[44px] items-start gap-2 text-[14px]" data-testid="include-shop-shelf">
+          <input type="checkbox" name="includeShopShelf" value="1" className="mt-0.5 h-5 w-5 shrink-0" />
+          <span>
+            Also use the online shop shelf
+            <span className="block text-[13px] text-fg-2">{shopShelfPieces} pcs there are kept for online orders and samples. Tick only if you agreed to use them for this order.</span>
+          </span>
+        </label>
+      ) : null}
+    </ActionForm>
+  );
 }
 
 /** ⋯ on one line of a confirmed order: "Change how many" or "Cancel this line", each with a reason (ADR-131). */

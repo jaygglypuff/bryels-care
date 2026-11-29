@@ -65,7 +65,24 @@ export async function productAvailability(ctx: AuthContext) {
   }));
 }
 
-export type AllocationRow = { sku: string; lotNumber: string; locationCode: string; qty: string; boxNumber: string | null; partialBox: boolean };
+/**
+ * QA round 6 S-02 (ADR-140): free pieces of the order's products that sit on the online shop shelf at the order's site
+ * (left out of set aside unless chosen). The order page offers "Also use the online shop shelf" only when this is > 0.
+ */
+export async function shopShelfStockForOrder(ctx: AuthContext, orderId: string): Promise<Decimal> {
+  ctx.require("sales.sales_order.view");
+  if (!/^[0-9a-f-]{36}$/i.test(orderId)) return new Decimal(0);
+  const [o] = await db.select({ siteId: salesOrders.siteId }).from(salesOrders).where(and(eq(salesOrders.id, orderId), eq(salesOrders.organizationId, ctx.organizationId))).limit(1);
+  if (!o || !ctx.allowedSiteIds.includes(o.siteId)) return new Decimal(0);
+  const productIds = [...new Set((await db.select({ p: salesOrderLines.productId }).from(salesOrderLines).where(eq(salesOrderLines.salesOrderId, orderId))).map((r) => r.p))];
+  if (!productIds.length) return new Decimal(0);
+  const sum = (rows: { available: string }[]) => rows.reduce((s, r) => s.plus(r.available), new Decimal(0));
+  const withShop = sum(await availableStock(db, o.siteId, productIds, { includeShopShelf: true }));
+  const without = sum(await availableStock(db, o.siteId, productIds));
+  return Decimal.max(withShop.minus(without), 0);
+}
+
+export type AllocationRow ={ sku: string; lotNumber: string; locationCode: string; qty: string; boxNumber: string | null; partialBox: boolean };
 
 export type AllocationResult = {
   orderNumber: string;
@@ -163,7 +180,7 @@ const ageInDays = (manufacturedOn: string | null, createdAt: Date) => {
  * only when every line is covered. Serialization: the order row, then the candidate lot rows
  * (sorted by id) are locked, the lock order of dispatch posting.
  */
-export async function allocateOrder(ctx: AuthContext, orderId: string): Promise<AllocationResult> {
+export async function allocateOrder(ctx: AuthContext, orderId: string, opts: { /** S-02: also take stock from the online shop shelf. */ includeShopShelf?: boolean } = {}): Promise<AllocationResult> {
   ctx.require("inventory.allocation.create");
   return db.transaction(async (tx) => {
     const o = await lockOrder(tx, ctx, orderId);
@@ -191,7 +208,7 @@ export async function allocateOrder(ctx: AuthContext, orderId: string): Promise<
         .orderBy(asc(inventoryLots.id))
         .for("update");
     }
-    const candidates = await availableStock(tx, o.siteId, productIds, { excludeDemandIds: lines.map((l) => l.id) });
+    const candidates = await availableStock(tx, o.siteId, productIds, { excludeDemandIds: lines.map((l) => l.id), includeShopShelf: !!opts.includeShopShelf });
     const remaining = new Map(candidates.map((c) => [`${c.lotId}|${c.locationId}`, D(c.available)]));
 
     // The order line's requirement snapshot (frozen at submission, W3D) wins; lines entered before Wave 3
@@ -293,6 +310,7 @@ export async function allocateOrder(ctx: AuthContext, orderId: string): Promise<
         skippedForLotAge: result.skippedForLotAge,
         minShelfLifeDays: result.minShelfLifeDays,
         requirementSource: result.requirementSource,
+        ...(opts.includeShopShelf ? { includeShopShelf: true } : {}),
       },
     });
     return result;
