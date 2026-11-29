@@ -3,7 +3,7 @@ import { useActionState, useEffect, useRef, useState, useTransition } from "reac
 import { Field, Input, Select, Textarea, cx } from "@/ui/core";
 import { MoreDetails } from "@/ui/guide";
 import { ScanOrPick, type PickCandidate, type PickVia } from "@/ui/scan-or-pick";
-import { ActionForm, FormMessage, SubmitButton } from "@/ui/form";
+import { ActionForm, FormMessage, SubmitButton, useOnPageConfirm } from "@/ui/form";
 import {
   bulkDispositionAction,
   cancelConditionalAction,
@@ -367,8 +367,9 @@ export function BulkForm({ rows, reasonCodes }: { rows: BulkRow[]; reasonCodes: 
   useEffect(() => setPicked(new Set(rows.filter((r) => !r.expired).map((r) => r.id))), [rows]);
   const fe = state?.fieldErrors ?? {};
   const toggle = (id: string) => setPicked((p) => (p.has(id) ? new Set([...p].filter((x) => x !== id)) : new Set([...p, id])));
+  const ask = useOnPageConfirm(); // QA6 P-04: on the page, never a browser pop-up
   return (
-    <form action={dispatch} className="flex flex-col gap-4" onSubmit={(e) => !window.confirm(`Save this decision for ${plural(picked.size, "lot")}? Each lot is decided and saved one by one.`) && e.preventDefault()}>
+    <form ref={ask.ref} action={dispatch} className="flex flex-col gap-4" onSubmit={ask.onSubmit(`Save this decision for ${plural(picked.size, "lot")}? Each lot is decided and saved one by one.`)}>
       <div className="flex flex-wrap items-center gap-3 text-[13px]">
         <span>
           {picked.size} of {rows.length} selected
@@ -437,7 +438,8 @@ export function BulkForm({ rows, reasonCodes }: { rows: BulkRow[]; reasonCodes: 
           Done {state.outcomes.filter((o) => o.ok).length} · refused {state.outcomes.filter((o) => !o.ok).length} · total {state.outcomes.length}
         </p>
       )}
-      <div>
+      {ask.prompt}
+      <div hidden={ask.asking}>
         <SubmitButton variant="cta" size="lg" pendingText={`Deciding ${plural(picked.size, "lot")}… keep this page open`} disabled={picked.size === 0}>
           Save for {plural(picked.size, "lot")}
         </SubmitButton>

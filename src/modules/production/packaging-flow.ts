@@ -184,7 +184,7 @@ export async function issueTakenPackagingLocked(tx: Tx, ctx: AuthContext, batch:
       entityId: row.id,
       entityNumber: batch.batchNumber,
       siteId: batch.siteId,
-      after: { stepNo: step.stepNo, material: line.materialCode, lot: lot.lotNumber, location: loc.code, issued: qty.toString(), uom: lot.baseUom, source: "materials_list", picked: line.picked },
+      after: { stepNo: step.stepNo, material: line.materialCode, materialName: line.materialName, lot: lot.lotNumber, location: loc.code, issued: qty.toString(), uom: lot.baseUom, source: "materials_list", picked: line.picked },
     });
     n += 1;
   }

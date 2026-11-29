@@ -108,7 +108,7 @@ export async function issuePackaging(
         entityId: row.id,
         entityNumber: batch.batchNumber,
         siteId: batch.siteId,
-        after: { stepNo: step.stepNo, material: m.code, lot: lot.lotNumber, location: loc.code, issued: qty.toString(), uom: lot.baseUom },
+        after: { stepNo: step.stepNo, material: m.code, materialName: m.name, lot: lot.lotNumber, location: loc.code, issued: qty.toString(), uom: lot.baseUom },
       });
       return { reconciliationId: row.id, materialName: m.name, lotNumber: lot.lotNumber };
     });
@@ -191,7 +191,7 @@ export async function countPackagingLocked(tx: Tx, ctx: AuthContext, batch: Batc
     siteId: batch.siteId,
     reason: r.countedAt ? input.correctionReason : null,
     before: r.countedAt ? { used: r.usedQty, damaged: r.damagedQty, returned: r.returnedQty, variance: r.varianceQty } : null,
-    after: { material: m.code, issued: r.issuedQty, used: counted.usedQty, damaged: counted.damagedQty, returned: counted.returnedQty, variance: counted.varianceQty, tolerance: counted.toleranceQty, within },
+    after: { material: m.code, materialName: m.name, issued: r.issuedQty, used: counted.usedQty, damaged: counted.damagedQty, returned: counted.returnedQty, variance: counted.varianceQty, tolerance: counted.toleranceQty, within },
   });
   return { reconciliationId: id, variance: variance.toString(), within, materialName: m.name };
 }

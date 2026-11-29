@@ -172,10 +172,11 @@ export function auditSentence(a: AuditLike, labels: RecordLabels = {}, fmt: { ma
     case "production.equipment_use.ended":
       return `Machine ${equip(s("equipment"))} free again`;
     case "production.packaging_component.issued":
-      return `Wrappers or labels taken: lot ${s("lot")}, ${s("issued")} ${s("uom")}`;
+      // QA6 P-14 (ADR-141): "packaging" (bottles, caps and boxes too) and the name, not the code.
+      return `Packaging taken${s("materialName") ? `: ${s("materialName")}` : ""}, lot ${s("lot")}, ${s("issued")} ${s("uom")}`;
     case "production.packaging_reconciliation.counted":
     case "production.packaging_reconciliation.recounted":
-      return `Wrappers counted (${s("material")}): difference ${s("variance")}${after.within === false ? " (does not match)" : ""}`;
+      return `Packaging counted: ${s("materialName") || s("material")}, difference ${s("variance")}${after.within === false ? " (does not match)" : ""}`;
     case "production.yield_record.recorded":
     case "production.yield_record.corrected":
       return `Pieces made written: ${s("actualUnits")} pcs`;

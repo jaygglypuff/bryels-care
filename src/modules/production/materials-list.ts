@@ -85,6 +85,11 @@ export type MaterialsListLine = {
   weighingOpen: boolean;
   /** Formula line marked "needs a check" at weighing (snapshot). */
   needsCheck: boolean;
+  /**
+   * QA6 P-20 (ADR-141): what was weighed once the line is weighed (null before). The screen then says "Weighed 452 g"
+   * and shows no lot advice: the crumbs of what was set aside ("use 0.024 g") are not something to take.
+   */
+  weighed: string | null;
 };
 
 async function loadLines(q: Tx | typeof db, b: typeof batches.$inferSelect) {
@@ -194,6 +199,7 @@ export async function getMaterialsList(ctx: AuthContext, batchId: string) {
     const c = current.get(l.bm.id);
     const state = !c || c.action === "untaken" ? "open" : (c.action as BatchMaterialPickAction);
     const lineLots = await lotsFor(db, b, wo?.id ?? null, l.material.id, held);
+    const isWeighed = (l.bm.status === "dispensed" || l.bm.status === "exception") && new Decimal(l.bm.dispensedQtyG).gt(0);
     out.push({
       how: l.bm.addMethod === "weigh" ? null : methodSentence({ addMethod: l.bm.addMethod, methodUnit: l.bm.methodUnit, methodUnitQty: l.bm.methodUnitQty, methodSpec: l.bm.methodSpec, methodTargetQty: l.bm.methodTargetQty, theoreticalQtyG: l.bm.theoreticalQtyG, maxQtyG: l.bm.maxQtyG }, l.material.baseUom),
       batchMaterialId: l.bm.id,
@@ -205,7 +211,8 @@ export async function getMaterialsList(ctx: AuthContext, batchId: string) {
       qty: l.bm.theoreticalQtyG,
       baseUom: l.material.baseUom,
       lots: lineLots,
-      plan: planOf(l.bm, l.material.baseUom, lineLots),
+      plan: planOf(isWeighed ? { ...l.bm, theoreticalQtyG: l.bm.dispensedQtyG } : l.bm, l.material.baseUom, lineLots),
+      weighed: isWeighed ? l.bm.dispensedQtyG : null,
       state,
       by: c && state !== "open" ? c.by : null,
       at: c && state !== "open" ? c.pickedAt : null,

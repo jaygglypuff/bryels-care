@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { productionOrdersSentence } from "@/modules/production/qa6-words";
 import { requireContext } from "@/lib/auth/context";
 import { codeLast } from "@/lib/code-last";
 import { plainDatesIn } from "@/lib/plain-date";
@@ -126,14 +127,14 @@ function CustomerOrdersShort({ lines }: { lines: ShortCustomerLine[] }) {
 
 /** The planner's one next step (UX audit 2026-10-31): orders waiting for approval, else approved orders not started, else make a new one. */
 function PlannerNext({ plan, canApprove }: { plan: { toApprove: number; approvedNotStarted: number }; canApprove: boolean }) {
-  const orders = (n: number) => `${n} production order${n === 1 ? "" : "s"}`;
+  // QA6 P-10 (ADR-141): "1 production order is approved …", "2 … are".
   if (plan.toApprove > 0)
     return canApprove ? (
-      <NextStep text={`Next: ${orders(plan.toApprove)} wait for approval.`} action={{ label: "Open To approve", href: "/approvals" }} />
+      <NextStep text={`Next: ${productionOrdersSentence(plan.toApprove, "wait_for_approval")}`} action={{ label: "Open To approve", href: "/approvals" }} />
     ) : (
-      <NextStep text={`${orders(plan.toApprove)} wait for approval.`} action={{ label: "See the orders", href: "/production/orders" }} waitingFor="Waiting for the site manager or the owner to approve." />
+      <NextStep text={productionOrdersSentence(plan.toApprove, "wait_for_approval")} action={{ label: "See the orders", href: "/production/orders" }} waitingFor="Waiting for the site manager or the owner to approve." />
     );
-  if (plan.approvedNotStarted > 0) return <NextStep text={`Next: ${orders(plan.approvedNotStarted)} are approved but not started. Check that materials are ready.`} action={{ label: "See the orders", href: "/production/orders" }} />;
+  if (plan.approvedNotStarted > 0) return <NextStep text={`Next: ${productionOrdersSentence(plan.approvedNotStarted, "approved_not_started")} Check that materials are ready.`} action={{ label: "See the orders", href: "/production/orders" }} />;
   return <NextStep text="Nothing waits for you. Plan the next production order when stock runs low." action={{ label: "New production order", href: "/production/orders/new" }} />;
 }
 

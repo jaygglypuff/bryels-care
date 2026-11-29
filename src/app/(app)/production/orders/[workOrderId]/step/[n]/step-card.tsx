@@ -439,7 +439,7 @@ function CheckList(p: Props) {
             </SubmitButton>
           ) : (
             <SubmitButton variant="cta" size="lg" pendingText="Saving…" disabled={!allAnswered} className="w-full">
-              {anyNo ? "Save and report a problem" : "Save"}
+              Save
             </SubmitButton>
           )}
           {!allAnswered && Object.values(answers).some(Boolean) && <p className="mt-1 text-[14px] text-fg-2">Answer every line, then tap Save.</p>}
@@ -623,6 +623,8 @@ function FieldsCard(p: Props) {
   const exceptionable =
     step.blockers.some((b) => b.exceptionable) && !step.exceptionApproved;
   const activeField = step.fields.find((f) => f.id === active) ?? null;
+  // QA6 P-07 (ADR-141): "Type the Oil temperature (°C) first." goes away once it is typed (the server still checks).
+  const shownBlockers = step.blockers.filter((b) => !(/ first\.$/.test(b.message) && step.fields.some((f) => (values[f.id] ?? "").trim() !== "" && b.message.includes(f.name))));
   return (
     <>
       <form action={action} className="grid gap-3">
@@ -797,9 +799,9 @@ function FieldsCard(p: Props) {
             ))}
           </div>
         </details>
-        {step.blockers.length > 0 && !state?.message && (
+        {shownBlockers.length > 0 && !state?.message && (
           <p className="flex items-start gap-2 text-[15px] text-[var(--warn-fg)]" data-testid="step-blockers">
-            <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden /> {step.blockers.map((b) => b.message).join(" ")}
+            <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden /> {shownBlockers.map((b) => b.message).join(" ")}
           </p>
         )}
         {p.canPerform && (

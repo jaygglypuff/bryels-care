@@ -123,7 +123,7 @@ describe("line clearance (US-3-09)", () => {
     const r = await submitChecklist(operator, { batchId, stepNo: 1, answers: answers.map((a, n) => (n === 0 ? { ...a, note: "Label of batch B-26-0002 still on bench" } : a)) }, { checker });
     expect(r.blocked).toBe(true);
     expect(r.status).toBe("in_progress");
-    expect((await stepRec(batchId, 1)).blockedReason).toMatch(/answered "no"/);
+    expect((await stepRec(batchId, 1)).blockedReason).toMatch(/is No\. Fix it, then answer Yes/);
   });
 
   it("refuses the operator as their own checker (same session) and a checker without the permission", async () => {

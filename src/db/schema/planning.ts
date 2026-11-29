@@ -181,6 +181,13 @@ export const workOrders = pgTable(
     releaseShortages: jsonb("release_shortages"),
     releasedWithShortage: boolean("released_with_shortage").notNull().default(false),
     cancelReason: text("cancel_reason"),
+    /**
+     * QA6 P-05 (ADR-141): an order in progress ended with what was made (the batches not started are dropped). Why,
+     * who and when; the order moves in_progress → completed through the state machine with this reason.
+     */
+    endedEarlyReason: text("ended_early_reason"),
+    endedEarlyBy: uuid("ended_early_by").references(() => users.id),
+    endedEarlyAt: timestamp("ended_early_at", { withTimezone: true }),
     submittedBy: uuid("submitted_by").references(() => users.id),
     submittedAt: timestamp("submitted_at", { withTimezone: true }),
     approvedBy: uuid("approved_by").references(() => users.id),
@@ -205,6 +212,7 @@ export const workOrders = pgTable(
     check("ck_work_orders_revisions", sql`${t.status} in ('draft','cancelled') or (${t.formulaRevisionId} is not null and ${t.routingRevisionId} is not null)`),
     check("ck_work_orders_release", sql`${t.status} not in ('released','in_progress','completed','closed') or (${t.approvedBy} is not null and ${t.approvedAt} is not null)`),
     check("ck_work_orders_cancel", sql`${t.status} <> 'cancelled' or ${t.cancelReason} is not null`),
+    check("ck_work_orders_ended_early", sql`${t.endedEarlyReason} is null or (length(trim(${t.endedEarlyReason})) >= 5 and ${t.endedEarlyBy} is not null and ${t.endedEarlyAt} is not null and ${t.status} in ('completed','closed'))`),
     // ADR-138: "Made for" only on orders with no customer order; "other" says what for.
     check("ck_work_orders_made_for", sql`${t.madeFor} is null or (${t.madeFor} in ('stock','online_shop','samples','other') and ${t.salesOrderId} is null)`),
     check("ck_work_orders_made_for_note", sql`coalesce(${t.madeFor}, '') <> 'other' or coalesce(length(trim(${t.madeForNote})), 0) >= 3`),

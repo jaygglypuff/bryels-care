@@ -638,6 +638,9 @@ export async function getBatchRelease(ctx: AuthContext, batchId: string) {
       lineNo: batchMaterials.lineNo,
       materialName: materials.name,
       materialCode: materials.code,
+      /** QA6 P-02: packaging is listed apart, in pieces (never "weighed 0.0 g"). */
+      materialKind: materials.materialKind,
+      baseUom: materials.baseUom,
       theoreticalQtyG: batchMaterials.theoreticalQtyG,
       tolerancePct: batchMaterials.tolerancePct,
       dispensedQtyG: batchMaterials.dispensedQtyG,

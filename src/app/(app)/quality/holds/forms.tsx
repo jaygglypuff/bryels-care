@@ -2,7 +2,7 @@
 import { useActionState, useState, useTransition } from "react";
 import type { ActionState } from "@/lib/errors";
 import { Field, Input, Select, Textarea } from "@/ui/core";
-import { FormMessage, SubmitButton } from "@/ui/form";
+import { FormMessage, SubmitButton, useOnPageConfirm } from "@/ui/form";
 import { ScanOrPick, type PickCandidate } from "@/ui/scan-or-pick";
 import { resolvePickAction } from "../../scan-pick-actions";
 import { issueHeldStockAction, placeHoldAction } from "./actions";
@@ -33,15 +33,14 @@ export function PlaceHoldForm({ locations, reasonCodes, defaultLot, lots }: { lo
   const [state, dispatch] = useActionState<ActionState, FormData>(placeHoldAction, null);
   const [scope, setScope] = useState<"lot" | "location">("lot");
   const key = useClientKey(); // after hydration (ADR-125, ADR-132 §10)
+  const ask = useOnPageConfirm({ danger: true }); // QA6 P-04: on the page, never a browser pop-up
   const fe = state?.fieldErrors ?? {};
   return (
     <form
+      ref={ask.ref}
       action={dispatch}
       className="space-y-4"
-      onSubmit={(e) => {
-        const msg = scope === "location" ? "Every lot in this place is stopped and nothing new can be put there. Continue?" : "Nobody can use, set aside or ship this lot until QA decides. Continue?";
-        if (!window.confirm(msg)) e.preventDefault();
-      }}
+      onSubmit={ask.onSubmit(scope === "location" ? "Every lot in this place is stopped and nothing new can be put there. Continue?" : "Nobody can use, set aside or ship this lot until QA decides. Continue?")}
     >
       {key && <input type="hidden" name="idempotencyKey" value={key} />}
       <input type="hidden" name="scope" value={scope} />
@@ -77,13 +76,15 @@ export function PlaceHoldForm({ locations, reasonCodes, defaultLot, lots }: { lo
         <Textarea id="reason" name="reason" required minLength={5} maxLength={1000} />
       </Field>
       <FormMessage state={state} />
-      <SubmitButton variant="danger" size="lg" pendingText="Stopping…">Stop it</SubmitButton>
+      {ask.prompt}
+      {!ask.asking && <SubmitButton variant="danger" size="lg" pendingText="Stopping…">Stop it</SubmitButton>}
     </form>
   );
 }
 
 export function HeldIssueForm({ locations, lots }: { locations: { id: string; code: string; name: string; kind: string }[]; lots: LotOpt[] }) {
   const [key, renewKey] = useRenewableClientKey();
+  const ask = useOnPageConfirm({ danger: true }); // QA6 P-04
   // "From which place?" offers only the places that hold the chosen lot (one → chosen and hidden).
   const [places, setPlaces] = useState<PickCandidate[] | null>(null);
   const [, startPlaces] = useTransition();
@@ -102,7 +103,7 @@ export function HeldIssueForm({ locations, lots }: { locations: { id: string; co
   }, null);
   const fe = state?.fieldErrors ?? {};
   return (
-    <form action={dispatch} className="space-y-4" onSubmit={(e) => !window.confirm("Take out stopped stock as an exception? This is saved with your name.") && e.preventDefault()}>
+    <form ref={ask.ref} action={dispatch} className="space-y-4" onSubmit={ask.onSubmit("Take out stopped stock as an exception? This is saved with your name.")}>
       {key && <input type="hidden" name="idempotencyKey" value={key} />}
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-3 sm:col-span-2">
@@ -142,7 +143,8 @@ export function HeldIssueForm({ locations, lots }: { locations: { id: string; co
         <Textarea id="reason" name="reason" required minLength={5} maxLength={1000} />
       </Field>
       <FormMessage state={state} />
-      <SubmitButton variant="danger" size="lg" pendingText="Saving…">Take it out (exception)</SubmitButton>
+      {ask.prompt}
+      {!ask.asking && <SubmitButton variant="danger" size="lg" pendingText="Saving…">Take it out (exception)</SubmitButton>}
     </form>
   );
 }

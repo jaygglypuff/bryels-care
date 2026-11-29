@@ -179,7 +179,7 @@ export async function checklistCardAction(_: ActionState, fd: FormData): Promise
     const checker = await signer(ctx, fd, "checker", "production.line_clearance.approve", batchId);
     const r = await submitChecklist(ctx, { batchId, stepNo, answers, idempotencyKey: opt(fd, "idempotencyKey") }, { checker });
     refreshCurrentPage();
-    if (r.blocked) return { ok: false, tone: "warn", message: `Your answers are kept. This step is not done yet: ${r.blockers.join(" ")}` };
+    if (r.blocked) return { ok: false, tone: "warn", message: `Saved. This step is not done yet. ${r.blockers.join(" ")}` };
     if (r.status === "completed") return { ok: true, message: `Saved. ${plainWords(r.name)} is done.` };
     return { ok: true, message: "Saved. It waits for the second check on the checker's phone.", next: await nextCheck(ctx, "start_check", batchId) };
   } catch (e) {

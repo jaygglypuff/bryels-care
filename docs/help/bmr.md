@@ -1,12 +1,12 @@
 ---
 key: production.bmr
 title: Batch record (BMR), closure and paper pages
-version: 2
-updated_at: 2026-11-06
+version: 3
+updated_at: 2026-11-29
 sop: Not yet mapped. The QA document controller enters the SOP number in the SOP register (docs/training-plan.md §4)
 ---
 
-The batch manufacturing record is built from what was entered during the batch. You close it when everything is complete. A closed record can only be changed through a controlled reopen.
+The batch manufacturing record is built from what was entered during the batch. You close it when everything is complete. A closed record is changed only by opening it again, with a reason and two people.
 
 ## Print or view
 
@@ -24,8 +24,9 @@ The batch manufacturing record is built from what was entered during the batch. 
 
 ## Close the batch
 
-1. The closure page lists anything that blocks closure, for example an open deviation or an unreviewed page.
-2. When nothing blocks, press **Close the batch and make the final batch record**.
+1. **Before closing** lists each check. A line marked **Stops closing** must be fixed first, for example an open problem report or a paper page nobody checked.
+2. When nothing stops it, press **Close the batch and make the final batch record**, then **Yes, continue**.
+3. A closed batch still shows its checks, with the QA decision ("QA said OK to use" or "QA said Not OK").
 
 ## Reopen and amend
 

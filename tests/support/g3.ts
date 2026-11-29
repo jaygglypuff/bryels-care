@@ -108,13 +108,13 @@ export async function directBatchReadyToFinish(kit: Kit, c: Crew, opts: { planne
 }
 
 /** A production order (work order) with `batches` batches of 8.8 kg (≈ 61 bars), each made up to Finish. */
-export async function orderReadyToFinish(kit: Kit, c: Required<Crew>, opts: { batches?: number; salesOrderId?: string | null; wrappers?: string; batchSizeKg?: string } = {}) {
+export async function orderReadyToFinish(kit: Kit, c: Required<Crew>, opts: { batches?: number; salesOrderId?: string | null; wrappers?: string; batchSizeKg?: string; /** Only the first N batches are made (QA6 P-05); the rest stay planned. */ make?: number } = {}) {
   const [acs] = await db.select({ id: products.id }).from(products).where(eq(products.skuCode, "ACS-135"));
   const order = await createProductionOrder(c.planner, { productId: acs.id, plannedStart: manilaDay(0), plannedEnd: manilaDay(1), batchCount: opts.batches ?? 1, batchSizeKg: opts.batchSizeKg ?? "8.8", salesOrderId: opts.salesOrderId ?? null });
   await approveProductionOrder(c.manager, order.workOrderId);
   const list = await db.select().from(batches).where(eq(batches.workOrderId, order.workOrderId));
   const out: { batchId: string; batchNumber: string; wrappersLotId: string; wrapperMaterialId: string }[] = [];
-  for (const b of list.sort((x, y) => x.batchNumber.localeCompare(y.batchNumber))) {
+  for (const b of list.sort((x, y) => x.batchNumber.localeCompare(y.batchNumber)).slice(0, opts.make ?? list.length)) {
     await stageAll(c.warehouse, order.workOrderId, b.id);
     const r = await runSteps(c, b.id, { wrappers: opts.wrappers ?? "70", staged: true });
     out.push({ batchId: b.id, batchNumber: b.batchNumber, ...r });

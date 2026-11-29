@@ -17,6 +17,7 @@ import { DecisionHistory, DeviationStatusChip, InspectionStatusChip, QaStatusChi
 import { ConditionalDecideForm, ConditionalRequestForm, StartInspectionButton } from "../../w2c-forms";
 import { TestResultForm } from "./test-form";
 import { Help } from "@/ui/help/help";
+import { pctText } from "@/modules/production/qa6-words";
 
 export const metadata = { title: "Batch QA record" };
 
@@ -41,6 +42,8 @@ export default async function BatchReleasePage({ params }: { params: Promise<{ b
     throw e;
   }
   const { batch, lot } = v;
+  const ingredients = v.lines.filter((l) => l.materialKind !== "packaging");
+  const packaging = v.lines.filter((l) => l.materialKind === "packaging");
   const cr = v.canDecide ? await conditionalReleaseState(ctx, batch.id) : null;
   const stepsDone = v.steps.filter((s) => s.record).length;
   const liveTests = v.tests.filter((t) => t.live);
@@ -144,11 +147,11 @@ export default async function BatchReleasePage({ params }: { params: Promise<{ b
 
         <Card>
           <CardTitle action={v.exceptionCount > 0 ? <Chip tone="warn">{v.exceptionCount} outside the limits</Chip> : <Chip tone="ok">All within the limits</Chip>}>Ingredients weighed</CardTitle>
-          {v.lines.length === 0 ? (
+          {ingredients.length === 0 ? (
             <EmptyState title="No ingredients">This batch has no ingredient list.</EmptyState>
           ) : (
             <ul className="flex flex-col divide-y divide-line">
-              {v.lines.map((l) => {
+              {ingredients.map((l) => {
                 const exception = l.status === "exception" || l.dispenses.some((d) => !d.isWithinTolerance);
                 return (
                   <li key={l.id} className={cx("flex flex-col gap-1 py-2.5 text-[14px]", exception && "-mx-2 rounded-[6px] bg-[var(--warn-bg)] px-2")}>
@@ -157,7 +160,7 @@ export default async function BatchReleasePage({ params }: { params: Promise<{ b
                       {l.status === "pending" ? <Chip tone="neu">Not weighed</Chip> : exception ? <Chip tone="warn">Outside the limits</Chip> : <Chip tone="ok">OK</Chip>}
                     </span>
                     <span className="text-fg-2">
-                      Needed {fmtMass(l.theoreticalQtyG)} (± {D(l.tolerancePct).toString()} %) · weighed {fmtMass(l.dispensedQtyG)}
+                      Needed {fmtMass(l.theoreticalQtyG)} (± {pctText(l.tolerancePct)} %) · weighed {fmtMass(l.dispensedQtyG)}
                     </span>
                     {l.dispenses.find((d) => d.exceptionReason) && <span className="text-[13px]">Why: {l.dispenses.find((d) => d.exceptionReason)?.exceptionReason}</span>}
                     {l.dispenses.length > 0 && (
@@ -178,6 +181,22 @@ export default async function BatchReleasePage({ params }: { params: Promise<{ b
             </ul>
           )}
         </Card>
+
+        {packaging.length > 0 && (
+          // QA6 P-02 (ADR-141): wrappers, bottles, caps and boxes are counted when packing, in pieces, never "weighed".
+          <Card>
+            <CardTitle>Packaging (counted when packing)</CardTitle>
+            <ul className="flex flex-col divide-y divide-line" data-testid="qa-packaging">
+              {packaging.map((l) => (
+                <li key={l.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2.5 text-[14px]">
+                  <span className="font-medium">{l.materialName}</span>
+                  <span className="tabular text-fg-2">{fmtQty(l.theoreticalQtyG, l.baseUom, 0)} for this batch</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-[13px] text-muted">What was used, damaged and left over is on the batch record (Finish).</p>
+          </Card>
+        )}
 
         <Card>
           <CardTitle action={<Chip tone={stepsDone === v.steps.length ? "ok" : "warn"}>{stepsDone} / {v.steps.length}</Chip>}>Steps done</CardTitle>

@@ -82,6 +82,7 @@ export {
   releaseWorkOrder,
   reserveWorkOrderShortages,
   cancelWorkOrder,
+  endWorkOrderEarly,
   createBatchFromWorkOrder,
   syncWorkOrderProgress,
   workOrderInputSchema,
