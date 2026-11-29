@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { requireContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
 import { fmtDate, fmtDateTime, fmtQty } from "@/lib/qty";
-import { getShipment, lastDriverAtSite, shipmentReconciliation } from "@/modules/sales";
+import { getPackingView, getShipment, lastDriverAtSite, packCheckNext, shipmentReconciliation } from "@/modules/sales";
+import { NextApprover } from "@/ui/next-approver";
 import { billingStepOfShipment } from "@/modules/finance";
 import { billingStepWords } from "@/lib/billing-step-words";
 import { LineName } from "@/ui/line-name";
@@ -68,7 +69,10 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
     s.status === "draft" && v.pick ? (
       <DoNext text="Next: get the items from the shelf." action={{ label: "Continue getting from shelf", href: `/sales/picking/${v.pick.id}` }} />
     ) : s.status === "picked" ? (
-      ctx.can("inventory.pack.approve") ? (
+      // QA6 W-24: the person who took the items off the shelf is not offered "Check the box"; they read who checks it.
+      ctx.can("inventory.pack.approve") && (await getPackingView(ctx, s.id).then((p) => p.isPicker).catch(() => false)) ? (
+        <DoNext text="You took these off the shelf, so someone else does the second check." waitingFor={<NextApprover next={await packCheckNext(ctx, { shipmentId: s.id })} inline />} />
+      ) : ctx.can("inventory.pack.approve") ? (
         <DoNext text="Next: second check of the box, by someone who did not take the items off the shelf." action={{ label: "Check the box", href: `/sales/packing/${s.id}` }} />
       ) : (
         <DoNext text="Got from the shelf." waitingFor={`Waiting for ${await whoDoes(ctx, "inventory.pack.approve", s.siteId, "a checker")} to check the box a second time.`} />

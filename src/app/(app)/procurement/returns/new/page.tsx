@@ -2,15 +2,14 @@ import { requireContext } from "@/lib/auth/context";
 import { fmtDate } from "@/lib/qty";
 import { supplierOptions } from "@/modules/masterdata";
 import { recentReceiptsOfSupplier, returnReasonOptions, returnableLots } from "@/modules/procurement";
-import { Card, CardTitle, EmptyState, Field, Input, LinkButton, PageHeader, Select } from "@/ui/core";
-import { ActionForm } from "@/ui/form";
-import { MoreDetails, PageIntro } from "@/ui/guide";
+import { Card, CardTitle, EmptyState, LinkButton, PageHeader } from "@/ui/core";
+import { PageIntro } from "@/ui/guide";
 import { PlainList, PlainRow } from "@/ui/plain-list";
 import { StatusChip } from "@/ui/status";
 import { forbiddenAskLine } from "../../../forbidden-words";
 import { whoCanDo } from "@/modules/identity";
 import { PURCHASING_TEAM, teamFirst } from "../../../sales/who-words";
-import { createReturnAction } from "../../actions";
+import { NewReturnForm } from "../return-forms";
 import { SubNav, fmtBase } from "../../_ui";
 
 export const dynamic = "force-dynamic";
@@ -87,40 +86,7 @@ export default async function NewSupplierReturnPage({ searchParams }: { searchPa
               </ul>
             </>
           )}
-          <ActionForm action={createReturnAction} hidden={{ supplierId: chosen.id }} submit="Start the return" pending="Starting…" variant="cta">
-            {(fe) => (
-              <>
-                <Field label="Why does it go back?" htmlFor="reasonCode" error={fe.reasonCode}>
-                  <Select id="reasonCode" name="reasonCode" defaultValue="rejected_at_inspection" required>
-                    {reasons.map((r) => (
-                      <option key={r.code} value={r.code}>
-                        {r.label}
-                        {r.requiresNote ? " (explain below)" : ""}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Explain (needed for some reasons)" htmlFor="reasonNote" error={fe.reasonNote}>
-                  <Input id="reasonNote" name="reasonNote" />
-                </Field>
-                <MoreDetails>
-                  <Field label="From which delivery" htmlFor="goodsReceiptId">
-                    <Select id="goodsReceiptId" name="goodsReceiptId" defaultValue="">
-                      <option value="">Not sure / several</option>
-                      {receipts.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {fmtDate(r.receivedAt)} · {r.receiptNumber}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                  <Field label="Supplier's return number (if they gave one)" htmlFor="supplierRmaReference">
-                    <Input id="supplierRmaReference" name="supplierRmaReference" />
-                  </Field>
-                </MoreDetails>
-              </>
-            )}
-          </ActionForm>
+          <NewReturnForm supplierId={chosen.id} reasons={reasons.map((r) => ({ code: r.code, label: r.label, requiresNote: !!r.requiresNote }))} receipts={receipts.map((r) => ({ id: r.id, label: `${fmtDate(r.receivedAt)} · ${r.receiptNumber}` }))} />
         </Card>
       )}
     </div>

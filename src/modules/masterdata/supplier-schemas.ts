@@ -10,6 +10,24 @@ export const SUPPLIER_QUALITY_LABELS: Record<SupplierQualityStatus, string> = {
   suspended: "Suspended (receipts blocked)",
 };
 
+/**
+ * QA6 W-04: the supplier's QA status is QA's decision (`masterdata.supplier.approve`), never a field of the buyer's
+ * form. Transition table of statemachine.supplier_quality (decideSupplierQuality); every move needs a reason
+ * except "approved". Assumption A-QA6-SUP-01 (QA to confirm): one QA approver, who did not add the supplier.
+ */
+export const SUPPLIER_QUALITY_TRANSITIONS: Record<SupplierQualityStatus, readonly SupplierQualityStatus[]> = {
+  new: ["approved", "conditional", "suspended"],
+  approved: ["conditional", "suspended"],
+  conditional: ["approved", "suspended"],
+  suspended: ["approved", "conditional"],
+};
+/** QA's choices in plain words (W-04). */
+export const SUPPLIER_QUALITY_DECISION_WORDS: Record<Exclude<SupplierQualityStatus, "new">, string> = {
+  approved: "Approved: we may buy from them",
+  conditional: "Approved with conditions",
+  suspended: "Stopped: do not buy",
+};
+
 const optText = (max: number) =>
   z
     .string()
@@ -70,7 +88,14 @@ const suspensionReason = (v: { qualityStatus: string; qualityStatusReason: strin
     c.addIssue({ code: "custom", path: ["qualityStatusReason"], message: "Give the reason for suspending this supplier (at least 5 characters)." });
   }
 };
-export const SupplierInputSchema = SupplierFields.superRefine(suspensionReason);
+/** Edit: the QA status may be left out (kept); changing it needs QA's permission (updateSupplier). */
+export const SupplierInputSchema = SupplierFields.extend({
+  qualityStatus: z.enum(SUPPLIER_QUALITY_STATUSES, { message: "Choose a quality status." }).optional(),
+})
+  .strict()
+  .superRefine((v, c) => {
+    if (v.qualityStatus) suspensionReason({ qualityStatus: v.qualityStatus, qualityStatusReason: v.qualityStatusReason }, c);
+  });
 /** Create: the code may be left blank; the next SUP-nnnn is assigned (ADR-075). */
 export const SupplierCreateSchema = SupplierFields.extend({
   /** A new supplier starts "new (not yet checked)" unless QA says otherwise. */

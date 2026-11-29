@@ -5,9 +5,9 @@ import { plainDatesIn } from "@/lib/plain-date";
 import { fmtDateTime } from "@/lib/qty";
 import { lotsToPutAway, type PutAwayTask } from "@/modules/inventory";
 import { listMyNotifications } from "@/modules/platform";
-import { checksWaitingForMe, getOperatorHome, getPlannerNext, getWorkFlowCounts, type CheckItem } from "@/modules/analytics";
+import { checksWaitingForMe, getOperatorHome, getPlannerNext, getWorkFlowCounts, type CheckItem, type FlowCountKey } from "@/modules/analytics";
 import { customerOrdersShort, myFloorTasks, type ShortCustomerLine } from "@/modules/production";
-import { listReorderSuggestions } from "@/modules/procurement";
+import { listReorderSuggestions, openDeliveryProblemCount } from "@/modules/procurement";
 import { Card, CardTitle, LinkButton, PageHeader } from "@/ui/core";
 import { NextStep, PageIntro } from "@/ui/guide";
 import { homeIntro } from "@/ui/role-names";
@@ -15,7 +15,7 @@ import { homeHref, isFloor, navPersona } from "../nav";
 import { OperatorHome, TasksToday } from "./operator-home";
 import { PaperPackPrefetch } from "@/ui/paper-pack";
 import { OwnerHomePage } from "./owner-home";
-import { PROCUREMENT_LINES, WAREHOUSE_LINES, WorkList } from "./work-list";
+import { DELIVERY_PROBLEMS_LINE, PROCUREMENT_LINES, WAREHOUSE_LINES, WorkList, type WorkCount } from "./work-list";
 import { putAwaySentence } from "./home-next";
 import { ShopShelfCard } from "./shop-shelf-card";
 
@@ -42,12 +42,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     // the next job (A report #11, B13); purchasing's Home starts with what to buy (C report #5).
     const floorPerson = isFloor(navPersona((p) => ctx.can(p), ctx.roleCodes));
     const buyWhat = buyer && ctx.can("procurement.reorder_suggestion.view");
-    const [tiles, tasks, plan, buying, dispatch, short, putAway, messages, boxChecks, toBuy] = await Promise.all([
+    // QA6 W-03: delivery problems wait for the buyer's decision (and block QA until then).
+    const decidesProblems = buyer && ctx.can("procurement.purchase_order.edit") && ctx.can("procurement.receipt_discrepancy.approve");
+    const [tiles, tasks, plan, buying, dispatch, short, putAway, messages, boxChecks, toBuy, problems] = await Promise.all([
       getOperatorHome(ctx),
       floor ? myFloorTasks(ctx) : Promise.resolve([]),
       planner ? getPlannerNext(ctx) : Promise.resolve(null),
-      buyer ? getWorkFlowCounts(ctx, PROCUREMENT_LINES.map((l) => l.key)) : Promise.resolve([]),
-      warehouse ? getWorkFlowCounts(ctx, WAREHOUSE_LINES.map((l) => l.key)) : Promise.resolve([]),
+      buyer ? getWorkFlowCounts(ctx, PROCUREMENT_LINES.map((l) => l.key as FlowCountKey)) : Promise.resolve([]),
+      warehouse ? getWorkFlowCounts(ctx, WAREHOUSE_LINES.map((l) => l.key as FlowCountKey)) : Promise.resolve([]),
       // ADR-110 C4: customer orders short of stock, for the planner.
       planner ? customerOrdersShort(ctx) : Promise.resolve([] as ShortCustomerLine[]),
       putAwayFirst ? lotsToPutAway(ctx, { limit: 50 }).catch(() => [] as PutAwayTask[]) : Promise.resolve([] as PutAwayTask[]),
@@ -56,19 +58,23 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       // Box checks for the warehouse (the batch checks are already floor tasks).
       warehouse && !floor ? checksWaitingForMe(ctx).catch(() => [] as CheckItem[]) : Promise.resolve([] as CheckItem[]),
       buyWhat ? listReorderSuggestions(ctx, { status: "open" }).then((r) => r.length).catch(() => 0) : Promise.resolve(0),
+      decidesProblems ? openDeliveryProblemCount(ctx).catch(() => null) : Promise.resolve(null),
     ]);
+    const buyingLines = decidesProblems ? [DELIVERY_PROBLEMS_LINE, ...PROCUREMENT_LINES] : PROCUREMENT_LINES;
+    const buyingCounts: WorkCount[] = problems ? [{ key: "delivery_problems", count: problems.count, oldestAt: problems.oldestAt, untold: 0 }, ...buying] : buying;
     return (
       <>
-        <PageHeader title={`Good day, ${ctx.displayName.split(" ")[0]}`} subtitle={ctx.currentSite.name} />
+        {/* QA6 W-22 (rule A7): the title is Home for everyone; floor phones keep the greeting as the meta line. */}
+        <PageHeader title="Home" subtitle={floorPerson ? `Good day, ${ctx.displayName.split(" ")[0]} · ${ctx.currentSite.name}` : ctx.currentSite.name} />
         {!floorPerson && <PageIntro>{homeIntro(ctx.roleCodes)}</PageIntro>}
         {short.length > 0 && <CustomerOrdersShort lines={short} />}
         {plan && <PlannerNext plan={plan} canApprove={ctx.can("production.work_order.approve")} />}
-        {buyer && <BuyerNext counts={buying} toBuy={toBuy} />}
+        {buyer && <BuyerNext counts={buying} toBuy={toBuy} problems={problems?.count ?? 0} />}
         {putAway.length > 0 ? <PutAwayNext tasks={putAway} /> : warehouse && <WarehouseNext counts={dispatch} canCheck={boxChecks.length > 0} />}
         {boxChecks.length > 0 && <BoxChecks checks={boxChecks} />}
         {/* ADR-138: the online shop shelf, open boxes nobody counted, today's take-outs. */}
         {!floor && <ShopShelfCard ctx={ctx} />}
-        {buyer && <WorkList title="Your buying work" lines={PROCUREMENT_LINES} counts={buying} testId="procurement-work" />}
+        {buyer && <WorkList title="Your buying work" lines={buyingLines} counts={buyingCounts} testId="procurement-work" />}
         {warehouse && <WorkList title="Orders to send out" lines={WAREHOUSE_LINES} counts={dispatch} testId="warehouse-work" />}
         {floor && ctx.can("production.batch.view") && ctx.can("documents.generated_document.view") && <PaperPackPrefetch userId={ctx.userId} />}
         {floor ? (
@@ -177,8 +183,11 @@ function BoxChecks({ checks }: { checks: CheckItem[] }) {
 }
 
 /** ADR-110 C11 and round 5 (C report #5): what to buy first, then approved requests to order, then orders to send. */
-function BuyerNext({ counts, toBuy = 0 }: { counts: { key: string; count: number }[]; toBuy?: number }) {
+function BuyerNext({ counts, toBuy = 0, problems = 0 }: { counts: { key: string; count: number }[]; toBuy?: number; problems?: number }) {
   const n = (k: string) => counts.find((c) => c.key === k)?.count ?? 0;
+  // QA6 W-03: a delivery problem blocks QA's check of the lot, so it comes first.
+  if (problems > 0)
+    return <NextStep text={`Next: ${problems === 1 ? "1 delivery problem waits" : `${problems} delivery problems wait`} for your decision. QA checks the lots after it.`} action={{ label: "Decide them", href: "/procurement/delivery-problems" }} />;
   if (toBuy > 0)
     return <NextStep text={`Next: ${toBuy === 1 ? "1 item is" : `${toBuy} items are`} running low. Ask to buy ${toBuy === 1 ? "it" : "them"}.`} action={{ label: "See what to buy", href: "/procurement/reorder" }} />;
   if (n("pr_to_order") > 0)

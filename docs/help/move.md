@@ -1,8 +1,8 @@
 ---
 key: inventory.move
 title: Scan to move
-version: 2
-updated_at: 2026-10-30
+version: 3
+updated_at: 2026-11-28
 sop: SOP to be mapped by the warehouse lead (US-9-08)
 ---
 
@@ -22,6 +22,8 @@ Move a box or a lot from one location to another in three scans.
 
 1. Scan the location label where you put the goods.
 2. **This stock cannot go there**: the place does not accept this stock (for example stock waiting for QA onto a storage shelf). Choose another place.
+3. The shelves of the item's own section are listed first (**suggested**). A shelf of another section asks **Why does it go here?**; the move is not saved without a reason. The online shop shelf takes finished products only.
+4. A mistake in the amount (for example more than is loose on the shelf) shows under **How much?**.
 
 ## Confirm move
 

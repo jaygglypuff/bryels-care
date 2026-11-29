@@ -35,13 +35,17 @@ function qtyText(v: string, uom: string) {
 }
 
 const CAPTION: Record<string, string> = { material: "RAW MATERIAL", wip: "INTERMEDIATE · not for sale", finished_good: "FINISHED GOODS", location: "LOCATION" };
+/** QA6 W-12: the caption follows the item, so a wrapper or a carton never says RAW MATERIAL (the template stays "material"). */
+const MATERIAL_KIND_CAPTION: Record<string, string> = { packaging: "PACKAGING", consumable: "SUPPLIES" };
 
 /** Lot label data; throws not_found outside the user's sites (via the inventory module). */
 export async function lotLabelEntity(ctx: AuthContext, lotId: string): Promise<LabelEntity> {
   const lot = await getLotDetail(ctx, lotId);
   let appliesTo = "finished_good";
+  let materialKind: string | null = null;
   if (lot.itemKind === "material" && lot.materialId) {
     const [m] = await db.select({ kind: materials.materialKind }).from(materials).where(eq(materials.id, lot.materialId)).limit(1);
+    materialKind = m?.kind ?? null;
     appliesTo = m?.kind === "intermediate" ? "wip" : "material";
   }
   const onHand = lot.balances.reduce((a, b) => a.plus(b.qtyBase), D(0));
@@ -61,7 +65,7 @@ export async function lotLabelEntity(ctx: AuthContext, lotId: string): Promise<L
     entity: {
       payloadType: "LOT",
       value: lot.lotNumber,
-      caption: CAPTION[appliesTo],
+      caption: (appliesTo === "material" && materialKind ? MATERIAL_KIND_CAPTION[materialKind] : undefined) ?? CAPTION[appliesTo],
       itemCode: lot.itemCode || null,
       itemName: lot.itemName || null,
       inciName: lot.inciName ?? null,

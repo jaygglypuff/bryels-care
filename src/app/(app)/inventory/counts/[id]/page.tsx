@@ -23,6 +23,8 @@ import { CommandForm } from "../../_kit/forms";
 import { cancelCountAction, postCountAction, releaseCountAction, submitCountAction } from "../actions";
 import { ApproveForm, RecountForm, RejectLinesForm, ShelfCountForm } from "../count-forms";
 import { CountStatusChip } from "../status";
+import { whoCanDo } from "@/modules/identity";
+import { whoWords } from "../../../sales/who-words";
 
 export const metadata = { title: "Stock count" };
 
@@ -65,6 +67,14 @@ export default async function CountPage({ params }: { params: Promise<{ id: stri
   const locked = ["in_progress", "counted", "recount", "pending_approval", "approved"].includes(c.status);
   const canCancel = !["posted", "cancelled"].includes(c.status) && ctx.can("inventory.stock_count.approve");
 
+  // QA6 W-11: a recount is done by someone who did not count those lines: name them, and say who counted first.
+  const firstCounters = [...new Set(recountLines.map((l) => l.firstCountBy).filter((x): x is string => !!x))];
+  const recountWho =
+    c.status === "recount"
+      ? await whoCanDo(ctx, "inventory.stock_count.submit", c.siteId)
+          .then((w) => whoWords(w.people.filter((p) => !firstCounters.includes(p.name)), [], "someone at this site who did not count them"))
+          .catch(() => "someone at this site who did not count them")
+      : "";
   // Who approves (or saves) next, by name and role (ADR-109).
   const approvalNext = ["counted", "pending_approval", "approved"].includes(c.status) ? await countNextActors(ctx, c.id).catch(() => null) : null;
   const named = approvalNext ? <NextApprover next={approvalNext} inline /> : null;
@@ -86,14 +96,14 @@ export default async function CountPage({ params }: { params: Promise<{ id: stri
         return ctx.can("inventory.stock_count.submit") && recountLines.some((l) => !l.countedByMe) ? (
           <NextStep text="Some lines are very different. Count them again (you will not see the first amount)." action={{ label: "Count again", href: "#recount" }} />
         ) : (
-          <NextStep text="Some lines must be counted again." waitingFor="Waiting for someone who did not count them the first time (warehouse)." />
+          <NextStep text="Some lines must be counted again." waitingFor={`Waiting for ${recountWho} to count them again${firstCounters.length ? ` (not ${firstCounters.join(" or ")}, who counted them first)` : ""}.`} />
         );
       case "counted":
       case "pending_approval":
         return canApprove ? (
           <NextStep text={firstStepDone ? "Give the second OK for the differences." : "Check the differences and say why each one happened."} action={{ label: firstStepDone ? "Give second OK" : "Check the differences", href: "#check" }} />
         ) : (
-          <NextStep text="Counted." waitingFor={named ?? (firstStepDone ? "Waiting for a second manager (site manager or owner) to give the second OK." : "Waiting for a manager who did not count (site manager) to check the differences.")} />
+          <NextStep text={firstStepDone ? "First OK given. The difference needs a second OK." : "Counted."} waitingFor={named ?? (firstStepDone ? "Waiting for the second OK by the person the approval rule names (not the first approver)." : "Waiting for a manager who did not count (site manager) to check the differences.")} />
         );
       case "approved":
         return ctx.can("inventory.stock_count.post") ? (

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { Camera, Check, Search, X } from "lucide-react";
 import { resolvePickAction, searchPickAction } from "@/app/(app)/scan-pick-actions";
 import { ambiguousTypedMessage, classifyPickInput, cleanTyped, filterCandidates, isScannerBurst, matchTypedCode, missingMessage, notFoundMessage, notListedMessage, PICK_WORDS, submitValue, typeNumberMessage, type PickCandidate, type PickKind, type PickVia } from "@/lib/scan/pick";
@@ -45,6 +45,8 @@ type Base = {
   candidatesLabel?: string;
   hint?: string;
   error?: string | null;
+  /** QA6 W-10: the last scan's result, shown right under the label (above the list), so a phone sees it at once. */
+  notice?: ReactNode;
   /** Words fallback (server search). Off for offline screens. */
   search?: boolean;
   /** Tapping candidates allowed (false: verification by scan only). */
@@ -435,6 +437,7 @@ export function ScanOrPick(props: ScanOrPickProps) {
         {label}
       </p>
       {hint && <p className="-mt-1 text-[13px] text-muted">{hint}</p>}
+      {props.notice}
 
       {single ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-primary bg-primary-soft px-3 py-2" data-testid="pick-chosen">

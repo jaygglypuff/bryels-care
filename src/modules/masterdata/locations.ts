@@ -44,7 +44,7 @@ export const LOCATION_TRANSITIONS: Record<LocationStatus, readonly LocationStatu
 const LocationInput = z
   .object({
     warehouseId: z.string().uuid("Choose a warehouse."),
-    code: scanCode("Location code", "A-03"),
+    code: scanCode("Shelf code", "A-03"),
     name: reqText("the location name", 120),
     kind: z.enum(LOCATION_KINDS, { message: "Choose the location class." }),
     parentLocationId: optUuid,
@@ -60,7 +60,7 @@ const LocationInput = z
   })
   .strict();
 /** Create: the code may be left blank; the next LOC-nnnn is assigned (ADR-075). */
-const CreateLocationInput = LocationInput.extend({ code: optionalCode(scanCode("Location code", "A-03")) }).strict();
+const CreateLocationInput = LocationInput.extend({ code: optionalCode(scanCode("Shelf code", "A-03")) }).strict();
 
 export type LocationFilter = { siteId?: string; warehouseId?: string; kind?: string; q?: string; includeInactive?: boolean };
 
@@ -146,7 +146,7 @@ async function assertOrgUniqueCode(q: DbOrTx, ctx: AuthContext, code: string, ex
     .innerJoin(sites, eq(sites.id, locations.siteId))
     .where(and(eq(sites.organizationId, ctx.organizationId), eq(locations.code, code), exceptId ? ne(locations.id, exceptId) : undefined))
     .limit(1);
-  if (clash) throw new DomainError("conflict", `Location code ${code} is already used (site ${clash.siteCode}). Location codes are unique across the organization so a scanned label finds one place.`, { field: "code" });
+  if (clash) throw new DomainError("conflict", `Shelf code ${code} is already used (site ${clash.siteCode}). Shelf codes are unique across the organization so a scanned label finds one place.`, { field: "code" });
 }
 
 async function assertParent(q: DbOrTx, warehouseId: string, parentId: string | null, selfId?: string) {
@@ -212,7 +212,7 @@ export async function createLocation(ctx: AuthContext, raw: unknown, opts?: InTx
 export async function updateLocation(ctx: AuthContext, locationId: string, raw: unknown) {
   ctx.require("masterdata.location.edit");
   // ADR-088: the code may be left blank on edit (kept as is).
-  const p = parseInput(LocationInput.omit({ warehouseId: true }).extend({ code: optionalCode(scanCode("Location code", "A-03")) }), raw);
+  const p = parseInput(LocationInput.omit({ warehouseId: true }).extend({ code: optionalCode(scanCode("Shelf code", "A-03")) }), raw);
   return db.transaction(async (tx) => {
     const before = await loadLocation(tx, ctx, locationId, true);
     const v = { ...p, code: p.code ?? before.code };

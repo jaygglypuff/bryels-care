@@ -13,6 +13,7 @@ import { boxedQty, scanMove, undoMove, type MoveResult } from "@/modules/invento
 import { findContainerByNumber, getContainer } from "@/modules/inventory/containers";
 import { keywordMatches } from "@/modules/scan";
 import { actionError } from "../_kit/action-state";
+import { SECTION_LABELS, sectionForItem, type LocationSection } from "@/modules/masterdata";
 
 export type SourceInfo =
   | {
@@ -33,6 +34,9 @@ export type SourceInfo =
       status: string;
       allowedKinds: string[];
       locations: { id: string; code: string; loose: string; boxed: string }[];
+      /** QA6 W-20: the item's own section; its shelves are listed first. */
+      section: LocationSection;
+      sectionLabel: string;
     };
 
 export type LotMatch = { lotNumber: string; title: string; detail: string };
@@ -69,7 +73,7 @@ export async function lookupSourceAction(raw: string): Promise<Lookup<SourceInfo
     }
     const number = code.replace(/^BC:LOT:/, "");
     const [lot] = await db
-      .select({ lot: inventoryLots, mName: materials.name, pName: products.name })
+      .select({ lot: inventoryLots, mName: materials.name, pName: products.name, mKind: materials.materialKind })
       .from(inventoryLots)
       .leftJoin(materials, eq(materials.id, inventoryLots.materialId))
       .leftJoin(products, eq(products.id, inventoryLots.productId))
@@ -87,13 +91,14 @@ export async function lookupSourceAction(raw: string): Promise<Lookup<SourceInfo
       if (matches.length) return { ok: false, message: matches.length === 1 ? "Is this the one? Tap it." : `${matches.length} lots match. Tap the right one.`, matches };
       return { ok: false, message: `Nothing matches "${words}" at ${ctx.currentSite.name}. Scan the label, or try another word.` };
     }
-    return { ok: true, data: await lotSource(lot.lot, lot.mName ?? lot.pName ?? "") };
+    return { ok: true, data: await lotSource(lot.lot, lot.mName ?? lot.pName ?? "", lot.mKind) };
   } catch (e) {
     return { ok: false, message: actionError(e)?.message ?? "Lookup failed." };
   }
 }
 
-async function lotSource(lot: typeof inventoryLots.$inferSelect, itemName: string): Promise<SourceInfo> {
+async function lotSource(lot: typeof inventoryLots.$inferSelect, itemName: string, materialKind: string | null): Promise<SourceInfo> {
+  const section = sectionForItem({ itemKind: lot.itemKind === "product" ? "product" : "material", materialKind });
   const bals = await db
     .select({ id: locations.id, code: locations.code, qty: inventoryBalances.qtyBase })
     .from(inventoryBalances)
@@ -113,6 +118,8 @@ async function lotSource(lot: typeof inventoryLots.$inferSelect, itemName: strin
     status: lot.qualityStatus,
     allowedKinds: allowedDestinationKinds(lot.qualityStatus, lot.expiresOn),
     locations: rows.sort((a, b) => a.code.localeCompare(b.code)),
+    section,
+    sectionLabel: SECTION_LABELS[section],
   };
 }
 
@@ -121,13 +128,13 @@ export async function lotSourceById(lotId: string): Promise<SourceInfo | null> {
   const ctx = await requireContext();
   if (!ctx.can("inventory.lot.view") || !/^[0-9a-f-]{36}$/i.test(lotId)) return null;
   const [lot] = await db
-    .select({ lot: inventoryLots, mName: materials.name, pName: products.name })
+    .select({ lot: inventoryLots, mName: materials.name, pName: products.name, mKind: materials.materialKind })
     .from(inventoryLots)
     .leftJoin(materials, eq(materials.id, inventoryLots.materialId))
     .leftJoin(products, eq(products.id, inventoryLots.productId))
     .where(and(eq(inventoryLots.id, lotId), inArray(inventoryLots.siteId, [ctx.currentSiteId])))
     .limit(1);
-  return lot ? lotSource(lot.lot, lot.mName ?? lot.pName ?? "") : null;
+  return lot ? lotSource(lot.lot, lot.mName ?? lot.pName ?? "", lot.mKind) : null;
 }
 
 const MoveSchema = z.object({
@@ -154,7 +161,9 @@ export async function postMoveAction(input: z.input<typeof MoveSchema>): Promise
     return { ok: true, result };
   } catch (e) {
     const s = actionError(e);
-    return { ok: false, message: s?.message ?? "The move was not posted.", fieldErrors: s?.fieldErrors };
+    // QA6 W-20: an error that names its field (the amount, the reason) is shown at that field.
+    const field = e instanceof DomainError && typeof e.details?.field === "string" ? e.details.field : null;
+    return { ok: false, message: s?.message ?? "The move was not posted.", fieldErrors: field ? { ...(s?.fieldErrors ?? {}), [field]: s?.message ?? "" } : s?.fieldErrors };
   }
 }
 

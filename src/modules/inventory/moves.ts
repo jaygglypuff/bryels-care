@@ -23,6 +23,7 @@ import {
   transferRequestLines,
   transferRequests,
   users,
+  warehouses,
 } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import type { AuthContext } from "@/lib/auth/context";
@@ -32,6 +33,8 @@ import { fmtDateTime } from "@/lib/qty";
 import { fmtFriendly, parseQtyText } from "@/lib/units";
 import { qtyInputToBase } from "./units";
 import { postMovement } from "./ledger";
+import { assertPlaceFitsItems } from "./section-fit";
+import { isSection, sectionSql, type LocationSection } from "@/modules/masterdata";
 import { allowedDestinationKinds, isUuid } from "./lots";
 import { claimIdempotencyKey, storeIdempotentResult } from "./command-kit";
 import { assertLocationsNotFrozen } from "./freeze";
@@ -202,7 +205,7 @@ export async function scanMove(ctx: AuthContext, input: ScanMoveInput): Promise<
   // Usability test 2026-10-30: the quantity may be typed in kg/L ("20 kg"); converted to the base unit here.
   let lotQtyBase: Decimal | null = null;
   if (src.kind === "lot") {
-    if (!src.qtyUom && !parseQtyText(src.qty)?.unit && !QTY_RE.test(src.qty ?? "")) throw new DomainError("validation", "Enter a quantity greater than zero (up to 6 decimals).");
+    if (!src.qtyUom && !parseQtyText(src.qty)?.unit && !QTY_RE.test(src.qty ?? "")) throw new DomainError("validation", "Enter a quantity greater than zero (up to 6 decimals).", { field: "qty" });
     const [l] = await db.select({ baseUom: inventoryLots.baseUom }).from(inventoryLots).where(and(eq(inventoryLots.id, src.lotId), eq(inventoryLots.organizationId, ctx.organizationId))).limit(1);
     if (!l) throw new DomainError("not_found", "Lot not found in your sites.");
     lotQtyBase = qtyInputToBase(src.qty, src.qtyUom, l.baseUom);
@@ -275,16 +278,20 @@ export async function scanMove(ctx: AuthContext, input: ScanMoveInput): Promise<
     for (const lot of lots) await assertDestinationAllowed(tx, lot, to);
     await assertHoldAllowsMove(tx, from, to);
     await assertLocationsNotFrozen(tx, [from.id, to.id]);
+    // QA6 W-07: never raw material on the online shop shelf; another section's shelf needs a reason (kept on the
+    // transfer). After the hold and count locks, which no reason can lift.
+    await assertPlaceFitsItems(tx, lots, to, input.reason);
 
     if (!box) {
       const lot = lots[0];
-      if (lot.baseUom === "pcs" && !lineSpecs[0].qty.isInteger()) throw new DomainError("validation", "This lot is counted in pieces; enter a whole number.");
+      if (lot.baseUom === "pcs" && !lineSpecs[0].qty.isInteger()) throw new DomainError("validation", "This lot is counted in pieces; enter a whole number.", { field: "qty" });
       const loose = await looseQty(tx, lot.id, from.id);
       if (loose.lt(lineSpecs[0].qty)) {
         const boxed = await boxedQty(tx, lot.id, from.id);
         throw new DomainError(
           "insufficient_stock",
           `Only ${fmtFriendly(loose, lot.baseUom)} of lot ${lot.lotNumber} is loose at ${from.code}${boxed.gt(0) ? `; ${fmtFriendly(boxed, lot.baseUom)} is in boxes, so scan the box to move it` : ""}.`,
+          { field: "qty" },
         );
       }
     }
@@ -654,10 +661,13 @@ export async function listRecentTransfers(ctx: AuthContext, limit = 20) {
 export async function listSiteLocations(ctx: AuthContext, siteId = ctx.currentSiteId) {
   ctx.require("masterdata.location.view");
   ctx.requireSite(siteId);
-  return db
-    .select({ id: locations.id, code: locations.code, name: locations.name, kind: locations.kind })
+  // QA6 W-20: with the section (own section first in Move) and the online shop shelf flag (V-SHOP).
+  const rows = await db
+    .select({ id: locations.id, code: locations.code, name: locations.name, kind: locations.kind, takeoutShelf: locations.takeoutShelf, section: sql<string>`${sectionSql("locations", "warehouses")}` })
     .from(locations)
+    .innerJoin(warehouses, eq(warehouses.id, locations.warehouseId))
     .where(and(eq(locations.siteId, siteId), eq(locations.isActive, true)))
     .orderBy(asc(locations.code));
+  return rows.map((r) => ({ ...r, section: (isSection(r.section) ? r.section : "other") as LocationSection }));
 }
 

@@ -33,13 +33,32 @@ export function assertReceiptTransition(action: ReceiptAction, status: string, l
 
 export const DISCREPANCY_KINDS = ["short", "over", "damaged", "wrong_item", "missing_documents"] as const;
 export type DiscrepancyKind = (typeof DISCREPANCY_KINDS)[number];
-export const DISCREPANCY_LABELS: Record<DiscrepancyKind, string> = {
-  short: "Short delivery",
-  over: "Over-delivery",
+/**
+ * QA6 W-23: one word list for a delivery problem. The receive form, the receipt, QA's lot page, Delivery problems
+ * and the buyer's messages all use these words.
+ */
+export const DISCREPANCY_WORDS: Record<DiscrepancyKind, string> = {
+  short: "Less than ordered",
+  over: "More than ordered",
   damaged: "Damaged",
   wrong_item: "Wrong item",
-  missing_documents: "Missing documents",
+  missing_documents: "Papers missing",
 };
+export const DISCREPANCY_LABELS = DISCREPANCY_WORDS;
+/** Problems the buyer decides on Delivery problems (a posted receipt line against a purchase order). */
+export const DELIVERY_PROBLEM_KINDS: readonly DiscrepancyKind[] = ["short", "damaged", "wrong_item"];
+
+/** W-02: a posted line against a purchase order with one of these problems is decided once, on Delivery problems. */
+export function isDeliveryProblem(l: { kind: string | null | undefined; onPurchaseOrder: boolean; posted: boolean }): boolean {
+  return l.posted && l.onPurchaseOrder && !!l.kind && (DELIVERY_PROBLEM_KINDS as readonly string[]).includes(l.kind);
+}
+
+/** What QA (and everyone else) reads while a recorded problem still waits for purchasing (W-02, W-23: one wording). */
+export function discrepancyWaitWords(l: { receiptLabel: string; lineNo: number | null | undefined; kind: string; onPurchaseOrder: boolean; posted: boolean }): string {
+  const what = (DISCREPANCY_WORDS[l.kind as DiscrepancyKind] ?? l.kind.replace(/_/g, " ")).toLowerCase();
+  const where = `Delivery ${l.receiptLabel}${l.lineNo ? ` line ${l.lineNo}` : ""}`;
+  return isDeliveryProblem(l) ? `${where}: ${what}. Purchasing decides what happens on Delivery problems first.` : `${where}: ${what}. Purchasing accepts the problem on the delivery first.`;
+}
 /**
  * Kinds that stop posting until procurement approves them (data-model §3.4: "posting with an unapproved
  * over or wrong_item line is refused"). Every unapproved kind blocks QA release of the lot (W01-04, AC2).

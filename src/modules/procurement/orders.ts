@@ -707,10 +707,10 @@ export const purchaseOrderReceivingHooks: ReceivingPoHooks = {
         kind: "procurement.delivery_problem",
         severity: "warning",
         title: `Delivery problem: ${s?.name ?? "supplier"} (${po.poNumber})`,
-        body: `The delivery ${args.receiptLabel} came ${[...new Set(problems.map((p) => words[p.discrepancyKind!]))].join(" and ")}. Decide: the supplier sends the rest, ask them for money back, or the rest is not needed.`,
+        body: `Delivery ${args.receiptLabel} came ${[...new Set(problems.map((p) => words[p.discrepancyKind!]))].join(" and ")}. Decide on Delivery problems: the supplier sends the rest, ask them for money back, or the rest is not needed. QA checks the lot after your decision.`,
         entityType: "purchase_order",
         entityId: po.id,
-        link: `/procurement/orders/${po.id}#delivery-problems`,
+        link: `/procurement/delivery-problems`,
       });
     }
   },

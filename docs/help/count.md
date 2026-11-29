@@ -1,8 +1,8 @@
 ---
 key: inventory.count
 title: Count stock
-version: 3
-updated_at: 2026-11-08
+version: 4
+updated_at: 2026-11-28
 sop: SOP to be mapped by the warehouse lead (US-9-08)
 ---
 
@@ -29,10 +29,10 @@ Counting checks that the stock in the system matches what is on the shelf. While
 
 ## Count again
 
-- A line with a large difference must be counted again by a different person. Count it from the start and tap **Save the new count**.
+- A line with a large difference must be counted again by a different person. Count it from the start and tap **Save the new count**. The page names who may do it (not the person who counted it first).
 
 ## Differences
 
 - A site manager checks the **Differences** and gives a reason for each one.
-- Large differences need a second OK (for example the owner). Nobody approves a count they counted.
+- Large differences need a second OK (for example the owner). Only the person the approval rule names sees **Give second OK**; everyone else reads who gives it. Nobody approves a count they counted. The limits (how big a difference needs a second OK) are set by the owner in the approval rules.
 - After approval the manager taps **Save to stock**. The shelves open again.

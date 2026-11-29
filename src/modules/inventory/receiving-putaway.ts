@@ -14,7 +14,8 @@ import { allowedDestinationKinds, isUuid } from "./lots";
 import { fmtStock } from "./low-stock";
 import { looseQty } from "./moves";
 import { moveBoxesWithLot } from "./containers";
-import { SECTION_LABELS, SECTION_ORDER, isSection, sectionForItem, sectionSql, type LocationSection } from "@/modules/masterdata";
+import { assertPlaceFitsItems } from "./section-fit";
+import { SECTION_LABELS, SECTION_ORDER, isSection, outsideItemSection, sectionForItem, sectionSql, type LocationSection } from "@/modules/masterdata";
 
 /**
  * Put-away (W01-08, US-2-09): scan the lot label, then the destination location. Status-location rule
@@ -49,14 +50,18 @@ export async function putAwayOptions(ctx: AuthContext, lotRef: string) {
   );
   const destinations = (
     await db
-      .select({ id: locations.id, code: locations.code, name: locations.name, kind: locations.kind, section: sql<string>`${sectionSql("locations", "warehouses")}` })
+      .select({ id: locations.id, code: locations.code, name: locations.name, kind: locations.kind, takeoutShelf: locations.takeoutShelf, section: sql<string>`${sectionSql("locations", "warehouses")}` })
       .from(locations)
       .innerJoin(warehouses, eq(warehouses.id, locations.warehouseId))
       .where(and(eq(locations.siteId, lot.siteId), eq(locations.isActive, true), inArray(locations.kind, kinds)))
       .orderBy(asc(locations.code))
   )
-    .filter((l) => !held.has(l.id))
-    .map((l) => ({ ...l, section: isSection(l.section) ? l.section : ("other" as LocationSection), sectionLabel: SECTION_LABELS[isSection(l.section) ? l.section : "other"] }))
+    // QA6 W-07: the online shop shelf takes finished products only (V-SHOP), so it is not offered for a material lot.
+    .filter((l) => !held.has(l.id) && !(l.takeoutShelf && lot.itemKind !== "product"))
+    .map((l) => {
+      const section = isSection(l.section) ? l.section : ("other" as LocationSection);
+      return { ...l, section, sectionLabel: SECTION_LABELS[section], outside: l.kind === "storage" && outsideItemSection(suggestedSection, section) };
+    })
     .sort((a, b) => Number(b.section === suggestedSection) - Number(a.section === suggestedSection) || SECTION_ORDER[a.section] - SECTION_ORDER[b.section] || a.code.localeCompare(b.code));
   return {
     lot: { id: lot.id, lotNumber: lot.lotNumber, qualityStatus: lot.qualityStatus, expiresOn: lot.expiresOn, baseUom: lot.baseUom, itemCode: mat?.code ?? prod?.code ?? "", itemName: mat?.name ?? prod?.name ?? "", supplierLotNumber: lot.supplierLotNumber },
@@ -74,7 +79,8 @@ export async function putAwayOptions(ctx: AuthContext, lotRef: string) {
  * screen for gram/millilitre lots (kg = 1,000 g, L = 1,000 mL). Any other unit is refused.
  */
 /** `locationVia`: how the shelf was given ("scan", "typed": its code typed off the label, "tap"); kept in the movement meta (A-SCAN-TYPED-01). */
-export type PutAwayInput = { lotRef: string; locationRef: string; locationVia?: "scan" | "typed" | "tap" | null; fromLocationId?: string | null; qty?: string | null; qtyUom?: string | null; idempotencyKey: string };
+/** `reason`: why it goes to a shelf of another section (V-SECTION, QA6 W-07); refused without one. */
+export type PutAwayInput = { lotRef: string; locationRef: string; locationVia?: "scan" | "typed" | "tap" | null; fromLocationId?: string | null; qty?: string | null; qtyUom?: string | null; reason?: string | null; idempotencyKey: string };
 
 const FRIENDLY_UNITS: Record<string, { base: string; factor: number }> = { kg: { base: "g", factor: 1000 }, L: { base: "mL", factor: 1000 } };
 
@@ -120,7 +126,7 @@ export async function putAwayLot(ctx: AuthContext, input: PutAwayInput) {
       throw new DomainError(
         "blocked_lot",
         lot.qualityStatus === "quarantine"
-          ? `Lot ${lot.lotNumber} is waiting for the quality check, so it cannot go to ${to.code} yet. Leave it in ${suggestions[0] ?? "the hold area"} for now; put it away after QA approves it.`
+          ? `Lot ${lot.lotNumber} is waiting for the quality check, so it cannot go to ${to.code} yet. Leave it in ${suggestions[0] ?? "the QA waiting area"} for now; put it away after QA says OK.`
           : `Lot ${lot.lotNumber} is ${lot.qualityStatus.replace("_", " ")}, so it cannot go to ${to.code}. Put it in ${suggestions.join(" or ") || "a hold area"}.`,
         { rule: "V-LOC", allowedLocations: suggestions, allowedKinds: kinds },
       );
@@ -153,6 +159,9 @@ export async function putAwayLot(ctx: AuthContext, input: PutAwayInput) {
     if (heldIds.has(from.locationId) && !["quarantine", "hold", "rejected"].includes(to.kind)) {
       throw new DomainError("blocked_lot", `Stock in ${from.code} is stopped by QA and can only move to a waiting-for-check, stopped-by-QA or rejected place.`, { rule: "V-LOC" });
     }
+    // QA6 W-07: never raw material on the online shop shelf; another section's shelf needs a reason (after the locks).
+    const fit = await assertPlaceFitsItems(tx, [lot], to, input.reason);
+    const outsideReason = fit.outside ? input.reason!.trim().slice(0, 300) : null;
     // ADR-110 C3: with no quantity typed, put-away moves everything from there: the loose pieces AND the boxes of the
     // lot (one transfer of the whole balance; the boxes follow it, moveBoxesWithLot). A typed quantity moves loose pieces only.
     const typed = !!(input.qty && String(input.qty).trim());
@@ -167,9 +176,9 @@ export async function putAwayLot(ctx: AuthContext, input: PutAwayInput) {
         qtyBase: from.qty,
         sourceDocumentType: "put_away",
         sourceDocumentNumber: number,
-        reason: "Put-away",
+        reason: outsideReason ? `Put-away outside its section: ${outsideReason}` : "Put-away",
         idempotencyKey: key,
-        meta: { fromCode: from.code, toCode: to.code, withBoxes: true, scanned: { lot: input.lotRef.startsWith("BC:"), location: input.locationRef.startsWith("BC:") || input.locationVia === "scan" }, locationVia: input.locationVia ?? null },
+        meta: { fromCode: from.code, toCode: to.code, withBoxes: true, outsideSectionReason: outsideReason, scanned: { lot: input.lotRef.startsWith("BC:"), location: input.locationRef.startsWith("BC:") || input.locationVia === "scan" }, locationVia: input.locationVia ?? null },
       });
       const boxes = await moveBoxesWithLot(tx, ctx, { lotId: lot.id, fromLocationId: from.locationId, toLocationId: to.id, reason: `Put-away ${number}` });
       return { movementId: movement.id as string | null, number, lotNumber: lot.lotNumber, replayed: false, toCode: to.code as string | null, boxes };
@@ -200,9 +209,9 @@ export async function putAwayLot(ctx: AuthContext, input: PutAwayInput) {
       qtyBase: qty,
       sourceDocumentType: "put_away",
       sourceDocumentNumber: number,
-      reason: "Put-away",
+      reason: outsideReason ? `Put-away outside its section: ${outsideReason}` : "Put-away",
       idempotencyKey: key,
-      meta: { fromCode: from.code, toCode: to.code, scanned: { lot: input.lotRef.startsWith("BC:"), location: input.locationRef.startsWith("BC:") || input.locationVia === "scan" }, locationVia: input.locationVia ?? null },
+      meta: { fromCode: from.code, toCode: to.code, outsideSectionReason: outsideReason, scanned: { lot: input.lotRef.startsWith("BC:"), location: input.locationRef.startsWith("BC:") || input.locationVia === "scan" }, locationVia: input.locationVia ?? null },
     });
     return { movementId: movement.id as string | null, number, lotNumber: lot.lotNumber, replayed: false, toCode: to.code as string | null, boxes };
   });

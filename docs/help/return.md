@@ -1,8 +1,8 @@
 ---
 key: sales.return
 title: Receive a customer return
-version: 2
-updated_at: 2026-11-06
+version: 3
+updated_at: 2026-11-28
 sop: Not yet mapped. The QA document controller enters the SOP number in the SOP register (docs/training-plan.md §4)
 ---
 
@@ -25,7 +25,7 @@ Goods that a customer sends back are scanned against the delivery they left on. 
 
 1. When every box is scanned, press **Send for approval**.
 2. A different person opens the return and presses **Approve the return**. Or, under **Send back to be fixed**, they write **What needs fixing?** and press **Send back to draft**.
-3. When the goods are in the returns area, press **Take it in (kept apart for QA)** and confirm. Each line gets its own return lot, linked to the lot that was sent. The status shows **Back in, waiting for QA check**.
+3. When the goods are in the returns area, the warehouse (or the site manager) presses **Take it in (kept apart for QA)** and confirms. Each line gets its own return lot, linked to the lot that was sent. The status shows **Back in, waiting for QA check**.
 4. **Print return receipt** prints the paper for the customer or the driver.
 
 ## QA decides, then finish

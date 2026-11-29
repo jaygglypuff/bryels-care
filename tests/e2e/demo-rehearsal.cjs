@@ -649,6 +649,8 @@ async function pickEverything(page) {
       await qty.fill(loose[1].replace(/,/g, ''));
       await page.getByTestId('loose-qty-send').click();
       await qty.waitFor({ state: 'detached' });
+      // Like a box scan: wait for the refreshed list (the scan counted), so a stale "Next: go to" is not read again.
+      await page.getByText(new RegExp(`Scans so far \\(${guard + 1}\\)`)).waitFor().catch(() => {});
       (facts.pickedLots ??= []).push(lot[1]);
       log('  scanned lot', lot[1], 'and counted', loose[1], 'loose pieces');
     } else throw new Error('cannot read the pick line: ' + opt);
@@ -698,7 +700,8 @@ section('k. the Isla Spa order is set aside (use first); the warehouse gets it f
   await shot(page, 'isla-picked');
   await page.getByRole('button', { name: 'Finish getting from shelf' }).click();
   await waitUrl(page, /\/sales\/shipments\/[0-9a-f-]{36}\?done=picked/);
-  await expectText(page, 'Next: second check of the box, by someone who did not take the items off the shelf.');
+  // QA6 W-24: the picker is not offered "Check the box"; the page says someone else checks it, and who.
+  await expectText(page, 'You took these off the shelf, so someone else does the second check.');
   facts.islaShipmentUrl = page.url().replace(BASE, '').split('?')[0];
   facts.islaShipment = (await page.locator('main').innerText()).match(/SH-\d{2}-\d{5}/)[0];
   log('delivery', facts.islaShipment, 'waits for the second check');
@@ -944,8 +947,9 @@ section('u. take a few out: Mara records a Lazada order on her phone; Lito count
   await go(w.page, '/inventory/take-out/count');
   const row = w.page.getByTestId('count-left-list').locator('li').filter({ hasText: 'Not counted for' }).first();
   const head = row.locator('button').first();
-  const pieces = ((await head.innerText()).match(/(\d+)\s*$/) || [])[1];
-  assert(pieces, 'the quiet box shows the pieces the app expects');
+  // QA6 W-25: a blind count (the screen does not show what the app expects); the script reads it from the row.
+  const pieces = await row.getAttribute('data-expected');
+  assert(pieces, 'the quiet box knows the pieces the app expects');
   await head.click();
   await w.page.locator('input[id^="count-"]').fill(pieces);
   await w.page.getByTestId('count-save').click();

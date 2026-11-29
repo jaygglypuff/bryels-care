@@ -57,5 +57,19 @@ export function sectionForItem(item: { itemKind: "material" | "product"; materia
   return "raw_materials";
 }
 
+/** The three shelf sections an item belongs to (raw materials, packaging, finished goods). */
+const ITEM_SHELF_SECTIONS: readonly LocationSection[] = ["raw_materials", "packaging", "finished_goods"];
+
+/**
+ * QA6 W-07: whether a shelf is outside the item's own section, e.g. coconut oil (raw materials) on the online shop
+ * shelf (finished goods). Only shelves of the three item sections count; the QA area, returns, production, the
+ * receiving dock and the sending-out bay are never "outside" (their own rules come from the place class and the lot
+ * status). Items made in-house for production (intermediates) are not checked.
+ */
+export function outsideItemSection(itemSection: LocationSection, placeSection: LocationSection): boolean {
+  if (!ITEM_SHELF_SECTIONS.includes(placeSection) || !ITEM_SHELF_SECTIONS.includes(itemSection)) return false;
+  return itemSection !== placeSection;
+}
+
 /** Sort order for headings: the owner's walking order. */
 export const SECTION_ORDER: Record<LocationSection, number> = Object.fromEntries(LOCATION_SECTIONS.map((s, i) => [s, i])) as Record<LocationSection, number>;

@@ -147,7 +147,9 @@ describe("ADR-075 deleting drafts", () => {
     await expectCode(deleteSupplier(wh, s.id), "forbidden");
     await deleteSupplier(procurement, s.id);
     expect(await db.select().from(suppliers).where(eq(suppliers.id, s.id))).toHaveLength(0);
-    const approved = await createSupplier(procurement, { code: "", name: "Approved Supplier (fictional)", qualityStatus: "approved" });
+    // QA6 W-04: only someone with QA's supplier approval may add a supplier as approved.
+    await expectCode(createSupplier(procurement, { code: "", name: "Approved Supplier (fictional)", qualityStatus: "approved" }), "forbidden");
+    const approved = await createSupplier(await asUser(kit, "qa.lead@bryels-care.test", ["procurement", "qa_qc"], [kit.nfd, kit.rvs]), { code: "", name: "Approved Supplier (fictional)", qualityStatus: "approved" });
     await expectCode(deleteSupplier(procurement, approved.id), "state");
   });
 

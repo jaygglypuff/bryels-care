@@ -10,6 +10,7 @@ import { notifyRoles } from "@/modules/platform";
 import { PO_STATUS_LABEL, type PoStatus, transitionPo } from "./state";
 import { cleanText, idempotent, isUuid } from "./shared";
 import { lockPo } from "./orders";
+import { DISCREPANCY_WORDS } from "@/modules/inventory";
 
 /**
  * ADR-131 (C-office problem 11): delivery problems reach purchasing. A posted goods receipt line against a purchase order
@@ -20,6 +21,11 @@ import { lockPo } from "./orders";
  * - `close_rest` not needed: the open rest of the PO line is short-closed with the reason.
  *
  * One decision per receipt line (unique), audited, idempotent on the key. The receipt itself is never changed.
+ *
+ * QA6 W-02: the decision is the one decision for the event. It also accepts the receipt line's problem
+ * (`discrepancy_approved_by/at/note`, the same audit event as "accept" on the receipt), so QA may release the lot
+ * afterwards. That needs `procurement.receipt_discrepancy.approve` too, and the person who received the goods or
+ * wrote down the problem may not decide it (separation of duties, as for accepting on the receipt).
  */
 export type DeliveryProblem = {
   goodsReceiptLineId: string;
@@ -40,8 +46,10 @@ export type DeliveryProblem = {
   decision: { decision: string; note: string; decidedAt: Date } | null;
 };
 
-const KIND_WORDS: Record<string, string> = { short: "Less than ordered", damaged: "Damaged", wrong_item: "Wrong item" };
-export const deliveryProblemKindWords = (k: string) => KIND_WORDS[k] ?? k.replace(/_/g, " ");
+/** One word list for a delivery problem (W-23): the receive form, QA's lot page and Delivery problems say the same. */
+export const deliveryProblemKindWords = (k: string) => (DISCREPANCY_WORDS as Record<string, string>)[k] ?? k.replace(/_/g, " ");
+
+export const DELIVERY_PROBLEM_DECISION_WORDS: Record<string, string> = { send_more: "The supplier sends the rest", money_back: "Ask for money back", close_rest: "The rest is not needed" };
 
 /** Delivery problems at the caller's sites (open first), optionally of one purchase order. */
 export async function listDeliveryProblems(ctx: AuthContext, f: { purchaseOrderId?: string; openOnly?: boolean } = {}): Promise<DeliveryProblem[]> {
@@ -82,8 +90,23 @@ export async function listDeliveryProblems(ctx: AuthContext, f: { purchaseOrderI
   }));
 }
 
+/** QA6 W-03: open delivery problems at one site (the buyer's Home line and the menu badge): how many, and the oldest. */
+export async function openDeliveryProblemCount(ctx: AuthContext, siteId: string = ctx.currentSiteId): Promise<{ count: number; oldestAt: Date | null }> {
+  ctx.require("procurement.purchase_order.view");
+  ctx.requireSite(siteId);
+  const [r] = await db
+    .select({ n: sql<number>`count(*)::int`, oldest: sql<Date | null>`min(${goodsReceipts.postedAt})` })
+    .from(goodsReceiptLines)
+    .innerJoin(goodsReceipts, eq(goodsReceipts.id, goodsReceiptLines.goodsReceiptId))
+    .innerJoin(purchaseOrderLines, eq(purchaseOrderLines.id, goodsReceiptLines.purchaseOrderLineId))
+    .leftJoin(deliveryProblemDecisions, eq(deliveryProblemDecisions.goodsReceiptLineId, goodsReceiptLines.id))
+    .where(and(eq(goodsReceipts.organizationId, ctx.organizationId), eq(goodsReceipts.siteId, siteId), eq(goodsReceipts.status, "posted"), inArray(goodsReceiptLines.discrepancyKind, ["short", "damaged", "wrong_item"]), isNull(deliveryProblemDecisions.id)));
+  return { count: Number(r?.n ?? 0), oldestAt: r?.oldest ? new Date(r.oldest) : null };
+}
+
 export async function decideDeliveryProblem(ctx: AuthContext, input: { goodsReceiptLineId: string; decision: string; note: string; idempotencyKey?: string | null }) {
   ctx.require("procurement.purchase_order.edit");
+  ctx.require("procurement.receipt_discrepancy.approve");
   if (!(DELIVERY_PROBLEM_DECISIONS as readonly string[]).includes(input.decision)) throw new DomainError("validation", "Choose what happens next.", { field: "decision" });
   const note = cleanText(input.note, 500, "note", "Note");
   if (!note || note.length < 3) throw new DomainError("validation", "Say what was agreed (at least 3 characters).", { field: "note" });
@@ -99,6 +122,7 @@ export async function decideDeliveryProblem(ctx: AuthContext, input: { goodsRece
     if (!row || !ctx.allowedSiteIds.includes(row.gr.siteId)) throw new DomainError("not_found", "Delivery line not found in your sites.");
     const po = await lockPo(tx, ctx, row.pl.purchaseOrderId);
     ctx.requireAt("procurement.purchase_order.edit", po.siteId);
+    ctx.requireAt("procurement.receipt_discrepancy.approve", po.siteId);
     const { result } = await idempotent(tx, ctx, input.idempotencyKey ?? null, "procurement.delivery_problem.decide", async () => {
       if (row.gr.status !== "posted" || !row.gl.discrepancyKind || !["short", "damaged", "wrong_item"].includes(row.gl.discrepancyKind)) throw new DomainError("state", "This delivery line has no problem to decide.");
       const [done] = await tx.select({ id: deliveryProblemDecisions.id }).from(deliveryProblemDecisions).where(eq(deliveryProblemDecisions.goodsReceiptLineId, row.gl.id)).limit(1);
@@ -111,7 +135,25 @@ export async function decideDeliveryProblem(ctx: AuthContext, input: { goodsRece
           await tx.update(purchaseOrderLines).set({ lineStatus: "short_closed", shortClosedAt: new Date(), shortClosedBy: ctx.userId, shortCloseReason: note, updatedAt: new Date() }).where(eq(purchaseOrderLines.id, pl.id));
         }
       }
+      // The same rule as accepting the problem on the receipt: not the person who received or wrote it down.
+      const excluded = new Set([row.gr.receivedBy, row.gr.createdBy, row.gl.discrepancyRecordedBy, row.gl.createdBy].filter(Boolean) as string[]);
+      const sodWords = "You received these goods or wrote down this problem, so another buyer decides it (separation of duties).";
+      if (ctx.sodBlocksAt(excluded.has(ctx.userId), sodWords, po.siteId)) throw new DomainError("separation_of_duties", sodWords, ctx.refusalDetails());
       await tx.insert(deliveryProblemDecisions).values({ organizationId: ctx.organizationId, siteId: po.siteId, goodsReceiptLineId: row.gl.id, purchaseOrderLineId: pl.id, decision: input.decision, note, decidedBy: ctx.userId, idempotencyKey: input.idempotencyKey ?? null });
+      if (!row.gl.discrepancyApprovedBy) {
+        const now = new Date();
+        const acceptNote = `${DELIVERY_PROBLEM_DECISION_WORDS[input.decision]}: ${note}`.slice(0, 500);
+        await tx.update(goodsReceiptLines).set({ discrepancyApprovedBy: ctx.userId, discrepancyApprovedAt: now, discrepancyApprovalNote: acceptNote, updatedAt: now }).where(eq(goodsReceiptLines.id, row.gl.id));
+        await audit(tx, ctx, {
+          action: "procurement.goods_receipt_line.discrepancy_approved",
+          entityType: "goods_receipt_line",
+          entityId: row.gl.id,
+          entityNumber: row.gr.receiptNumber,
+          siteId: row.gr.siteId,
+          reason: acceptNote,
+          after: { receiptId: row.gr.id, lineNo: row.gl.lineNo, kind: row.gl.discrepancyKind, via: "delivery_problem", decision: input.decision },
+        });
+      }
       await audit(tx, ctx, { action: "procurement.delivery_problem.decided", entityType: "purchase_order", entityId: po.id, entityNumber: po.poNumber, siteId: po.siteId, reason: note, after: { goodsReceiptLineId: row.gl.id, kind: row.gl.discrepancyKind, decision: input.decision, lineNo: pl.lineNo } });
       if (input.decision === "money_back") {
         await notifyRoles(tx, { roleCodes: ["finance"], siteId: po.siteId }, {

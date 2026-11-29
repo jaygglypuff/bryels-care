@@ -8,6 +8,7 @@ import { Chip } from "@/ui/status";
 import { Forbidden } from "../../forbidden";
 import { SubNav, fmtBase } from "../_ui";
 import { DecideDeliveryProblem } from "./decide-form";
+import { whoDoes } from "../../sales/next-step";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Delivery problems" };
@@ -22,7 +23,9 @@ export default async function DeliveryProblemsPage() {
   const ctx = await requireContext();
   if (!ctx.can("procurement.purchase_order.view")) return <Forbidden what="delivery problems" permission="procurement.purchase_order.view" />;
   const rows = await listDeliveryProblems(ctx);
-  const canDecide = ctx.can("procurement.purchase_order.edit");
+  // QA6 W-02: the decision also accepts the problem on the delivery, so it needs both permissions.
+  const canDecide = ctx.can("procurement.purchase_order.edit") && ctx.can("procurement.receipt_discrepancy.approve");
+  const deciders = !canDecide && rows.some((r) => !r.decision) ? await whoDoes(ctx, "procurement.purchase_order.edit", ctx.currentSiteId, "purchasing") : "purchasing";
   const open = rows.filter((r) => !r.decision);
   return (
     <>
@@ -33,7 +36,7 @@ export default async function DeliveryProblemsPage() {
         <EmptyState title="No delivery problems">When the warehouse writes down a short, damaged or wrong delivery, it shows here and you get a message.</EmptyState>
       ) : (
         <div className="flex flex-col gap-3" data-testid="delivery-problems">
-          {open.length > 0 && <p className="text-[14px] font-medium">{open.length === 1 ? "1 problem waits for your decision." : `${open.length} problems wait for your decision.`}</p>}
+          {open.length > 0 && <p className="text-[14px] font-medium">{open.length === 1 ? "1 problem waits" : `${open.length} problems wait`} for {canDecide ? "your decision" : "a decision"}. QA cannot say OK to the lot before it.</p>}
           {rows.map((r) => (
             <Card key={r.goodsReceiptLineId}>
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -57,15 +60,15 @@ export default async function DeliveryProblemsPage() {
                 {r.decision ? <Chip tone="ok">Decided</Chip> : <Chip tone="warn">To decide</Chip>}
               </div>
               {r.decision ? (
-                <p className="mt-2 text-[14px]">
-                  {DECISION_WORDS[r.decision.decision] ?? r.decision.decision}: {r.decision.note} ({fmtDate(r.decision.decidedAt)})
+                <p className="mt-2 text-[14px]" role="status">
+                  {DECISION_WORDS[r.decision.decision] ?? r.decision.decision}: {r.decision.note} ({fmtDate(r.decision.decidedAt)}). The problem is accepted on the delivery, so QA may check the lot.
                 </p>
               ) : canDecide ? (
                 <div className="mt-3">
-                  <DecideDeliveryProblem goodsReceiptLineId={r.goodsReceiptLineId} canSendMore={r.lineStatus === "open"} />
+                  <DecideDeliveryProblem goodsReceiptLineId={r.goodsReceiptLineId} canSendMore={r.lineStatus === "open"} primary={r.goodsReceiptLineId === open[0]?.goodsReceiptLineId} />
                 </div>
               ) : (
-                <p className="mt-2 text-[14px] text-fg-2">Purchasing decides this with the supplier.</p>
+                <p className="mt-2 text-[14px] text-fg-2">Waiting for {deciders} to decide this with the supplier. QA checks the lot after the decision.</p>
               )}
             </Card>
           ))}

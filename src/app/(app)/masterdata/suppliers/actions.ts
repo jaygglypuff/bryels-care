@@ -18,8 +18,8 @@ function input(fd: FormData): SupplierInput {
     country: s("country"),
     paymentTermsDays: s("paymentTermsDays"),
     defaultLeadTimeDays: s("defaultLeadTimeDays"),
-    qualityStatus: s("qualityStatus") as SupplierInput["qualityStatus"],
-    qualityStatusReason: s("qualityStatusReason"),
+    // QA6 W-04: the form has no QA status; it is QA's decision (decideSupplierQuality). Sent only by other callers.
+    ...(fd.has("qualityStatus") ? { qualityStatus: s("qualityStatus") as SupplierInput["qualityStatus"], qualityStatusReason: s("qualityStatusReason") } : {}),
     isActive: fd.get("isActive") === "on",
     notes: s("notes"),
     category: s("category"),
@@ -31,7 +31,7 @@ export async function saveSupplierAction(_p: ActionState, fd: FormData): Promise
   let target: string;
   try {
     const ctx = await requireContext();
-    const s = id ? await updateSupplier(ctx, id, input(fd)) : await createSupplier(ctx, input(fd));
+    const s = id ? await updateSupplier(ctx, id, input(fd)) : await createSupplier(ctx, { ...input(fd), qualityStatus: "new" });
     target = id ? `/masterdata/suppliers/${s.id}?saved=1` : `/procurement/suppliers/${s.id}?created=1`;
   } catch (e) {
     return toActionState(e);

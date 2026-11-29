@@ -48,7 +48,7 @@ export default async function ReceiptLabelsPage({ params, searchParams }: { para
       <h1 className="text-[22px] font-semibold">Labels for this delivery</h1>
       {posted && (
         <Banner tone="ok" title="Delivery saved">
-          {gr.lines.length} new {gr.lines.length === 1 ? "lot waits" : "lots wait"} for the quality check. Print the labels, stick one on every sack and leave them in the hold area.
+          {gr.lines.length} new {gr.lines.length === 1 ? "lot waits" : "lots wait"} for the quality check. Print the labels, stick one on every sack or carton and leave them in the QA waiting area.
         </Banner>
       )}
       {gr.siteId !== ctx.currentSiteId ? (

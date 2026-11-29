@@ -152,7 +152,7 @@ describe("goods receipt draft → post (US-2-07)", () => {
     await postReceipt(wh, { receiptId: d2.receiptId });
     const [l2] = await linesOf(d2.receiptId);
     await recordLineDiscrepancy(wh, { lineId: l2.id, kind: "damaged", note: "Drum dented on unloading" });
-    expect((await lotReleaseBlockers(db, l2.lotId!)).join(" ")).toMatch(/not yet approved/);
+    expect((await lotReleaseBlockers(db, l2.lotId!)).join(" ")).toMatch(/Purchasing accepts the problem/);
     await expectDomain(decideLot(qa, { lotId: l2.lotId!, decision: "release", reason: "CoA reviewed, conforms" }), "state");
     await approveLineDiscrepancy(procurement, { lineId: l2.id, note: "Dent cosmetic only; accepted" });
     await decideLot(qa, { lotId: l2.lotId!, decision: "release", reason: "CoA reviewed, conforms" });

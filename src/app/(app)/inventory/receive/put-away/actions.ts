@@ -20,6 +20,7 @@ export async function putAwayAction(_p: ActionState, fd: FormData): Promise<Acti
       fromLocationId: String(fd.get("fromLocationId") ?? "") || null,
       qty: String(fd.get("qty") ?? "") || null,
       qtyUom: String(fd.get("qtyUom") ?? "") || null,
+      reason: String(fd.get("reason") ?? "") || null,
       idempotencyKey: formKey(fd),
     });
     // ADR-110 C16: no movement number on the floor (it stays in Stock changes and the audit trail). C3: boxes are named.

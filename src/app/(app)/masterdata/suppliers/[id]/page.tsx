@@ -42,7 +42,9 @@ export default async function SupplierPage({ params, searchParams }: { params: P
         meta={[<span key="code" className="font-mono">{s.code}</span>]}
       />
       <PageIntro>A company you buy from: who to call, and which materials QA has approved from them.</PageIntro>
-      {s.qualityStatus === "new" ? (
+      {s.qualityStatus === "new" && ctx.can("masterdata.supplier.approve") && s.createdBy !== ctx.userId ? (
+        <NextStep text="This supplier is new: check it and say if we may buy from them." action={{ label: "Check the supplier", href: `/procurement/suppliers/${s.id}` }} />
+      ) : s.qualityStatus === "new" ? (
         <NextStep text="This supplier is new: QA checks it before we buy." waitingFor={await waitingFor(ctx, "masterdata.supplier.approve", null, "to check the supplier", "QA")} />
       ) : s.qualityStatus === "suspended" ? (
         <NextStep text="Stopped: do not buy from this supplier." waitingFor={await waitingFor(ctx, "masterdata.supplier.approve", null, "to decide if we may buy from them again", "QA")} />

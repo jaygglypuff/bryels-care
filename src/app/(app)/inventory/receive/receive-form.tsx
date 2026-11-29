@@ -83,7 +83,8 @@ export type ReceiptFormInitial = {
   lines: ReceiptFormLine[];
 };
 
-type Line = ReceiptFormLine & { key: number; expiryTouched: boolean; showExpiry?: boolean; purchaseOrderLineId?: string; po?: PoFormLine; skip?: boolean; notOnPo?: boolean; amountOk?: boolean };
+/** `anotherLot`: QA6 W-06, a second supplier lot of the same order line (same purchaseOrderLineId, its own lot number and expiry). */
+type Line = ReceiptFormLine & { key: number; expiryTouched: boolean; showExpiry?: boolean; purchaseOrderLineId?: string; po?: PoFormLine; skip?: boolean; notOnPo?: boolean; amountOk?: boolean; anotherLot?: boolean };
 
 /**
  * The unit a receive line starts in (usability test 2026-10-30: Palm Oil started in g and "50" saved
@@ -237,11 +238,22 @@ export function ReceiveForm({
     );
   }
 
+  // QA6 W-06: one order line delivered as two supplier lots: a second card for the same order line, right after it.
+  function addAnotherLot(after: Line) {
+    setLines((ls) => {
+      const at = ls.findIndex((x) => x.key === after.key);
+      const extra: Line = { ...blank(nextKey, after.materialId), uom: after.uom, purchaseOrderLineId: after.purchaseOrderLineId, po: after.po, anotherLot: true, locationId: after.locationId };
+      return [...ls.slice(0, at + 1), extra, ...ls.slice(at + 1)];
+    });
+    setNextKey((k) => k + 1);
+    setTimeout(() => document.getElementById(`line-${nextKey}-qty`)?.focus(), 50);
+  }
+
   const sent = lines.filter((l) => !l.skip);
   // Lines are sent in screen order (skipped PO lines left out); field errors come back as lines.<index>.<field>.
   const indexOf = new Map(sent.map((l, i) => [l.key, i]));
   const payload = JSON.stringify(
-    sent.map(({ key: _k, expiryTouched: _e, showExpiry: _x, po: _p, skip: _s, amountOk: _a, notOnPo, lineId, purchaseOrderLineId, ...rest }) => ({
+    sent.map(({ key: _k, expiryTouched: _e, showExpiry: _x, po: _p, skip: _s, amountOk: _a, anotherLot: _l, notOnPo, lineId, purchaseOrderLineId, ...rest }) => ({
       ...rest,
       brand: rest.brand?.trim() || matOf(rest.materialId)?.brand || "",
       lineId: lineId ?? "",
@@ -344,17 +356,17 @@ export function ReceiveForm({
                 </h2>
                 {l.po && (
                   <p className="text-[13px] text-muted">
-                    Ordered {l.po.orderedText} · still to come <strong className="text-fg">{l.po.openText}</strong>
+                    {l.anotherLot ? "Another lot of the same order line · " : ""}Ordered {l.po.orderedText} · still to come <strong className="text-fg">{l.po.openText}</strong>
                   </p>
                 )}
               </div>
-              {l.po ? (
+              {l.po && !l.anotherLot ? (
                 <label className="flex min-h-[44px] items-center gap-2 text-[14px]">
                   <input type="checkbox" className="size-5" checked={!!l.skip} onChange={(e) => update(l.key, { skip: e.target.checked })} />
                   Not in this delivery
                 </label>
               ) : (
-                lines.length > 1 && (
+                (lines.length > 1 || l.anotherLot) && (
                   <Button type="button" variant="ghost" size="sm" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} aria-label={`Remove item ${pos + 1}`}>
                     <Trash2 size={14} /> Remove
                   </Button>
@@ -472,6 +484,12 @@ export function ReceiveForm({
                     Goes to <strong className="text-fg">{place ? place.name : "—"}</strong>
                     {mat.section && place?.section !== mat.section ? ` until QA says OK, then to ${sectionName(mat.section)}${storeIn.length ? ` (${storeIn.join(", ")})` : ""}` : ""}
                   </p>
+                )}
+
+                {l.po && (
+                  <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => addAnotherLot(l)} data-testid={`another-lot-${pos + 1}`}>
+                    <Plus size={14} /> Another lot of this item
+                  </Button>
                 )}
 
                 <details className="group mt-2" open={moreErrors || !!l.discrepancyKind || expired}>

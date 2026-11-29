@@ -1,4 +1,5 @@
 "use server";
+import { decideSupplierQuality } from "@/modules/masterdata";
 import { plural } from "@/lib/plural";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -107,11 +108,20 @@ async function inPlace(fn: () => Promise<string | { message: string; next: NextA
 
 /* ------------------------------------------------------------------ approved-supplier list */
 
+/** QA6 W-04: QA's decision on a supplier (approved, with conditions, stopped). The service checks the permission. */
+export async function decideSupplierQualityAction(_p: ActionState, fd: FormData): Promise<ActionState> {
+  return inPlace(async () => {
+    const ctx = await requireContext();
+    const r = await decideSupplierQuality(ctx, { supplierId: str(fd, "supplierId"), status: str(fd, "status"), reason: opt(fd, "reason") });
+    return r.status === "approved" ? "Saved: we may buy from this supplier." : r.status === "conditional" ? "Saved: approved with conditions." : "Saved: stopped. No new orders or deliveries from this supplier.";
+  });
+}
+
 export async function proposePairAction(_p: ActionState, fd: FormData): Promise<ActionState> {
   return inPlace(async () => {
     const ctx = await requireContext();
     await proposeSupplierMaterial(ctx, { supplierId: str(fd, "supplierId"), materialId: str(fd, "materialId"), supplierPartNumber: opt(fd, "supplierPartNumber"), note: str(fd, "note"), auditDate: opt(fd, "auditDate") });
-    return "Proposed. QA decides on the approved list.";
+    return "Sent to QA. QA says yes or no; you get a message.";
   });
 }
 
@@ -280,7 +290,9 @@ export async function decideDeliveryProblemAction(_p: ActionState, fd: FormData)
   return inPlace(async () => {
     const ctx = await requireContext();
     const r = await decideDeliveryProblem(ctx, { goodsReceiptLineId: str(fd, "goodsReceiptLineId"), decision: str(fd, "decision"), note: str(fd, "note"), idempotencyKey: opt(fd, "idempotencyKey") });
-    return r.decision === "send_more" ? "Saved: the supplier sends the rest. The order stays open for it." : r.decision === "money_back" ? "Saved: finance is told to expect money back from the supplier." : "Saved: the rest is not needed. That order line is closed.";
+    const what = r.decision === "send_more" ? "Saved: the supplier sends the rest. The order stays open for it." : r.decision === "money_back" ? "Saved: finance is told to expect money back from the supplier." : "Saved: the rest is not needed. That order line is closed.";
+    // QA6 W-02: the decision also accepts the problem on the delivery, so QA may check the lot now.
+    return `${what} QA may check the lot now.`;
   });
 }
 

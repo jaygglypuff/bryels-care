@@ -56,7 +56,7 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
     <div className="space-y-5">
       <PageHeader
         title="Shelves and areas (set up)"
-        actions={canCreate && opts.warehouses.length > 0 ? <LinkButton href="#add" variant="cta">+ Add location</LinkButton> : undefined}
+        actions={canCreate && opts.warehouses.length > 0 ? <LinkButton href="#add" variant="cta">New shelf</LinkButton> : undefined}
       />
       <PageIntro>A location is a place where stock sits at {site.name}: a room, rack, shelf or bin. Tap Edit to rename one.</PageIntro>
       <LocationHelp canSeeSites={ctx.can("masterdata.site.view")} />
@@ -108,7 +108,7 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
       </Card>
       {rows.length === 0 ? (
         <EmptyState title={filtered ? "No locations match" : "No locations at this site"} action={filtered ? <LinkButton href="/masterdata/locations" variant="secondary">Clear filters</LinkButton> : undefined}>
-          {filtered ? "Try another filter." : canCreate ? (opts.warehouses.length ? "Add the first place below: type its name and press Add location." : "First add a warehouse under Set-up › Warehouses.") : "Ask the site manager or the system administrator to add locations."}
+          {filtered ? "Try another filter." : canCreate ? (opts.warehouses.length ? "Add the first place below: type its name and press Add shelf." : "First add a warehouse under Set-up › Warehouses.") : "Ask the site manager or the system administrator to add shelves."}
         </EmptyState>
       ) : (
         [...groups.entries()].map(([wid, g]) => (
@@ -147,7 +147,7 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
       {canCreate && opts.warehouses.length > 0 && (
         <Card id="add">
           <CardTitle>Add a location</CardTitle>
-          <ActionForm action={saveLocationAction} submitLabel="Add location" variant="cta">
+          <ActionForm action={saveLocationAction} submitLabel="Add shelf" variant="cta">
             <TextField name="name" label="Name of the place" placeholder="e.g. Oils rack A-03" />
             <Grid>
               {opts.warehouses.length > 1 ? (
