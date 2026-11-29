@@ -13,6 +13,7 @@ import { candidatesFor, lockLots, resolveAllocationStrategy } from "@/modules/in
 type Candidate = Awaited<ReturnType<typeof candidatesFor>>[number];
 import { addDays, manilaToday } from "./shared";
 import { expectedPieces, isPackagingKind, perPieceQty, perPieceSetup } from "./packaging-lines";
+import { isWholePieceLine, wholePackagingPieces } from "./packaging-pieces";
 
 /**
  * Material requirement and FEFO reservation for work orders (US-3-05 AC1, W05-04, A-PROC-09).
@@ -52,7 +53,17 @@ export async function workOrderRequirements(q: DbOrTx, wo: Pick<WoForReserve, "f
   const out = new Map<string, MaterialRequirement>();
   for (const { line, material } of lines) {
     // ADR-137: a line rounded to whole units rounds per batch (8 sachets + 3 sachets), like each batch's own list.
-    const qty = (line.scaling === "proportional_round" ? safeRounded(line, rev.referenceBatchSizeG, sizes, totalFactor) : line.scaling === "fixed" ? new Decimal(line.quantityG).mul(sizes.length) : new Decimal(line.quantityG).mul(totalFactor)).toDecimalPlaces(6);
+    // QA6 P-01 (ADR-141): packaging in pieces is whole pieces per batch, as each batch's own list (insertBatch).
+    const wholePieces = line.addMethod === "weigh" && isWholePieceLine({ materialKind: material.materialKind, baseUom: material.baseUom, scaling: line.scaling });
+    const qty = (
+      wholePieces
+        ? sizes.reduce((t, g) => t.plus(wholePackagingPieces(new Decimal(line.quantityG).mul(g.div(rev.referenceBatchSizeG)).toDecimalPlaces(6))), new Decimal(0))
+        : line.scaling === "proportional_round"
+          ? safeRounded(line, rev.referenceBatchSizeG, sizes, totalFactor)
+          : line.scaling === "fixed"
+            ? new Decimal(line.quantityG).mul(sizes.length)
+            : new Decimal(line.quantityG).mul(totalFactor)
+    ).toDecimalPlaces(6);
     const r = out.get(material.id);
     if (r) r.required = r.required.plus(qty);
     else out.set(material.id, { materialId: material.id, materialCode: material.code, materialName: material.name, materialKind: material.materialKind, baseUom: material.baseUom, required: qty });

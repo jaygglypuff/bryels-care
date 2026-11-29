@@ -14,6 +14,7 @@ import { assertWorkOrderAcceptsBatch, syncWorkOrderProgress } from "./work-order
 import { getSetting } from "@/lib/settings";
 import { pickProgressInTx } from "./materials-list";
 import { expectedPieces, isPackagingKind, PACKAGING_LINE_STATUS, PER_PIECE_LINE_NO, perPieceQty, perPieceSetup } from "./packaging-lines";
+import { isWholePieceLine, wholePackagingPieces } from "./packaging-pieces";
 
 export type CreateBatchInput = {
   formulaRevisionId: string;
@@ -121,7 +122,8 @@ export async function insertBatch(tx: Tx, ctx: AuthContext, siteId: string, inpu
       if (e instanceof ScaleError) throw new DomainError("validation", `${material.name}: ${e.message} Make a bigger batch, or ask the recipe writer to change how it rounds.`, { rule: "ADR-137", fieldErrors: { plannedSizeKg: "Too small for whole units." } });
       throw e;
     }
-    const target = s.targetG;
+    // QA6 P-01 (ADR-141): packaging counted in pieces is taken in whole pieces (15.003 wrappers → 15, 0.625 box → 1).
+    const target = line.addMethod === "weigh" && isWholePieceLine({ materialKind: material.materialKind, baseUom: material.baseUom, scaling: line.scaling }) ? wholePackagingPieces(s.targetG) : s.targetG;
     // For an absolute tolerance the stored percentage is only the display equivalent.
     const pct = line.toleranceAbsG !== null ? (target.gt(0) ? new Decimal(line.toleranceAbsG).div(target).mul(100).toDecimalPlaces(6) : new Decimal(0)) : new Decimal(line.tolerancePct ?? 0);
     return { line, material, target, pct, s };
