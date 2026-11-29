@@ -13,10 +13,10 @@ export * from "./periods";
 export * from "./tax";
 export { emailInvoiceToCustomer, markInvoiceGiven } from "./invoice-copies"; // ADR-131
 export { registerPurchaseOrderMatchSource, purchaseOrderMatchSource, type ExpectedSupplierCredit, type PoLineForMatch, type PurchaseOrderMatchSource } from "./procurement-contract";
-export { invoicesToApprove, overdueInvoices, disputedBills, expenseClaimsToApprove } from "./action-items";
+export { invoicesToApprove, overdueInvoices, disputedBills, expenseClaimsToApprove, creditNotesToApprove, paymentsToApprove } from "./action-items";
 export { oneStepBelow, oneStepFor, approvalProgress as financeApprovalProgress, BASE_APPROVE as FINANCE_BASE_APPROVE, type FinanceRecordType, type Progress as FinanceApprovalProgress } from "./approvals";
 export { computeTaxedLines, settlementState, invoiceMachine, creditNoteMachine, supplierBillMachine, paymentMachine, expenseClaimMachine, businessDate as financeBusinessDate, periodCodeOf } from "./shared";
-export { expenseClaimApprovalVerdicts, invoiceApprovalVerdicts } from "./approval-gates";
+export { creditNoteApprovalVerdicts, expenseClaimApprovalVerdicts, invoiceApprovalVerdicts, paymentApprovalVerdicts } from "./approval-gates";
 export { billingStepOfOrder, billingStepOfShipment } from "./billing-step";
 export { draftInvoiceAtDispatch, cancelDispatchDraftOnReversal, notInvoicedShipments, dispatchDraftKey, invoiceForShipment } from "./invoice-at-dispatch";
 export { paymentPrefillFor, type PaymentPrefill } from "./payment-prefill";

@@ -36,6 +36,48 @@ export async function invoicesToApprove(org: string) {
   }));
 }
 
+/**
+ * QA round 6 S-03 (ADR-140): a credit (money back) sent for approval said "they will see it in To approve", but
+ * no source listed it. Same pattern as invoices; who may decide is the gate `creditNoteApprovalVerdicts`.
+ */
+export async function creditNotesToApprove(org: string) {
+  const rows = await run(sql`
+    select cn.id, cn.site_id, cn.amount, cn.currency, coalesce(cn.submitted_at, cn.created_at) as at, c.name as customer, i.invoice_number
+    from credit_notes cn join customers c on c.id = cn.customer_id join invoices i on i.id = cn.invoice_id
+    where cn.organization_id = ${org}::uuid and cn.status = 'submitted'`);
+  return rows.map((r) => ({
+    kind: "approval.credit_note",
+    siteId: String(r.site_id),
+    entityType: "credit_note",
+    entityId: String(r.id),
+    recordNumber: String(r.invoice_number ?? ""),
+    title: `Credit (money back) for ${r.customer} waits for approval`,
+    detail: `${money(String(r.amount), r.currency)} on invoice ${r.invoice_number ?? ""}`,
+    link: `/finance/credit-notes/${r.id}`,
+    openedAt: at(r.at),
+  }));
+}
+
+/** QA round 6 S-03: payments above the one-step amount waiting for approval (`paymentApprovalVerdicts`). */
+export async function paymentsToApprove(org: string) {
+  const rows = await run(sql`
+    select p.id, p.site_id, p.payment_number, p.direction, p.amount, p.currency, coalesce(p.submitted_at, p.created_at) as at,
+           coalesce(c.name, s.name, u.display_name) as party
+    from payment_records p left join customers c on c.id = p.customer_id left join suppliers s on s.id = p.supplier_id left join users u on u.id = p.claimant_user_id
+    where p.organization_id = ${org}::uuid and p.status = 'submitted'`);
+  return rows.map((r) => ({
+    kind: "approval.payment_record",
+    siteId: r.site_id ? String(r.site_id) : null,
+    entityType: "payment_record",
+    entityId: String(r.id),
+    recordNumber: String(r.payment_number),
+    title: `Payment ${r.direction === "inbound" ? "from" : "to"} ${r.party} waits for approval`,
+    detail: `${money(String(r.amount), r.currency)} ${r.direction === "inbound" ? "money in" : "money out"}`,
+    link: `/finance/payments/${r.id}`,
+    openedAt: at(r.at),
+  }));
+}
+
 export async function overdueInvoices(org: string, now: Date) {
   const today = businessDate(now);
   const rows = await run(sql`

@@ -3,7 +3,7 @@ import { requireContext, type AuthContext } from "@/lib/auth/context";
 import { type ActionState, toActionState } from "@/lib/errors";
 import { refreshCurrentPage } from "@/lib/in-place";
 import { refreshActionItems } from "@/modules/action-centre";
-import { decideExpenseClaim, approveInvoice, returnInvoice } from "@/modules/finance";
+import { decideCreditNote, decideExpenseClaim, decidePayment, approveInvoice, returnInvoice } from "@/modules/finance";
 import { approveImport, rejectImport } from "@/modules/imports";
 import { approveAdjustment, approveTakeout, rejectAdjustment, rejectTakeout } from "@/modules/inventory";
 import { decidePurchaseOrder, decidePurchaseRequest, decideSupplierReturn } from "@/modules/procurement";
@@ -32,6 +32,8 @@ const APPROVE: Record<string, Decide> = {
   "approval.customer_requirement": (ctx, id, note) => approveRequirement(ctx, id, note),
   "approval.customer_return": (ctx, id, note) => approveCustomerReturn(ctx, { returnId: id, note }),
   "approval.invoice": (ctx, id, note) => approveInvoice(ctx, id, note),
+  "approval.credit_note": (ctx, id, note) => decideCreditNote(ctx, id, { decision: "approved", note }),
+  "approval.payment_record": (ctx, id, note) => decidePayment(ctx, id, { decision: "approved", note }),
   "approval.expense_claim": (ctx, id, note) => decideExpenseClaim(ctx, id, { decision: "approved", note }),
   "approval.change_control": (ctx, id, note) => decideChangeControl(ctx, { changeControlId: id, decision: "approved", note }),
   "approval.import_job": (ctx, id, note) => approveImport(ctx, id, note),
@@ -66,6 +68,8 @@ const REJECT: Record<string, Decide> = {
   "approval.price_list": (ctx, id, reason) => rejectPriceList(ctx, id, reason ?? ""),
   "approval.customer_requirement": (ctx, id, reason) => rejectRequirement(ctx, id, reason ?? ""),
   "approval.invoice": (ctx, id, reason) => returnInvoice(ctx, id, reason ?? ""),
+  "approval.credit_note": (ctx, id, reason) => decideCreditNote(ctx, id, { decision: "returned", note: reason }),
+  "approval.payment_record": (ctx, id, reason) => decidePayment(ctx, id, { decision: "returned", note: reason }),
   "approval.expense_claim": (ctx, id, reason) => decideExpenseClaim(ctx, id, { decision: "rejected", note: reason }),
   "approval.change_control": (ctx, id, reason) => decideChangeControl(ctx, { changeControlId: id, decision: "rejected", note: reason }),
   "approval.import_job": (ctx, id, reason) => rejectImport(ctx, id, reason ?? ""),

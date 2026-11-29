@@ -51,6 +51,8 @@ export const ACTION_KINDS: readonly ActionKind[] = [
   { kind: "approval.asl_change", tab: "approvals", label: "Supplier item for QA to decide", severity: "info", permission: "masterdata.supplier.approve", actionLabel: "Open the supplier" },
   // Wave 4 W4B: finance (sources registered in src/modules/wiring.ts)
   { kind: "approval.invoice", tab: "approvals", label: "Invoice to approve", severity: "info", permission: "finance.invoice.approve", actionLabel: "Open the invoice" },
+  { kind: "approval.credit_note", tab: "approvals", label: "Credit (money back) to approve", severity: "info", permission: "finance.credit_note.approve", actionLabel: "Open the credit" },
+  { kind: "approval.payment_record", tab: "approvals", label: "Payment to approve", severity: "info", permission: "finance.payment_record.approve", actionLabel: "Open the payment" },
   { kind: "approval.expense_claim", tab: "approvals", label: "Expense claim to approve", severity: "info", permission: "finance.expense_claim.approve", actionLabel: "Open the claim" },
   // Wave 4 W4C: recall case and change control approvals (US-6-18)
   { kind: "approval.recall_case", tab: "approvals", label: "Product recall to approve", severity: "critical", permission: "quality.recall_case.approve", actionLabel: "Open the recall" },

@@ -16,6 +16,9 @@ export const INLINE_DECISIONS: Record<string, { reject: string }> = {
   "approval.customer_requirement": { reject: "Reject" },
   "approval.customer_return": { reject: "" },
   "approval.invoice": { reject: "Send back" },
+  // QA round 6 S-03: "Send back" returns the credit or payment to a draft with what to change.
+  "approval.credit_note": { reject: "Send back" },
+  "approval.payment_record": { reject: "Send back" },
   "approval.expense_claim": { reject: "Reject" },
   "approval.change_control": { reject: "Reject" },
   "approval.import_job": { reject: "Reject" },

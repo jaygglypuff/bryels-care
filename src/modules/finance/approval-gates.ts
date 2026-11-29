@@ -1,7 +1,7 @@
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { db } from "@/db/client";
-import { customers, expenseClaims, invoices, users } from "@/db/schema";
+import { creditNotes, customers, expenseClaims, invoices, paymentRecords, suppliers, users } from "@/db/schema";
 import type { AuthContext } from "@/lib/auth/context";
 import { type ApprovalVerdict, stepVerdict } from "@/modules/governance";
 import { BASE_APPROVE, approvalProgress } from "./approvals";
@@ -34,6 +34,50 @@ export async function expenseClaimApprovalVerdicts(ctx: AuthContext, ids: string
       title: `Expense claim from ${claimant}${category ? ` · ${category}` : ""}`,
       why: c.description ? c.description.slice(0, 160) : null,
     });
+  }
+  return out;
+}
+
+/**
+ * QA round 6 S-03 (ADR-140): credits (money back) in To approve, with the rules of `decideCreditNote`: the person who
+ * made or sent it never decides, one person one step, the record's site.
+ */
+export async function creditNoteApprovalVerdicts(ctx: AuthContext, ids: string[]): Promise<Map<string, ApprovalVerdict>> {
+  const out = new Map<string, ApprovalVerdict>();
+  if (!ids.length || !ctx.allowedSiteIds.length) return out;
+  const rows = await db
+    .select({ cn: creditNotes, customer: customers.name, submitter: users.displayName, invoiceNumber: invoices.invoiceNumber })
+    .from(creditNotes)
+    .innerJoin(customers, eq(customers.id, creditNotes.customerId))
+    .innerJoin(invoices, eq(invoices.id, creditNotes.invoiceId))
+    .leftJoin(users, eq(users.id, creditNotes.submittedBy))
+    .where(and(eq(creditNotes.organizationId, ctx.organizationId), inArray(creditNotes.id, ids), inArray(creditNotes.siteId, ctx.allowedSiteIds), eq(creditNotes.status, "submitted")));
+  for (const { cn, customer, submitter, invoiceNumber } of rows) {
+    const progress = await approvalProgress(db, ctx.organizationId, { recordType: "credit_note", recordId: cn.id, siteId: cn.siteId, basis: { amount: cn.amount } });
+    const v = stepVerdict(ctx, { step: progress.next, stepsCount: progress.steps.length, basePermission: BASE_APPROVE.credit_note, siteId: cn.siteId, pendingSince: cn.submittedAt, excludedUserIds: [cn.createdBy, cn.submittedBy], priorApproverIds: progress.approvers, operational: true, roleStandIn: false });
+    out.set(cn.id, { ...v, requestedById: cn.submittedBy, requestedByName: submitter, amount: cn.amount, currency: cn.currency, title: `Credit (money back) for ${customer}${invoiceNumber ? ` on invoice ${invoiceNumber}` : ""}`, why: cn.reason.slice(0, 160) });
+  }
+  return out;
+}
+
+/** QA round 6 S-03: payments above the one-step amount, with the rules of `decidePayment`. */
+export async function paymentApprovalVerdicts(ctx: AuthContext, ids: string[]): Promise<Map<string, ApprovalVerdict>> {
+  const out = new Map<string, ApprovalVerdict>();
+  if (!ids.length) return out;
+  // Organization-wide payments (no site) only for organization-wide roles, as on the payment page.
+  const visible = ctx.isOrganizationWide || !ctx.options.access ? or(isNull(paymentRecords.siteId), inArray(paymentRecords.siteId, ctx.allowedSiteIds.length ? ctx.allowedSiteIds : ["00000000-0000-0000-0000-000000000000"]))! : inArray(paymentRecords.siteId, ctx.allowedSiteIds.length ? ctx.allowedSiteIds : ["00000000-0000-0000-0000-000000000000"]);
+  const rows = await db
+    .select({ p: paymentRecords, customer: customers.name, supplier: suppliers.name, submitter: users.displayName })
+    .from(paymentRecords)
+    .leftJoin(customers, eq(customers.id, paymentRecords.customerId))
+    .leftJoin(suppliers, eq(suppliers.id, paymentRecords.supplierId))
+    .leftJoin(users, eq(users.id, paymentRecords.submittedBy))
+    .where(and(eq(paymentRecords.organizationId, ctx.organizationId), inArray(paymentRecords.id, ids), visible, eq(paymentRecords.status, "submitted")));
+  for (const { p, customer, supplier, submitter } of rows) {
+    const progress = await approvalProgress(db, ctx.organizationId, { recordType: "payment_record", recordId: p.id, siteId: p.siteId, basis: { amount: p.amount } });
+    const v = stepVerdict(ctx, { step: progress.next, stepsCount: progress.steps.length, basePermission: BASE_APPROVE.payment_record, siteId: p.siteId, pendingSince: p.submittedAt, excludedUserIds: [p.createdBy, p.submittedBy], priorApproverIds: progress.approvers, operational: true, roleStandIn: false });
+    const party = customer ?? supplier ?? "a person";
+    out.set(p.id, { ...v, requestedById: p.submittedBy, requestedByName: submitter, amount: p.amount, currency: p.currency, title: p.direction === "inbound" ? `Payment from ${party}` : `Payment to ${party}` });
   }
   return out;
 }
