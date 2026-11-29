@@ -1,8 +1,8 @@
 ---
 key: production.weigh
 title: Weigh the ingredients (Weigh screen)
-version: 8
-updated_at: 2026-11-20
+version: 9
+updated_at: 2026-11-29
 sop: Not yet mapped. The QA document controller enters the SOP number in the SOP register (docs/training-plan.md §4)
 ---
 
@@ -12,7 +12,7 @@ The Weigh screen shows one card per ingredient, in formula order. The card shows
 
 1. The card says **Take lot …0010 · Extracts shelf**. Take that container.
 2. Scan the label on the container, or type its last 4 numbers. The card says **Label scanned** or **Lot number typed** with a ✓.
-3. Put it on the scale. The card asks in the unit of the scale: **kg** for 1 kg or more (for example **17.919 kg**), **g** for small amounts.
+3. Put it on the scale. The card asks in the unit of the scale: **kg** for 1 kg or more (for example **17.919 kg**), **g** for small amounts. If you type grams in a kg box (1053 instead of 1.053), the card says **Did you type grams?** Type it again in kg.
 4. Type the weight on the keypad under the field. The card shows **OK**, or "Too much by …" / "Too little by …".
 5. Tap **Save** under the keypad. A green line says **Saved: Purified Water 17.919 kg**.
 6. The next ingredient opens by itself.

@@ -1,8 +1,8 @@
 ---
 key: quality.release
 title: QA decision (OK to use or not OK)
-version: 4
-updated_at: 2026-11-06
+version: 5
+updated_at: 2026-11-29
 sop: Not yet mapped. The QA document controller enters the SOP number in the SOP register (docs/training-plan.md §4)
 ---
 
@@ -27,6 +27,9 @@ Only QA decides whether a lot or batch is **OK to use**, **not OK – don't use*
 3. When it is OK, stock moves from the hold area to storage. When it is not OK, it moves to the area for things we cannot use.
 
 ## Something is wrong
+
+When you stop a lot (**Stopped by QA → Stop a lot**), the app asks **Yes, continue** or **Back** on the page. The stop page lists **Batches that used it**: the batches that weighed from the lot or have it set aside, with their state (for example "being made now"). Decide with production what happens to them.
+
 
 1. Use **⋯ More → Report a problem** on the batch or lot.
 2. On the problem report, **Stop a lot while QA looks into it** stops the lot.

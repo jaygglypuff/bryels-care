@@ -1,21 +1,22 @@
 ---
 key: production.production_order
 title: Make a product with a production order
-version: 6
-updated_at: 2026-11-14
+version: 7
+updated_at: 2026-11-29
 sop: Not yet mapped. The QA document controller enters the SOP number in the SOP register (docs/training-plan.md §4)
 ---
 
-A production order says what to make, how many and by when. You follow it on one page. Its status is always one of: **Draft**, **Approved**, **In progress**, **Quality check**, **Done**. An order can also end as **Failed** or **Cancelled**.
+A production order says what to make, how many and by when. You follow it on one page. Its status is always one of: **To approve**, **Approved**, **In progress**, **Quality check**, **Done**. An order can also end as **Failed** or **Cancelled**.
 
 ## What the statuses mean
 
-- **Draft**: written down, not approved yet.
+- **To approve**: written down and waiting in **To approve** for the site manager or the owner.
 - **Approved**: the materials are set aside. Under it you may see **Getting materials** or **Materials ready**.
 - **In progress**: someone is making it. Under it you see the step, for example **Weigh**, **Mix and pour**, or **Curing until Fri 28 Nov**.
 - **Quality check**: made and in the hold area. QA checks it. **On hold** means QA said "not yet".
 - **Done**: QA passed it. It is ready to sell.
 - **Failed**: QA failed every batch. **Cancelled**: stopped before it was made.
+- **Ended with 1 of 2 batches made**: the order ended early with what was made (see below).
 
 ## Find your work
 
@@ -38,7 +39,7 @@ A production order says what to make, how many and by when. You follow it on one
 4. You never type the ingredient amounts. They are worked out from the size of each batch.
 5. Choose **Needed by** if the products are needed by a date, and the **Start date**.
 6. Only if you need them, open **More details**: batch size in kg, number of batches (these replace the choice above), finish date, production line, notes.
-7. Press **Create order**. It is now a **Draft**.
+7. Press **Create order**. It now waits in **To approve**.
 
 ## Make for a customer order
 
@@ -61,6 +62,20 @@ A production order says what to make, how many and by when. You follow it on one
 2. While a batch cures, there is no button. The order says until which day it cures.
 3. If you may not do the next step, the order tells you who can.
 4. An order with more than one batch shows one row per batch, each with its own button.
+
+## Wrappers and boxes are whole pieces
+
+A smaller batch than the recipe takes whole wrappers and boxes: 15 bars take 15 wrappers and 1 box, never 0.625 box. The number is rounded up.
+
+## End the order with what was made
+
+Sometimes the other batches of an order will not be made, for example the customer took fewer, or a material ran out.
+
+1. The site manager or the owner opens the order, then **End the order with what was made**.
+2. Write why, for example "Customer took fewer bars", and press **End the order now**, then **Yes, continue**.
+3. The batches that were not started will not be made. The materials set aside for them are free again.
+4. The order shows **Ended with 1 of 2 batches made**, with the reason, who and when. The batch that was made goes on to the QA check as usual.
+5. A batch that is being made must be finished first. An order with nothing made is cancelled instead (**Cancel this order**).
 
 ## Daily log: what happened today
 

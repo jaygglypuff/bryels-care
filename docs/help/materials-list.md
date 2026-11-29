@@ -1,8 +1,8 @@
 ---
 key: production.materials_list
 title: Get the materials for a batch (Materials list)
-version: 4
-updated_at: 2026-11-08
+version: 5
+updated_at: 2026-11-29
 sop: Not yet mapped. The QA document controller enters the SOP number in the SOP register (docs/training-plan.md §4)
 ---
 
@@ -18,6 +18,10 @@ The Materials list shows every ingredient of the batch: how much, which lot to u
 6. Tapped by mistake? Tap **Taken** again to undo it. You can undo until the list is complete.
 7. No wrappers on the list? The screen says so (the product has no packaging set up per piece). Take the wrappers or labels you need; at the wrap step you tap the one you took.
 8. A batch made without a production order (older batches) uses the same list. Its lots are not set aside, so the list shows only what to take.
+
+Wrappers and boxes are whole pieces: a small batch takes 15 wrappers and 1 box, never part of a box.
+
+After weighing, a weighed ingredient shows **Weighed 452 g** under **Weighed**. There is nothing more to take for it.
 
 ## When the list is complete
 

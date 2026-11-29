@@ -229,7 +229,7 @@ description, sensitivity and phase are listed on one row.
 | `production.production_plan.approve` | Approve a plan period | S | P3 |
 | `production.work_order.{view,create,edit,submit,export}` | WorkOrder draft → planned | N | P3 |
 | `production.work_order.approve` | Release a work order to the floor (`released`) | S | P3 |
-| `production.work_order.void` | Cancel a work order | S | P3 |
+| `production.work_order.void` | Cancel a work order; end an order in progress with what was made (ADR-141) | S | P3 |
 | `production.daily_log.{view,create}` | Production order daily log and defects (ADR-074); create also writes corrections (new entry + reason) | N | P3 |
 | `production.batch.{view,create,edit,export}` | Batch records; create snapshots formula/routing revisions | N | P3 |
 | `production.batch.submit` | Operator transitions: start, complete steps, submit to `awaiting_qc` | N | P3 |
