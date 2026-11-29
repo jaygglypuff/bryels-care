@@ -184,7 +184,8 @@ describe("W4A wiring: action centre, import kind, custom SQL", () => {
     expect((await poApprovalCandidates(kit.orgId)).length).toBeGreaterThan(0);
     const late = await latePoCandidates(kit.orgId, new Date());
     expect(late.some((c) => /is late/.test(c.title))).toBe(true);
-    expect((await aslApprovalCandidates(kit.orgId)).some((c) => c.recordNumber?.includes("MAT-0060"))).toBe(true);
+    // QA6 W-17: QA reads names ("Start buying Aloe Vera Juice from …"), not codes; the record number is the supplier code.
+    expect((await aslApprovalCandidates(kit.orgId)).some((c) => c.title.includes("Aloe Vera Juice") && !/MAT-/.test(c.title))).toBe(true);
     expect(await overDeliveryCandidates(kit.orgId)).toHaveLength(0);
     const all = await detectAll(kit.orgId, new Date());
     expect(all.some((c) => c.kind === "approval.purchase_order")).toBe(true);
