@@ -175,3 +175,9 @@ SO-26-00005 is approved and Confirmed, but its card still says "No credit limit 
 ## S-16 "Questions? Ask finance." to finance (minor)
 
 The empty statements page tells Rosa (finance) to ask finance. Fix: plain words for everyone.
+
+## Screenshots
+
+`docs/qa/round6-shots/sales/` (device scale 2, colours reduced): `s31-to-approve-before/after` (the side panel after
+approving the item chosen with Show here), `s01-customer-money-before/after`, `s08-statement-before/after`, and after the
+fixes only: `s02-shop-shelf-choice`, `s03-credit-in-to-approve`, `s04-credit-error`, `s05-overpay`, `s09-phone-bar`.
