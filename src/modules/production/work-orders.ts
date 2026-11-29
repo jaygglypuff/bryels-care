@@ -538,7 +538,7 @@ export async function endWorkOrderEarly(ctx: AuthContext, workOrderId: string, i
 
 const WORK_ORDER_STATUS_WORDS: Partial<Record<WorkOrderStatus, string>> = { completed: "made", closed: "done", cancelled: "cancelled" };
 
-const STARTED: readonly string[] =["in_process", "awaiting_qc", "quarantined", "released", "rework_approved", "closed"];
+const STARTED: readonly string[] = ["in_process", "awaiting_qc", "quarantined", "released", "rework_approved", "closed"];
 const AT_OR_AFTER_QC: readonly string[] = ["awaiting_qc", "quarantined", "released", "rejected", "rework_approved", "closed"];
 
 /**
