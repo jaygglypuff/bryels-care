@@ -1,9 +1,9 @@
-import { EmptyState, LinkButton } from "@/ui/core";
+import { NotFoundPanel } from "@/ui/not-found";
 
 export default function CustomerNotFound() {
   return (
-    <EmptyState title="Customer not found" action={<LinkButton href="/sales/customers" variant="secondary">Back to customers</LinkButton>}>
-      The customer does not exist in your organization.
-    </EmptyState>
+    <NotFoundPanel title="This customer is not here" back={{ href: "/sales/customers", label: "Go to Customers" }}>
+      The customer was removed, or the link is old. Nothing was changed.
+    </NotFoundPanel>
   );
 }

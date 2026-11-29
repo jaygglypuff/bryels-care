@@ -1,10 +1,10 @@
-import { EmptyState, LinkButton } from "@/ui/core";
+import { NotFoundPanel } from "@/ui/not-found";
 
-/** Unknown ids and other customers' orders look the same (404, no detail). */
+/** Unknown ids and other customers' orders look the same (404, no detail). ADR-143 R14. */
 export default function PortalOrderNotFound() {
   return (
-    <EmptyState title="Order not found" action={<LinkButton href="/portal/orders" variant="secondary">My orders</LinkButton>}>
-      This order does not exist in your company&apos;s portal.
-    </EmptyState>
+    <NotFoundPanel title="This order is not here" back={{ href: "/portal/orders", label: "Go to My orders" }} home="/portal">
+      This order is not in your company&apos;s orders. Nothing was changed.
+    </NotFoundPanel>
   );
 }

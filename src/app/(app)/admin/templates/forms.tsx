@@ -2,7 +2,7 @@
 import { useActionState, useState } from "react";
 import type { ActionState } from "@/lib/errors";
 import { Field, Input, Select, Textarea } from "@/ui/core";
-import { FormMessage, SubmitButton } from "@/ui/form";
+import { FormMessage, SubmitButton, useOnPageConfirm } from "@/ui/form";
 import { MoreDetails } from "@/ui/guide";
 import { NameAndCode } from "@/ui/name-and-code";
 
@@ -61,12 +61,14 @@ export function NewTemplateForm({ kinds }: { kinds: { value: string; label: stri
 /** A one-op form for a template version (submit / approve / new draft). */
 export function VersionOp({ templateId, versionId, op, label, variant = "secondary", confirm }: { templateId: string; versionId?: string; op: string; label: string; variant?: "cta" | "secondary" | "danger"; confirm?: string }) {
   const [state, action] = useActionState<ActionState, FormData>(versionAction, null);
+  // ADR-143 R20: asked on the page, never a browser pop-up.
+  const ask = useOnPageConfirm({ danger: variant === "danger" });
   return (
-    <form action={action} onSubmit={(e) => { if (confirm && !window.confirm(confirm)) e.preventDefault(); }} className="space-y-2">
+    <form ref={ask.ref} action={action} onSubmit={ask.onSubmit(confirm ?? null)} className="space-y-2">
       <input type="hidden" name="templateId" value={templateId} />
       {versionId && <input type="hidden" name="versionId" value={versionId} />}
       <input type="hidden" name="op" value={op} />
-      <SubmitButton variant={variant} pendingText="Saving…">{label}</SubmitButton>
+      {ask.prompt ?? <SubmitButton variant={variant} pendingText="Saving…">{label}</SubmitButton>}
       <FormMessage state={state} />
     </form>
   );

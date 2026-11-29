@@ -1,10 +1,10 @@
-import { EmptyState, LinkButton } from "@/ui/core";
+import { NotFoundPanel } from "@/ui/not-found";
 
-/** Unknown documents and other customers' documents look the same (404, no detail). */
+/** Unknown documents and other customers' documents look the same (404, no detail). ADR-143 R14. */
 export default function PortalDocumentNotFound() {
   return (
-    <EmptyState title="Document not found" action={<LinkButton href="/portal/documents" variant="secondary">All documents</LinkButton>}>
-      This document does not exist in your company&apos;s portal.
-    </EmptyState>
+    <NotFoundPanel title="This document is not here" back={{ href: "/portal/documents", label: "Go to Documents" }} home="/portal">
+      This document is not in your company&apos;s documents. Nothing was changed.
+    </NotFoundPanel>
   );
 }

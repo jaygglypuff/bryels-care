@@ -6,14 +6,34 @@ import { Tabs } from "./kit";
 
 /**
  * Grade-5 record list (ADR-088): one row per record, the name or product first, the record number small and
- * grey, the status as a chip with an icon, one line of plain facts. The same list on a 390 px phone and on a
- * desktop (no wide table, no sideways scroll); the whole row is the link (≥ 56 px tall).
+ * grey, the status as a chip with an icon, one line of plain facts; the whole row is the link (≥ 56 px tall).
+ *
+ * ADR-143 R16: on a computer (≥ 1024 px) the same rows line up as a table with the `DataTable` frame — column
+ * headings (`head`), 48 px rows, the name, status, details and amount each in their own column, hover — so every
+ * list reads the same; on a phone or tablet they stay one card row each (no sideways scroll). CSS grid with subgrid:
+ * the rows keep their links and their order for screen readers.
  */
-export function PlainList({ children, label }: { children: ReactNode; label?: string }) {
+export type PlainHead = { title?: string; status?: string | null; facts?: string; aside?: string };
+
+export function PlainList({ children, label, head }: { children: ReactNode; label?: string; head?: PlainHead }) {
+  const h = { title: "Name", status: "Status", facts: "Details", aside: "", ...head };
   return (
-    <ul aria-label={label} className="flex flex-col divide-y divide-line overflow-hidden rounded-[8px] border border-line bg-surface">
+    // ADR-143: the table look depends on the list's own width (a list in a side card stays rows).
+    <div className="@container">
+    <ul
+      aria-label={label}
+      className="flex flex-col divide-y divide-line overflow-hidden rounded-[8px] border border-line bg-surface @3xl:grid @3xl:grid-cols-[minmax(12rem,2fr)_max-content_minmax(0,3fr)_max-content_16px] @3xl:gap-x-4"
+      data-plain-list=""
+    >
+      <li aria-hidden className="hidden h-10 items-center bg-surface-2 px-4 text-[12px] font-medium text-fg-2 @3xl:col-span-full @3xl:grid @3xl:grid-cols-subgrid">
+        <span className="col-start-1">{h.title}</span>
+        <span className="col-start-2">{h.status ?? ""}</span>
+        <span className="col-start-3">{h.facts}</span>
+        <span className="col-start-4 text-right">{h.aside}</span>
+      </li>
       {children}
     </ul>
+    </div>
   );
 }
 
@@ -41,29 +61,29 @@ export function PlainRow({
   testId?: string;
 }) {
   return (
-    <li data-testid={testId}>
+    <li data-testid={testId} className="@3xl:col-span-full @3xl:grid @3xl:grid-cols-subgrid">
       <Link
         href={href}
         className={cx(
-          "flex min-h-[52px] items-center gap-3 px-4 py-2.5 hover:bg-surface-2 focus-visible:bg-surface-2",
+          "flex min-h-[52px] items-center gap-3 px-4 py-2.5 hover:bg-surface-2 focus-visible:bg-surface-2 @3xl:col-span-full @3xl:grid @3xl:min-h-[48px] @3xl:grid-cols-subgrid @3xl:gap-x-4",
           tone === "bad" && "shadow-[inset_3px_0_0_var(--bad-fg)]",
           tone === "warn" && "shadow-[inset_3px_0_0_var(--warn-fg)]",
         )}
       >
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="min-w-0 break-words text-[15px] font-medium text-fg lg:text-[14px]">{title}</span>
-            {status}
+        <div className="min-w-0 flex-1 @3xl:contents">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 @3xl:contents">
+            <span className="min-w-0 break-words text-[15px] font-medium text-fg @3xl:col-start-1 lg:text-[14px]">{title}</span>
+            {status && <span className="inline-flex flex-wrap items-center gap-1 @3xl:col-start-2">{status}</span>}
           </div>
           {(facts || code) && (
-            <p className="mt-0.5 break-words text-[13px] text-fg-2">
+            <p className="mt-0.5 break-words text-[13px] text-fg-2 @3xl:col-start-3 @3xl:mt-0">
               {facts}
               {code && <span className="ml-1 font-mono text-[12px] text-muted">{facts ? "· " : ""}{code}</span>}
             </p>
           )}
         </div>
-        {aside && <div className="shrink-0 text-right text-[13px] text-fg-2">{aside}</div>}
-        <ChevronRight size={16} className="shrink-0 text-muted" aria-hidden />
+        {aside && <div className="shrink-0 text-right text-[13px] text-fg-2 @3xl:col-start-4">{aside}</div>}
+        <ChevronRight size={16} className="shrink-0 text-muted @3xl:col-start-5" aria-hidden />
       </Link>
     </li>
   );

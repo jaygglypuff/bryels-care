@@ -2,7 +2,8 @@
  * ADR-131 (C-office bug B14): payment words a clerk reads without thinking "the payment did not pay the invoice".
  * Before the payment is in the books the figures are what it WILL pay; after, what it paid. Pure (unit-tested).
  */
-const peso = (v: string | number) => `₱${Number(v).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+import { fmtMoney } from "./qty";
+const peso = (v: string | number) => fmtMoney(String(v)); // ADR-143 R6: exact, never through a float
 
 /** The line under the list of invoices or bills a payment pays. */
 export function paymentPlanWords(chosenByHand: boolean, inBooks: boolean): string {

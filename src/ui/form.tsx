@@ -1,6 +1,6 @@
 "use client";
 import { useFormStatus } from "react-dom";
-import { useActionState, useEffect, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
+import { useActionState, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import type { ActionState } from "@/lib/errors";
 import { browserOnline, isNoConnection, noInternetState } from "@/lib/offline/words";
 import { Button, cx, type ButtonVariant } from "./core";
@@ -66,10 +66,32 @@ function installKeepTyped() {
 }
 installKeepTyped();
 
+/**
+ * ADR-143 R19 (QA6 P-12): a field's error is shown once, at the field. The form's message is left out when it only
+ * repeats an error already shown under a field of the same form. Pure (unit tested).
+ */
+export function formMessageShown(message: string | null | undefined, fieldErrorTexts: readonly string[]): boolean {
+  if (!message) return false;
+  const m = message.trim();
+  return !fieldErrorTexts.some((t) => t.trim() === m);
+}
+
 export function FormMessage({ state }: { state: ActionState }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [repeat, setRepeat] = useState(false);
+  const message = state?.message;
+  const failed = !!state && !state.ok;
+  useLayoutEffect(() => {
+    const form = ref.current?.closest("form");
+    if (!failed || !form || !message) return setRepeat(false);
+    const texts = [...form.querySelectorAll<HTMLElement>("[data-field-error]")].map((e) => e.textContent ?? "");
+    setRepeat(!formMessageShown(message, texts));
+  }, [message, failed, state]);
   if (!state?.message) return null;
   return (
     <div
+      ref={ref}
+      hidden={repeat || undefined}
       role={state.ok ? "status" : "alert"}
       data-form-error={state.ok ? undefined : ""}
       data-tone={state.ok ? "ok" : (state.tone ?? "bad")}

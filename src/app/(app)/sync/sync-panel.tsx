@@ -23,6 +23,7 @@ export function SyncPanel({ userId, sites, currentSiteId }: { userId: string; si
   const [queue, setQueue] = useState<OutboxEntry[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [asking, setAsking] = useState<string | null>(null);
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -164,18 +165,32 @@ export function SyncPanel({ userId, sites, currentSiteId }: { userId: string; si
                       See review
                     </Link>
                   )}
-                  {(e.status === "pending" || e.status === "failed") && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={busy !== null || !s.online}
-                      onClick={() => {
-                        if (window.confirm(`Remove "${e.summary}" from the queue? It will not be sent.`)) void run(`rm-${e.id}`, () => syncAgent().removeFromQueue(e.id), "Removed from the queue.");
-                      }}
-                    >
-                      Remove
-                    </Button>
-                  )}
+                  {(e.status === "pending" || e.status === "failed") &&
+                    (asking === e.id ? (
+                      // ADR-143 R20: asked on the page, never a browser pop-up.
+                      <span role="alertdialog" aria-label="Please confirm" className="flex basis-full flex-col gap-2 rounded-[8px] border border-[var(--warn-bd)] bg-[var(--warn-bg)] p-3 text-[14px]">
+                        <span className="font-medium text-fg">Remove &ldquo;{e.summary}&rdquo; from the queue? It will not be sent.</span>
+                        <span className="flex flex-wrap gap-2">
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            onClick={() => {
+                              setAsking(null);
+                              void run(`rm-${e.id}`, () => syncAgent().removeFromQueue(e.id), "Removed from the queue.");
+                            }}
+                          >
+                            Yes, remove
+                          </Button>
+                          <Button variant="secondary" size="sm" onClick={() => setAsking(null)}>
+                            Back
+                          </Button>
+                        </span>
+                      </span>
+                    ) : (
+                      <Button variant="ghost" size="sm" disabled={busy !== null || !s.online} onClick={() => setAsking(e.id)}>
+                        Remove
+                      </Button>
+                    ))}
                 </div>
               </li>
             ))}

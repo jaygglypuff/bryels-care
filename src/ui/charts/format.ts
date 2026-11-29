@@ -1,4 +1,5 @@
 import Decimal from "decimal.js";
+import { fmtMoney } from "@/lib/qty";
 
 /** KPI value formatting from exact decimal strings (docs/analytics-kpis.md §1.6: n/a, never 0 %, for an empty denominator). */
 export type Unit = "count" | "qty_g" | "qty_pcs" | "money" | "ratio" | "hours" | "days" | "minutes";
@@ -12,7 +13,7 @@ export function fmtKpi(unit: string, value: string | null | undefined): string {
     case "ratio":
       return `${n(d.mul(100), 1)} %`;
     case "money":
-      return `₱${n(d, 2)}`;
+      return fmtMoney(d); // ADR-143 R6
     case "qty_g":
       return d.abs().gte(1000) ? `${n(d.div(1000), 1)} kg` : `${n(d, 0)} g`;
     case "qty_pcs":

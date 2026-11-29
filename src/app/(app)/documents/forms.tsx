@@ -2,7 +2,7 @@
 import { useActionState, useState } from "react";
 import type { ActionState } from "@/lib/errors";
 import { Field, Input, Select, Textarea } from "@/ui/core";
-import { FormMessage, SubmitButton } from "@/ui/form";
+import { FormMessage, SubmitButton, useOnPageConfirm } from "@/ui/form";
 import { downloadPdfAction, reprintDocumentAction, voidDocumentAction } from "./actions";
 import { useClientKey } from "@/ui/use-client-key";
 
@@ -35,20 +35,16 @@ export function DocReprintForm({ id, reasons }: { id: string; reasons: readonly 
 
 export function DocVoidForm({ id }: { id: string }) {
   const [state, action] = useActionState<ActionState, FormData>(voidDocumentAction, null);
+  // ADR-143 R20: asked on the page, never a browser pop-up.
+  const ask = useOnPageConfirm({ danger: true });
   return (
-    <form
-      action={action}
-      onSubmit={(e) => {
-        if (!window.confirm("Void this document? It stays on record but must not be used.")) e.preventDefault();
-      }}
-      className="space-y-2"
-    >
+    <form ref={ask.ref} action={action} onSubmit={ask.onSubmit("Cancel this document? It stays on record but must not be used.")} className="space-y-2">
       <input type="hidden" name="id" value={id} />
-      <Field label="Why was it generated in error?" htmlFor="void-reason" error={state?.fieldErrors?.reason}>
+      <Field label="Why was it made by mistake?" htmlFor="void-reason" error={state?.fieldErrors?.reason}>
         <Input id="void-reason" name="reason" required minLength={5} />
       </Field>
       <FormMessage state={state} />
-      <SubmitButton variant="danger" pendingText="Voiding…">Void document</SubmitButton>
+      {ask.prompt ?? <SubmitButton variant="danger" pendingText="Cancelling…">Cancel this document</SubmitButton>}
     </form>
   );
 }

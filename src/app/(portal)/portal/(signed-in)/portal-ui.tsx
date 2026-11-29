@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { portalStatusTone, type PortalOrderRow } from "@/modules/portal";
-import { fmtDate } from "@/lib/qty";
+import { fmtDate, fmtMoney } from "@/lib/qty";
 import { Chip } from "@/ui/status";
 import { CellMeta, DataTable, MobileRow } from "@/ui/kit";
 
@@ -9,10 +9,9 @@ export function PortalStatus({ status, label }: { status: string; label: string 
   return <Chip tone={portalStatusTone(status)}>{label}</Chip>;
 }
 
-/** "PHP 51,600.00" from a decimal string (never a float in arithmetic; formatting only). */
+/** "₱51,600.00" from a decimal string: the one money format (ADR-143 R6, fmtMoney); other currencies keep their code. */
 export function money(value: string, currency = "PHP") {
-  const [int, dec = "00"] = value.split(".");
-  return `${currency} ${int.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${dec.padEnd(2, "0").slice(0, 2)}`;
+  return fmtMoney(value, { currency });
 }
 
 export function pcs(qty: string) {

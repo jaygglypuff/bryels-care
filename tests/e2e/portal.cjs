@@ -69,7 +69,7 @@ async function portalOneClick(page, name) {
     await p.getByRole('navigation', { name: 'Customer portal' }).getByRole('link', { name: 'Order', exact: true }).click();
     await p.waitForURL('**/portal/order');
     assert(await p.getByText('ACS-135').first().isVisible(), 'catalogue shows ACS-135');
-    assert(await p.getByText('PHP 72.50').first().isVisible(), 'contract price shown');
+    assert(await p.getByText('₱72.50').first().isVisible(), 'contract price shown');
     await noSideScroll(p, 'order form');
     await p.getByLabel(/Pieces of .*/).first().fill('480');
     await p.getByLabel('The day you need it').fill(inDays(10));
@@ -119,7 +119,7 @@ async function portalOneClick(page, name) {
     // 4. Isolation over HTTP.
     const carlaId = carlaOrderUrl.split('/').pop();
     await p.goto(BASE + '/portal/orders/' + carlaId);
-    assert(await p.getByText('Order not found').isVisible(), "Joy cannot open Carla's order (404 page)");
+    assert(await p.getByText('This order is not here').isVisible(), "Joy cannot open Carla's order (404 page)");
     const api = await p.evaluate(async (id) => (await fetch('/api/portal/v1/orders/' + id)).status, carlaId);
     assert(api === 404, 'portal API answers 404 for a foreign order (got ' + api + ')');
     const own = await p.evaluate(async (u) => (await fetch('/api/portal/v1/orders/' + u.split('/').pop())).status, placedUrl);

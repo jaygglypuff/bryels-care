@@ -1,9 +1,9 @@
-import { EmptyState, LinkButton } from "@/ui/core";
+import { NotFoundPanel } from "@/ui/not-found";
 
 export default function OrderNotFound() {
   return (
-    <EmptyState title="Order not found" action={<LinkButton href="/sales" variant="secondary">Back to sales orders</LinkButton>}>
-      The order does not exist or belongs to a site you are not assigned to.
-    </EmptyState>
+    <NotFoundPanel title="This customer order is not here" back={{ href: "/sales", label: "Go to Customer orders" }}>
+      The order was removed, or it belongs to a site you do not work at. Nothing was changed.
+    </NotFoundPanel>
   );
 }

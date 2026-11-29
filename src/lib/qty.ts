@@ -15,8 +15,27 @@ export function fmtMass(g: Decimal.Value | null | undefined): string {
   return d.abs().gte(1000) ? fmtQty(d.div(1000), "kg", 2) : fmtQty(d, "g", 1);
 }
 
-export function fmtMoney(v: Decimal.Value | null | undefined): string {
-  return "₱" + D(v).toNumber().toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** "1234567.5" → "1,234,567.50": grouping done on the decimal string, never through a float (ADR-010, ADR-143 R6). */
+function groupDecimal(d: Decimal, dp: number): string {
+  const fixed = d.toDecimalPlaces(dp, Decimal.ROUND_HALF_UP).toFixed(dp);
+  const neg = fixed.startsWith("-");
+  const [int, frac] = (neg ? fixed.slice(1) : fixed).split(".");
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  // "-0.00" reads as "0.00".
+  const zero = /^[0.,]+$/.test(grouped + (frac ?? ""));
+  return `${neg && !zero ? "-" : ""}${grouped}${frac !== undefined ? `.${frac}` : ""}`;
+}
+
+/**
+ * ADR-143 R6: the ONE money format on screens. "₱1,234.56" (peso sign, commas, two decimals); `whole` for big
+ * tiles ("₱12,500"); another currency keeps its code ("USD 1,234.56"). Empty → "—" only when `dash` is asked
+ * (null/undefined is ₱0.00 by default, as before).
+ */
+export function fmtMoney(v: Decimal.Value | null | undefined, opts: { currency?: string | null; whole?: boolean; dash?: boolean } = {}): string {
+  if ((v === null || v === undefined || v === "") && opts.dash) return "—";
+  const s = groupDecimal(D(v === "" ? 0 : v), opts.whole ? 0 : 2);
+  const cur = opts.currency ?? "PHP";
+  return cur === "PHP" ? (s.startsWith("-") ? `-₱${s.slice(1)}` : `₱${s}`) : `${cur} ${s}`;
 }
 
 /**

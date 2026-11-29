@@ -1,4 +1,5 @@
 "use client";
+import { DateInput } from "@/ui/date-input";
 import Decimal from "decimal.js";
 import { Minus, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -146,7 +147,7 @@ export function OrderForm({ catalogue, addresses, fallbackAddress, today, prefil
         <Panel title="2. When and where?">
           <div className="flex flex-col gap-3">
             <Field label="The day you need it" htmlFor="requestedDeliveryOn" error={fe.requestedDeliveryOn} hint={leadDays ? `These products are usually ready in ${leadDays} days: ${dateWords(earliest)} or later.` : "Today or later."}>
-              <Input id="requestedDeliveryOn" type="date" min={today} required {...bind("requestedDeliveryOn")} />
+              <DateInput id="requestedDeliveryOn" min={today} required {...bind("requestedDeliveryOn")} />
             </Field>
             {early && <p className="-mt-1 text-[12.5px] text-[var(--warn-fg)]">That is sooner than usual. You can still send it; Bryel&apos;s Care tells you if the day cannot be met.</p>}
             {addresses.length > 0 ? (
