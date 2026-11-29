@@ -54,7 +54,7 @@ export default async function PaymentPage({ params, searchParams }: { params: Pr
         {canDecide && (
           <>
             <FinanceCommand entity="payment" id={p.id} command="approve" label="Approve" note variant="cta" />
-            <FinanceCommand entity="payment" id={p.id} command="return" label="Send back to change" reason />
+            <FinanceCommand entity="payment" id={p.id} command="return" label="Send back" reason />
           </>
         )}
         {canRecord && <FinanceCommand entity="payment" id={p.id} command="record" label="Save to the books" password variant="cta" hint="After this it cannot be changed. The day the money moved must be in a month that is not closed." />}

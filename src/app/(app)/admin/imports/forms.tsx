@@ -227,7 +227,7 @@ export function DecisionForm({ jobId, rowId, againstFile }: { jobId: string; row
 }
 
 export function SubmitForm({ jobId }: { jobId: string }) {
-  return <ActionForm action={submitAction} hidden={{ jobId }} submit="Submit for approval" pending="Submitting…" />;
+  return <ActionForm action={submitAction} hidden={{ jobId }} submit="Send for approval" pending="Sending…" />;
 }
 
 export function ApproveForm({ jobId }: { jobId: string }) {

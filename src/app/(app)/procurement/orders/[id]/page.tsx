@@ -134,7 +134,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             <ActionForm action={decideOrderAction} hidden={{ purchaseOrderId: po.id, decision: "approve" }} submit={v.progress.steps.length > 1 ? `Approve (step ${v.progress.next?.step ?? 1})` : "Approve"} variant="cta" confirm={`Approve this order to ${v.supplier?.name ?? "the supplier"}${po.totalAmount ? ` for ${money(po.totalAmount, po.currency)}` : ""}? Next, purchasing sends it to the supplier.`}>
               <Input name="note" placeholder="Note (you can skip this)" aria-label="Approval note" />
             </ActionForm>
-            <ActionForm action={decideOrderAction} hidden={{ purchaseOrderId: po.id, decision: "return" }} submit="Send back to change" variant="secondary">
+            <ActionForm action={decideOrderAction} hidden={{ purchaseOrderId: po.id, decision: "return" }} submit="Send back" variant="secondary">
               <Input name="note" placeholder="What must change?" aria-label="What must change" required />
             </ActionForm>
           </div>

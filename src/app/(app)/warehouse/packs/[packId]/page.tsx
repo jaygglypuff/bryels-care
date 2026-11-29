@@ -171,7 +171,7 @@ export default async function PackPage({ params, searchParams }: { params: Promi
           {boxing && ctx.can("inventory.pack.submit") && live.length > 0 && (
             <Card id="submit">
               <CardTitle>Done boxing?</CardTitle>
-              <Cmd action={submitPackAction} fields={{ packId: p.id }} label="Submit for checking" variant="primary" />
+              <Cmd action={submitPackAction} fields={{ packId: p.id }} label="Send for checking" variant="primary" />
             </Card>
           )}
           {checking && ctx.can("inventory.pack.approve") && !v.isPacker && (

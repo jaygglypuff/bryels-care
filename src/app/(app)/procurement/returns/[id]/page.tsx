@@ -77,7 +77,7 @@ export default async function SupplierReturnPage({ params }: { params: Promise<{
             <ActionForm action={decideReturnAction} hidden={{ returnId: sr.id, decision: "approve" }} submit="Approve" variant="cta">
               <Input name="note" placeholder="Note (you can skip this)" aria-label="Note" />
             </ActionForm>
-            <ActionForm action={decideReturnAction} hidden={{ returnId: sr.id, decision: "return" }} submit="Send back to change" variant="secondary">
+            <ActionForm action={decideReturnAction} hidden={{ returnId: sr.id, decision: "return" }} submit="Send back" variant="secondary">
               <Input name="note" placeholder="What must change?" aria-label="What must change" required />
             </ActionForm>
           </div>

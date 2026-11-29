@@ -170,6 +170,14 @@ describe("R19 / R20 forms", () => {
   });
 });
 
+describe("R4 the same verb for the same action", () => {
+  it("no Submit / Send for an OK / Reject / Send back to draft on buttons", () => {
+    const banned = /(submit|label|submitLabel|button)="(Submit for approval|Submit for checking|Send for an OK|Send to QA for OK|Send back to draft|Send back to change|Reject)"|reject: "Reject"/;
+    const bad = APP.filter((f) => banned.test(src(f)));
+    expect(bad).toEqual([]);
+  });
+});
+
 describe("R12 Help for the person's job", () => {
   it("sales and finance have their own 5-step guide; the ? falls back to it", () => {
     for (const [role, key] of [["sales_cs", "role.sales"], ["finance", "role.finance"]] as const) {

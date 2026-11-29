@@ -60,7 +60,7 @@ Seven things people ask about most. Each one says where to tap.
 
 1. Open **To approve**: under **Needs me** in the menu (owner and managers), or the list button at the top right (other jobs). The red number shows how many items wait for you.
 2. Each row shows what it is, who asked and when. Tap the row or **Open** to see the full record.
-3. For many items (purchase requests and orders, sales orders, quotations, price lists, stock adjustments, invoices, expense claims, change controls, imports) you can tap **Approve** right there, or **Reject** / **Send back** with a short reason.
+3. For many items (purchase requests and orders, sales orders, quotations, price lists, stock adjustments, invoices, expense claims, change controls, imports) you can tap **Approve** right there, or **Say no** / **Send back** with a short reason.
 4. Items that need a password, a measurement or a longer form open on their own page.
 5. With the owner override switched on, the owner sees every approval in the company.
 

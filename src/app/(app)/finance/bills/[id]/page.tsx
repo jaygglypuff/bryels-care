@@ -78,7 +78,7 @@ export default async function BillPage({ params, searchParams }: { params: Promi
         {canDecide && (
           <>
             <FinanceCommand entity="bill" id={b.id} command="approve" label="Approve" note variant="cta" />
-            <FinanceCommand entity="bill" id={b.id} command="return" label="Send back to change" reason />
+            <FinanceCommand entity="bill" id={b.id} command="return" label="Send back" reason />
           </>
         )}
         {canPost && <FinanceCommand entity="bill" id={b.id} command="post" label="Save to the books" password variant="cta" hint="After this it cannot be changed. It is dated on the bill date and the day to pay comes from the supplier's terms." />}

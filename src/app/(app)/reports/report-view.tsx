@@ -1,8 +1,13 @@
 import Link from "next/link";
+import { fmtDate } from "@/lib/qty";
 import type { ReportOutput } from "@/modules/reports";
 import { EmptyState, Table, Td, cx } from "@/ui/core";
 import { MoreDetails } from "@/ui/guide";
 import { Banner, Chip } from "@/ui/status";
+
+/** ADR-143 R8: a calendar date in a report cell reads "05 Nov 2026" on screen (exports keep the ISO date). */
+const cellText = (v: string | number | null | undefined) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? fmtDayDate(v) : v);
+const fmtDayDate = (v: string) => fmtDate(`${v}T12:00:00+08:00`);
 
 /** On-screen report output: header block, table (drill-down links), totals and footnotes. */
 export function ReportHeader({ out }: { out: ReportOutput }) {
@@ -63,7 +68,7 @@ export function ReportTable({ out, screenCap }: { out: ReportOutput; screenCap: 
                       .map((c) => (
                         <div key={c.key} className="contents">
                           <dt className="text-muted">{c.header}</dt>
-                          <dd className={cx("min-w-0 break-words text-fg", c.numeric && "tabular")}>{r[c.key]}</dd>
+                          <dd className={cx("min-w-0 break-words text-fg", c.numeric && "tabular")}>{cellText(r[c.key])}</dd>
                         </div>
                       ))}
                   </dl>
@@ -82,7 +87,7 @@ export function ReportTable({ out, screenCap }: { out: ReportOutput; screenCap: 
                           {r[c.key] ?? "—"}
                         </Link>
                       ) : (
-                        (r[c.key] ?? "")
+                        (cellText(r[c.key]) ?? "")
                       )}
                     </Td>
                   ))}

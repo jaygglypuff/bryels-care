@@ -28,7 +28,7 @@ Load master data, opening stock or scanned records in five steps: upload, map, v
 
 ## 4 Review and approve
 
-1. Press **Submit for approval**. A different person reviews the counts and presses **Approve import**.
+1. Press **Send for approval**. A different person reviews the counts and presses **Approve import**.
 
 ## 5 Save for good
 

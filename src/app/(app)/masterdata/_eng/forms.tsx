@@ -125,7 +125,7 @@ export function DecisionForm({
           {approveLabel ?? (plain ? "Say OK" : "Approve")}
         </SubmitButton>
         <SubmitButton name="decision" value="rejected" variant="danger" pendingText="Saving…">
-          {plain ? "Not OK" : "Reject"}
+          Say no
         </SubmitButton>
       </div>
     </form>

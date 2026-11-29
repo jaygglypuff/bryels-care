@@ -103,7 +103,7 @@ export default async function InspectionPlanPage({ params }: { params: Promise<{
           />
           {ctx.can("quality.inspection_plan.edit") && (
             <div className="mt-4">
-              <CommandForm action={submitInspectionPlanAction} hidden={{ id: p.id }} label="Submit for approval" variant="cta" confirmText="Save the draft first. A second QA user must approve the plan." />
+              <CommandForm action={submitInspectionPlanAction} hidden={{ id: p.id }} label="Send for approval" variant="cta" confirmText="Save the draft first. A second QA user must approve the plan." />
             </div>
           )}
           {!p.submittedAt && (ctx.can("quality.inspection_plan.edit") || ctx.can("quality.inspection_plan.create")) && (

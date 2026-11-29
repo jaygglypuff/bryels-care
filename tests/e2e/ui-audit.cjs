@@ -60,7 +60,7 @@ async function inspect(page, width) {
     const draftWord = (text.match(/\bDraft\b/g) || []).length;
     const overflow = document.documentElement.scrollWidth - window.innerWidth;
     const head = document.querySelector('main .page-actions, main [data-testid="record-header"]');
-    const greens = head ? [...head.querySelectorAll('a,button')].filter((b) => vis(b) && /\bbg-(primary|cta)\b/.test(b.className)).length : 0;
+    const greens = head ? [...head.querySelectorAll('a,button')].filter((b) => vis(b) && /(^|\s)bg-(primary|cta)(\s|$)/.test(b.className)).length : 0;
     const headButtons = head ? [...head.querySelectorAll(':scope a, :scope button')].filter((b) => vis(b) && /min-h-\[36px\]|min-h-\[32px\]/.test(b.className)).length : 0;
     // A sticky table header pushed down over the first row (tablet/phone): its top below the first row's top.
     let stickyOverlap = false;

@@ -122,7 +122,7 @@ export default async function UomPage() {
                     <ActionForm action={decideConversionAction} submitLabel="Approve" hidden={{ _id: c.id, decision: "approved" }}>
                       <TextField name="note" label="Note (optional)" />
                     </ActionForm>
-                    <ActionForm action={decideConversionAction} submitLabel="Reject" variant="danger" hidden={{ _id: c.id, decision: "rejected" }}>
+                    <ActionForm action={decideConversionAction} submitLabel="Say no" variant="danger" hidden={{ _id: c.id, decision: "rejected" }}>
                       <TextField name="note" label="Reason" />
                     </ActionForm>
                   </div>
@@ -136,7 +136,7 @@ export default async function UomPage() {
       )}
       {canConv && (
         <AddCard title="Say how much one unit holds (conversion)">
-          <ActionForm action={proposeConversionAction} submitLabel="Submit for approval" variant="cta">
+          <ActionForm action={proposeConversionAction} submitLabel="Send for approval" variant="cta">
             <Grid>
               <SelectField name="fromUomId" label="1 of this unit…" options={active.map((u) => ({ value: u.id, label: `${u.name} (${u.code})` }))} />
               <SelectField name="toUomId" label="…holds this unit" options={active.map((u) => ({ value: u.id, label: `${u.name} (${u.code})` }))} />

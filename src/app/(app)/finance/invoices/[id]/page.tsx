@@ -63,7 +63,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
         {canDecide && (
           <>
             <FinanceCommand entity="invoice" id={i.id} command="approve" label="Approve" note variant="cta" />
-            <FinanceCommand entity="invoice" id={i.id} command="return" label="Send back to change" reason />
+            <FinanceCommand entity="invoice" id={i.id} command="return" label="Send back" reason />
           </>
         )}
         {canIssue && <FinanceCommand entity="invoice" id={i.id} command="issue" label="Save to the books" password variant="cta" hint="This gives the invoice its number and starts the customer's days to pay. After this it cannot be changed: a mistake is fixed with a credit (money back). Today's month must not be closed." />}

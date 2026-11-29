@@ -51,7 +51,7 @@ export default async function WorkInstructionPage({ params }: { params: Promise<
             <WorkInstructionEditor revisionId={r.id} body={r.bodyMarkdown} changeSummary={r.changeSummary} />
             {w.can.submit && (
               <section id="send" className="scroll-mt-20 border-t border-line pt-3">
-                <CommandForm action={submitWorkInstructionAction} hidden={{ id: r.id }} label="Send for an OK" variant="cta" confirmText="Press Save first; the text cannot change after sending." />
+                <CommandForm action={submitWorkInstructionAction} hidden={{ id: r.id }} label="Send for approval" variant="cta" confirmText="Press Save first; the text cannot change after sending." />
               </section>
             )}
             {!r.submittedAt && (

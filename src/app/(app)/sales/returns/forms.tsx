@@ -147,7 +147,7 @@ export function ApproveReturnForm({ returnId }: { returnId: string }) {
 
 export function SendBackForm({ returnId }: { returnId: string }) {
   return (
-    <ActionForm action={sendBackReturnAction} hidden={{ returnId }} submit="Send back to draft" pending="Sending…" variant="secondary">
+    <ActionForm action={sendBackReturnAction} hidden={{ returnId }} submit="Send back" pending="Sending…" variant="secondary">
       {(fe) => (
         <Field label="What needs fixing?" htmlFor="sendback-reason" error={fe.reason}>
           <Input id="sendback-reason" name="reason" required minLength={5} maxLength={1000} />

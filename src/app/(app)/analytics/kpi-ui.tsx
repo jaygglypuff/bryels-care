@@ -5,7 +5,7 @@ import { ArrowDownRight, ArrowRight, ArrowUpRight, Clock, Info, Lock, Minus } fr
 import type { Freshness, KpiScope, KpiTile, ListRow, PeriodDto } from "@/modules/analytics";
 import { PERIOD_KEYS, PERIOD_LABELS } from "@/modules/analytics";
 import { Card, EmptyState, Table, Td, cx } from "@/ui/core";
-import { Banner, Chip, StatusChip } from "@/ui/status";
+import { Banner, Chip, StatusChip, statusWord } from "@/ui/status";
 import { Meter, Sparkline } from "@/ui/charts/charts";
 import { LABEL_TEXT, deltaOf, fmtKpi, hhmm, shortDate } from "@/ui/charts/format";
 import { slotColor } from "@/ui/charts/palette";
@@ -287,7 +287,8 @@ const REF_LABEL: Record<string, string> = {
 
 export function RecordRef({ r }: { r: ListRow }) {
   const href = refHref(r);
-  const text = r.refNumber ?? REF_LABEL[r.refType] ?? r.refType;
+  // ADR-143 R5: never the code ("handoff.batch_qa"): the number, the kind in words, or "Open".
+  const text = r.refNumber ?? REF_LABEL[r.refType] ?? "Open";
   return href ? (
     <Link href={href} className="whitespace-nowrap font-mono text-[12.5px] text-primary-text hover:underline">
       {text}
@@ -301,7 +302,7 @@ const STATUS_CATEGORIES = new Set(["quarantine", "on_hold", "rejected", "recalle
 
 export function CategoryChip({ category }: { category: string | null }) {
   if (!category) return null;
-  if (STATUS_CATEGORIES.has(category)) return <StatusChip status={category} label={category === "in_progress" ? "In progress" : category === "open" ? "Open" : category === "investigating" ? "Investigating" : undefined} />;
+  if (STATUS_CATEGORIES.has(category)) return <StatusChip status={category} />;
   const tone = ["on_time", "within", "covered", "right_first_time", "pass", "none"].includes(category)
     ? "ok"
     : ["late", "outside", "short", "oos", "critical", "fail", "exception", "major"].includes(category)
@@ -309,7 +310,7 @@ export function CategoryChip({ category }: { category: string | null }) {
       : ["warning", "within_14", "minor", "open"].includes(category)
         ? "warn"
         : "neu";
-  return <Chip tone={tone}>{category.replace(/_/g, " ")}</Chip>;
+  return <Chip tone={tone}>{category === "info" ? "Note" : statusWord(category)}</Chip>;
 }
 
 /** A compact record list (desktop table, phone cards) with links to each record. */

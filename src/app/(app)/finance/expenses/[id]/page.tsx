@@ -50,7 +50,7 @@ export default async function ExpensePage({ params, searchParams }: { params: Pr
         {canDecide && (
           <>
             <FinanceCommand entity="expense" id={c.id} command="approve" label="Approve" note variant="cta" />
-            <FinanceCommand entity="expense" id={c.id} command="return" label="Send back to change" reason />
+            <FinanceCommand entity="expense" id={c.id} command="return" label="Send back" reason />
             <FinanceCommand entity="expense" id={c.id} command="reject" label="Say no" reason variant="danger" />
           </>
         )}

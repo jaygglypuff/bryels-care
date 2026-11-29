@@ -100,7 +100,7 @@ export default async function PriceListPage({ params, searchParams }: { params: 
             <CardTitle>Approve</CardTitle>
             <div className="flex flex-col gap-3">
               <PriceListCommand priceListId={pl.id} command="approve" label="Approve prices" note variant="cta" />
-              <PriceListCommand priceListId={pl.id} command="return" label="Send back to draft" reason />
+              <PriceListCommand priceListId={pl.id} command="return" label="Send back" reason />
               <PriceListCommand priceListId={pl.id} command="reject" label="Say no" reason variant="danger" />
             </div>
           </Card>

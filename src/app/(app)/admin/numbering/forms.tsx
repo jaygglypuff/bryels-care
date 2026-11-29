@@ -71,7 +71,7 @@ export function VersionDecision({ id, isOwn }: { id: string; isOwn: boolean }) {
         <form action={reject} className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="id" value={id} />
           <Input name="reason" required minLength={3} placeholder="Reason" aria-label="Reason" className="w-full sm:w-40" />
-          <SubmitButton size="sm" variant="ghost" pendingText="Closing…">{isOwn ? "Withdraw" : "Reject"}</SubmitButton>
+          <SubmitButton size="sm" variant="ghost" pendingText="Closing…">{isOwn ? "Withdraw" : "Say no"}</SubmitButton>
         </form>
       </div>
       {isOwn && <p className="text-[13px] text-muted">You asked for this change; another person must say OK.</p>}

@@ -81,7 +81,7 @@ export default async function TemplatePage({ params }: { params: Promise<{ id: s
           )}
 
           <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
-            {v.status === "draft" && ctx.can("documents.template.submit") && <VersionOp templateId={t.id} versionId={v.id} op="submit" label="Send to QA for OK" variant="cta" />}
+            {v.status === "draft" && ctx.can("documents.template.submit") && <VersionOp templateId={t.id} versionId={v.id} op="submit" label="Send for approval" variant="cta" />}
             {v.status === "pending_approval" && ctx.can("documents.template.approve") && (
               v.submittedBy === ctx.userId ? (
                 <p className="text-[13px] text-muted">You sent this version, so someone else must say OK.</p>

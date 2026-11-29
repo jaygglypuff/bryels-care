@@ -45,7 +45,7 @@ export default async function CreditNotePage({ params, searchParams }: { params:
         {canDecide && (
           <>
             <FinanceCommand entity="credit_note" id={c.id} command="approve" label="Approve" note variant="cta" />
-            <FinanceCommand entity="credit_note" id={c.id} command="return" label="Send back to change" reason />
+            <FinanceCommand entity="credit_note" id={c.id} command="return" label="Send back" reason />
           </>
         )}
         {canIssue && <FinanceCommand entity="credit_note" id={c.id} command="issue" label="Save to the books" password variant="cta" hint="This numbers the credit and takes it off the invoice. After this it cannot be changed." />}

@@ -55,7 +55,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
         <DoNext text={mine ? "Next: approve your own discount (recorded as your own request), or send it back." : "Next: approve the discount, or send it back."}>
           <div className="flex flex-col gap-2">
             <QuoteCommand quoteId={q.id} command="approve" label="Approve discount" note variant="cta" />
-            <QuoteCommand quoteId={q.id} command="return" label="Send back to draft" reason />
+            <QuoteCommand quoteId={q.id} command="return" label="Send back" reason />
           </div>
         </DoNext>
       ) : (

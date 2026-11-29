@@ -72,7 +72,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
             <ActionForm action={decideRequestAction} hidden={{ requestId: r.id, decision: "approve" }} submit="Approve" variant="cta" confirm="Approve this request to buy? Next, purchasing makes the purchase order.">
               <Input name="note" placeholder="Note (you can skip this)" aria-label="Note" />
             </ActionForm>
-            <ActionForm action={decideRequestAction} hidden={{ requestId: r.id, decision: "return" }} submit="Send back to change" variant="secondary">
+            <ActionForm action={decideRequestAction} hidden={{ requestId: r.id, decision: "return" }} submit="Send back" variant="secondary">
               <Input name="note" placeholder="What must change?" aria-label="What must change" required />
             </ActionForm>
             <ActionForm action={decideRequestAction} hidden={{ requestId: r.id, decision: "reject" }} submit="Say no" variant="danger" confirm="Say no to this request? It cannot be ordered after this.">

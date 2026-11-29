@@ -1,5 +1,6 @@
 "use client";
 import { DateInput } from "@/ui/date-input";
+import { fmtDate } from "@/lib/qty";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { Field, Input, Select, Textarea, cx } from "@/ui/core";
 import { MoreDetails } from "@/ui/guide";
@@ -395,7 +396,7 @@ export function BulkForm({ rows, reasonCodes }: { rows: BulkRow[]; reasonCodes: 
                 </span>
                 <span className="block text-muted">
                   {r.onHand} {r.baseUom}
-                  {r.expiresOn ? ` · use by ${r.expiresOn}` : ""}
+                  {r.expiresOn ? ` · use by ${fmtDate(r.expiresOn)}` : ""}
                   {r.expired ? " · EXPIRED (will be refused)" : ""}
                 </span>
               </span>

@@ -49,7 +49,7 @@ function ReasonForm({ orderId, action, button, label, placeholder, confirm, vari
 }
 
 export function ReturnOrderForm({ orderId }: { orderId: string }) {
-  return <ReasonForm orderId={orderId} action={returnOrderAction} button="Send back to draft" label="What needs to change?" placeholder="e.g. Split into two deliveries" />;
+  return <ReasonForm orderId={orderId} action={returnOrderAction} button="Send back" label="What needs to change?" placeholder="e.g. Split into two deliveries" />;
 }
 
 export function CancelOrderPanel({ orderId, hasAllocations }: { orderId: string; hasAllocations: boolean }) {

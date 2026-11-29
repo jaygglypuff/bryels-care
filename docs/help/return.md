@@ -24,7 +24,7 @@ Goods that a customer sends back are scanned against the delivery they left on. 
 ## Approve and take it in
 
 1. When every box is scanned, press **Send for approval**.
-2. A different person opens the return and presses **Approve the return**. Or, under **Send back to be fixed**, they write **What needs fixing?** and press **Send back to draft**.
+2. A different person opens the return and presses **Approve the return**. Or, under **Send back to be fixed**, they write **What needs fixing?** and press **Send back**.
 3. When the goods are in the returns area, the warehouse (or the site manager) presses **Take it in (kept apart for QA)** and confirms. Each line gets its own return lot, linked to the lot that was sent. The status shows **Back in, waiting for QA check**.
 4. **Print return receipt** prints the paper for the customer or the driver.
 
