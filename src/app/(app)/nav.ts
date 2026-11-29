@@ -573,6 +573,8 @@ export type Tab = {
   permission?: Permission;
   /** The "Needs me" / "To check/approve" tab: its badge counts approvals and unread messages. */
   needsMe?: boolean;
+  /** QA round 6 S-09: other paths this tab lights up for (tab-match.ts). */
+  also?: readonly string[];
 };
 
 /**
@@ -601,7 +603,7 @@ export function tabsFor(can: Can, roles: readonly string[]): Tab[] {
               : persona === "purchasing"
                 ? [homeTab, { label: "What to buy", href: "/procurement/reorder", icon: "boxes", permission: "procurement.reorder_suggestion.view" }, { label: "Purchase orders", href: "/procurement/orders", icon: "order", permission: "procurement.purchase_order.view" }, { label: "Suppliers", href: "/procurement/suppliers", icon: "supplier", permission: "masterdata.supplier.view" }]
                 : persona === "finance"
-                  ? [homeTab, { label: "Money in", href: "/finance/invoices", icon: "money", permission: "finance.invoice.view" }, { label: "Money out", href: "/finance/bills", icon: "money", permission: "finance.supplier_bill.view" }, { label: "Reports", href: "/analytics", icon: "chart", permission: "analytics.dashboard.view" }]
+                  ? [homeTab, { label: "Money in", href: "/finance/invoices", icon: "money", permission: "finance.invoice.view", also: ["/finance/payments", "/finance/statements", "/finance/credit-notes"] }, { label: "Money out", href: "/finance/bills", icon: "money", permission: "finance.supplier_bill.view", also: ["/finance/expenses"] }, { label: "Reports", href: "/analytics", icon: "chart", permission: "analytics.dashboard.view" }]
                   : persona === "qa"
                     ? [homeTab, { label: "Check", href: "/quality", icon: "shield", permission: "quality.disposition.view" }, { label: "Problems", href: "/quality/deviations", icon: "alert", permission: "quality.deviation.view" }, { label: "Trace", href: "/quality/trace", icon: "trace", permission: "quality.genealogy.view" }]
                     : [homeTab];

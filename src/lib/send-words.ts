@@ -3,6 +3,7 @@
  * customer or a supplier. "Sent" / "Emailed" is said only when an email really went out (or was captured in
  * development); when email is not set up or failed the words say so and point to Print. Pure (unit-tested).
  */
+import { fmtMoney } from "./qty";
 
 /** Outcomes of src/lib/email `sendEmail`, plus "download" (no email address or email switched off) and "pending". */
 export type SendOutcome = "captured" | "sent" | "failed" | "not_configured" | "download" | "pending" | string | null;
@@ -30,8 +31,12 @@ export function quoteGivenWords(givenVia: string | null, givenAt: string | null)
   return `Given to the customer${givenAt ? ` on ${givenAt}` : ""} (${givenVia === "email" ? "email" : "printed"})`;
 }
 
-/** Status words of a booked invoice that is not paid yet. */
-export function invoiceGivenWords(givenVia: string | null, givenAt: string | null): string {
+/**
+ * Status words of a booked invoice that is not paid in full. QA round 6 S-06 (ADR-140): a part-paid invoice says
+ * what is still to pay instead of "not paid yet".
+ */
+export function invoiceGivenWords(givenVia: string | null, givenAt: string | null, pay?: { status: string; stillToPay: string }): string {
   if (!givenVia) return "In the books – not given to the customer yet";
-  return `Given to the customer${givenAt ? ` on ${givenAt}` : ""} (${givenVia === "email" ? "email" : "printed"}) – not paid yet`;
+  const paid = pay?.status === "partially_paid" ? `part paid: ${fmtMoney(pay.stillToPay)} still to pay` : "not paid yet";
+  return `Given to the customer${givenAt ? ` on ${givenAt}` : ""} (${givenVia === "email" ? "email" : "printed"}) – ${paid}`;
 }

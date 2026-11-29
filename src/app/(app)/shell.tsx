@@ -1,4 +1,5 @@
 "use client";
+import { activeTabHref } from "./tab-match";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -252,11 +253,7 @@ export function Shell({ nav, tabs, user, sites, currentSiteId, homeHref = "/dash
   const areaBadge = (g: NavGroup) => (g.label === "Needs me" ? needsMe : 0);
   const tabBadge = (t: Tab) => (t.needsMe ? needsMe : badges[t.href]);
   // Only the closest tab lights up (/inventory/receive must not also light up /inventory).
-  const activeTab = tabs.reduce<{ href: string | null; m: number }>((best, t) => {
-    const path = t.href.split("?")[0];
-    const m = pathname === path ? path.length + 1000 : pathname.startsWith(path + "/") ? path.length : -1;
-    return m > best.m ? { href: t.href, m } : best;
-  }, { href: null, m: -1 }).href;
+  const activeTab = activeTabHref(tabs, pathname);
   // ADR-126: the Scan button in the search box's place (setting ui.wide_screen_top_bar = "scan").
   const scanFirst = wideTopBar === "scan" && showScan;
   const withCount = (label: string, n: number | undefined) => (n ? `${label}, ${n} open` : label);

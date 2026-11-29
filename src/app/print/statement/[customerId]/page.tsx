@@ -1,3 +1,4 @@
+import { aheadOrOwed } from "@/lib/statement-words";
 import { notFound } from "next/navigation";
 import { Logo } from "@/ui/brand";
 import { requireContext } from "@/lib/auth/context";
@@ -121,8 +122,9 @@ export default async function StatementPrint({ params, searchParams }: { params:
             <span>− {fmtMoney(st.unappliedOnAccount)}</span>
           </p>
           <p className="flex justify-between border-t border-black pt-1 text-[13px] font-bold">
-            <span>Balance due ({st.currency})</span>
-            <span>{fmtMoney(st.balanceDue)}</span>
+            {/* QA round 6 S-08: a customer who paid ahead reads "Paid ahead", never a negative balance due. */}
+            <span>{Number(st.balanceDue) < 0 ? "Paid ahead, kept for you" : "Balance due"} ({st.currency})</span>
+            <span>{fmtMoney(aheadOrOwed(st.balanceDue).amount)}</span>
           </p>
         </div>
         <p className="mt-6 text-[10px] text-[#555]">Open-item statement from the operational system; your accountant&apos;s books remain the record. Demo document — fictional data.</p>

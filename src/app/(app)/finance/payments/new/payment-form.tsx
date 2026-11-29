@@ -5,6 +5,7 @@ import { Card, CardTitle, Field, Input, Select, Textarea } from "@/ui/core";
 import { ActionForm } from "@/ui/form";
 import { MoreDetails } from "@/ui/guide";
 import type { PaymentPrefill } from "@/modules/finance";
+import { appliedFollowing, leftOverAfter } from "@/modules/finance/payment-prefill";
 import { createPaymentAction } from "../../actions";
 
 type OpenDoc = { documentType: string; documentId: string; number: string; dueDate: string | null; open: string };
@@ -25,6 +26,7 @@ export function PaymentForm({ parties, open, methods, today, initial, prefill = 
   const prefilledHere = !!prefill && party === prefill.counterparty;
   const docs = open[party.split(":")[1]] ?? [];
   const isCustomer = party.startsWith("customer:");
+  const leftOver = prefill ? leftOverAfter(amount, prefill.amount) : null;
   return (
     <ActionForm action={createPaymentAction} hidden={{ allocation: manual ? "manual" : "oldest_first" }} submit="Save the payment" variant="cta" pending="Saving…">
       {(fe) => (
@@ -87,6 +89,12 @@ export function PaymentForm({ parties, open, methods, today, initial, prefill = 
                 From invoice <b>{prefill!.number}</b>: still to pay {fmtMoney(prefill!.amount)}. Change the amount if they paid only part.
               </p>
             )}
+            {/* QA round 6 S-05: a payment bigger than the invoice pays it in full; the rest is kept on their account. */}
+            {prefilledHere && manual && applied === null && leftOver && (
+              <p className="text-[14px] font-medium text-fg-2" data-testid="payment-left-over">
+                The payment is more than the invoice: {fmtMoney(leftOver)} is kept on their account for later.
+              </p>
+            )}
             {fe.applications && <p className="text-[13px] text-[var(--bad-fg)]">{fe.applications}</p>}
             {docs.length === 0 ? (
               <p className="text-[14px] text-fg-2">Nothing open for them: the payment is kept for later (on their account).</p>
@@ -99,7 +107,7 @@ export function PaymentForm({ parties, open, methods, today, initial, prefill = 
                     </span>
                     {manual &&
                       (prefilledHere && d.documentId === prefill!.documentId ? (
-                        <Input aria-label={`Amount for ${d.number}`} name={`apply:${d.documentType}:${d.documentId}`} inputMode="decimal" placeholder="0.00" className="w-32" value={applied ?? amount} onChange={(e) => setApplied(e.target.value)} />
+                        <Input aria-label={`Amount for ${d.number}`} name={`apply:${d.documentType}:${d.documentId}`} inputMode="decimal" placeholder="0.00" className="w-32" value={applied ?? appliedFollowing(amount, prefill!.amount)} onChange={(e) => setApplied(e.target.value)} />
                       ) : (
                         <Input aria-label={`Amount for ${d.number}`} name={`apply:${d.documentType}:${d.documentId}`} inputMode="decimal" placeholder="0.00" className="w-32" />
                       ))}

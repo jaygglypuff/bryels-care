@@ -7,6 +7,7 @@ import { audit } from "@/lib/audit";
 import type { AuthContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
 import { nextNumber } from "@/lib/numbering";
+import { fmtMoney } from "@/lib/qty";
 import { getSetting } from "@/lib/settings";
 import { requireReauthentication } from "@/modules/governance";
 import { claimIdempotencyKey, storeIdempotentResult } from "@/modules/inventory";
@@ -116,7 +117,9 @@ export async function createCreditNote(ctx: AuthContext, input: CreateCreditNote
     const inv = await lockInvoiceRow(tx, ctx, input.invoiceId);
     ctx.requireAt("finance.credit_note.create", inv.siteId);
     if (!["issued", "partially_paid"].includes(inv.status)) {
-      throw new DomainError("validation", `SOURCE_NOT_POSTABLE: the invoice is ${INVOICE_STATUS_LABEL[inv.status].toLowerCase()}; a credit note needs an issued invoice with an open amount.`, { code: "SOURCE_NOT_POSTABLE", field: "invoiceId" });
+      throw new DomainError("validation", inv.status === "paid" || inv.status === "closed"
+          ? "SOURCE_NOT_POSTABLE: this invoice is paid in full, so a credit cannot lower it. Money back after payment is for the accountant to decide."
+          : `SOURCE_NOT_POSTABLE: the invoice is ${INVOICE_STATUS_LABEL[inv.status].toLowerCase()}; a credit needs an invoice in the books with money still to pay.`, { code: "SOURCE_NOT_POSTABLE", field: "invoiceId" });
     }
     const available = openAmountOf(inv).minus(await pendingCredits(tx, inv.id));
     let returnId: string | null = null;
@@ -138,7 +141,7 @@ export async function createCreditNote(ctx: AuthContext, input: CreateCreditNote
     else if (returnId) amount = await returnValue(tx, inv.id, returnId);
     else throw new DomainError("validation", "Enter the amount to credit.", { field: "amount" });
     if (amount.lte(0)) throw new DomainError("validation", "The amount must be more than zero.", { field: "amount" });
-    if (amount.gt(available)) throw new DomainError("validation", `OVER_APPLICATION: the invoice has ${money(available)} open (after other pending credits); the credit cannot be larger.`, { code: "OVER_APPLICATION", field: "amount" });
+    if (amount.gt(available)) throw new DomainError("validation", `OVER_APPLICATION: only ${fmtMoney(available)} is still to pay on this invoice (after other credits waiting), so the credit cannot be more than that.`, { code: "OVER_APPLICATION", field: "amount" });
     // Tax share pro rata to the invoice (A-W4B-07, for accountant review).
     const taxShare = D(inv.totalAmount).gt(0) ? amount.times(inv.taxAmount).div(inv.totalAmount).toDecimalPlaces(2, Decimal.ROUND_HALF_UP) : D(0);
     const [cn] = await tx
@@ -243,7 +246,7 @@ export async function issueCreditNote(ctx: AuthContext, id: string, input: { pas
     await assertPosterAllowed(tx, ctx, { recordType: "credit_note", recordId: cn.id, siteId: cn.siteId, basis: { amount: cn.amount } });
     const inv = await lockInvoiceRow(tx, ctx, cn.invoiceId);
     if (!["issued", "partially_paid"].includes(inv.status)) throw new DomainError("state", `The invoice is ${INVOICE_STATUS_LABEL[inv.status].toLowerCase()}; the credit can no longer be applied.`);
-    if (D(cn.amount).gt(openAmountOf(inv))) throw new DomainError("validation", `OVER_APPLICATION: the invoice has only ${money(openAmountOf(inv))} open now.`, { code: "OVER_APPLICATION" });
+    if (D(cn.amount).gt(openAmountOf(inv))) throw new DomainError("validation", `OVER_APPLICATION: only ${fmtMoney(openAmountOf(inv))} is still to pay on the invoice now, so this credit is too big. Cancel it and make a smaller one.`, { code: "OVER_APPLICATION" });
     if (cn.voidsInvoice && (D(inv.paidAmount).gt(0) || D(inv.creditedAmount).gt(0))) throw new DomainError("conflict", "Something was applied to the invoice since; a full void is no longer possible.");
     const issueDate = businessDate(now);
     await openPeriodForPosting(tx, ctx.organizationId, issueDate);

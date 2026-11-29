@@ -152,11 +152,11 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
           </div>
         </NextStepBox>
       ) : canPay ? (
-        <NextStep text={`${invoiceGivenWords(i.givenVia, i.givenToCustomerAt ? fmtDate(i.givenToCustomerAt) : null)}. Next: when ${d.customer.name} pays, save the payment here.${i.overdue ? " This invoice is late." : ""}`} action={{ label: "Record a payment", href: payHref }} />
+        <NextStep text={`${invoiceGivenWords(i.givenVia, i.givenToCustomerAt ? fmtDate(i.givenToCustomerAt) : null, { status: i.status, stillToPay: i.openAmount })}. Next: when ${d.customer.name} pays, save the payment here.${i.overdue ? " This invoice is late." : ""}`} action={{ label: "Record a payment", href: payHref }} />
       ) : open ? (
-        <NextStep text={`${invoiceGivenWords(i.givenVia, i.givenToCustomerAt ? fmtDate(i.givenToCustomerAt) : null)}.`} waitingFor={`Waiting for ${d.customer.name} to pay by ${fmtDate(i.dueDate)}.`} />
+        <NextStep text={`${invoiceGivenWords(i.givenVia, i.givenToCustomerAt ? fmtDate(i.givenToCustomerAt) : null, { status: i.status, stillToPay: i.openAmount })}.`} waitingFor={`Waiting for ${d.customer.name} to pay by ${fmtDate(i.dueDate)}.`} />
       ) : (
-        <NextStep text={i.status === "paid" || i.status === "closed" ? "Paid in full. Nothing more to do." : i.status === "voided" ? "Cancelled (kept on record). Nothing more to do." : "Cancelled before it was saved to the books. Nothing more to do."} />
+        <NextStep text={i.status === "paid" || i.status === "closed" ? `Paid in full. Nothing more to do.${ctx.can("finance.credit_note.create") ? " A credit (money back) cannot lower a paid invoice. Money back after payment (a refund, or credit kept for the next invoice) is not in the app yet: the accountant decides how it is done." : ""}` : i.status === "voided" ? "Cancelled (kept on record). Nothing more to do." : "Cancelled before it was saved to the books. Nothing more to do."} />
       )}
 
       <div className="flex flex-col gap-4">

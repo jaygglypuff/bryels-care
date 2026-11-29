@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { AuthContext } from "@/lib/auth/context";
 import { appUrl } from "@/lib/auth/tokens";
-import { fmtDate, fmtDateTime } from "@/lib/qty";
+import { fmtDate, fmtDateTime, fmtMoney } from "@/lib/qty";
 import { PORTAL_TENANT_STATUS_LABEL, PORTAL_USER_STATUS_LABEL, getPortalAccess, type PortalTenantStatus, type PortalUserStatus } from "@/modules/portal";
 import { Card, CardTitle, EmptyState } from "@/ui/core";
 import { Banner, Chip } from "@/ui/status";
@@ -136,7 +136,8 @@ export async function PortalAccessPanel({ ctx, customerId }: { ctx: AuthContext;
                     <li key={i.productId} className="flex flex-wrap items-center justify-between gap-2">
                       <span className="min-w-0">{i.name}</span>
                       <span className="flex items-center gap-2 text-muted">
-                        {i.priceFrom ? `${i.currency} ${i.priceFrom}` : "—"}
+                        {/* QA round 6 S-15: pesos read "₱72.00" like everywhere else. */}
+                        {i.priceFrom ? (i.currency === "PHP" ? fmtMoney(i.priceFrom) : `${i.currency} ${i.priceFrom}`) : "—"}
                         {"canAdminCatalog" in v && v.canAdminCatalog && v.catalog!.mode === "curated" && <CatalogItemRemove tenantId={v.tenant!.id} productId={i.productId} sku={i.sku} />}
                       </span>
                     </li>

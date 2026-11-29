@@ -26,3 +26,30 @@ export function paymentPrefillFor(open: Record<string, OpenDoc[]>, parties: stri
 function trimAmount(v: string): string {
   return new Decimal(v).toFixed(2);
 }
+
+const asAmount = (v: string): Decimal | null => {
+  try {
+    const d = new Decimal(v.trim().replace(/,/g, ""));
+    return d.isFinite() ? d : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * QA round 6 S-05 (ADR-140): the amount for the prefilled invoice follows the payment amount, but never above what is
+ * still to pay on it (the rest stays on the customer's account, A-FIN-07). Anything that is not a number is copied
+ * as typed, so the server's own message explains it.
+ */
+export function appliedFollowing(paid: string, stillToPay: string): string {
+  const p = asAmount(paid);
+  if (!p) return paid;
+  return p.gt(stillToPay) ? new Decimal(stillToPay).toFixed(2) : paid;
+}
+
+/** What a payment leaves on the customer's account when it is bigger than the invoice ("1120.00"), else null. */
+export function leftOverAfter(paid: string, stillToPay: string): string | null {
+  const p = asAmount(paid);
+  if (!p || p.lte(stillToPay)) return null;
+  return p.minus(stillToPay).toFixed(2);
+}

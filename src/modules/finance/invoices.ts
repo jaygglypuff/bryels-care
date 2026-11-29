@@ -642,13 +642,24 @@ export async function customerStatement(ctx: AuthContext, customerId: string, op
 export async function statementCustomers(ctx: AuthContext) {
   ctx.require("finance.invoice.view");
   if (!ctx.allowedSiteIds.length) return [];
-  return db
+  const rows = await db
     .select({ id: customers.id, code: customers.code, name: customers.name, open: sql<string>`coalesce(sum(case when ${invoices.status} in ('issued','partially_paid') then ${invoices.totalAmount} - ${invoices.paidAmount} - ${invoices.creditedAmount} else 0 end), 0)::text` })
     .from(customers)
     .innerJoin(invoices, eq(invoices.customerId, customers.id))
     .where(and(eq(customers.organizationId, ctx.organizationId), inArray(invoices.siteId, ctx.allowedSiteIds), inArray(invoices.status, [...POSTED_INVOICE_STATUSES])))
     .groupBy(customers.id, customers.code, customers.name)
     .orderBy(asc(customers.name));
+  if (!rows.length) return [];
+  // QA round 6 S-08 (ADR-140): the list agrees with the statement page: what they owe minus what they paid ahead
+  // (the same payments the statement counts: in the books, in the caller's sites, the last 90 days).
+  const asOf = businessDate();
+  const ahead = await db
+    .select({ customerId: paymentRecords.customerId, v: sql<string>`coalesce(sum(${paymentRecords.amount} + ${paymentRecords.withheldAmount} - ${paymentRecords.appliedAmount}), 0)::text` })
+    .from(paymentRecords)
+    .where(and(eq(paymentRecords.organizationId, ctx.organizationId), inArray(paymentRecords.customerId, rows.map((r) => r.id)), inArray(paymentRecords.status, ["recorded", "reconciled"]), sql`${paymentRecords.paidOn} >= ${addDays(asOf, -90)} and ${paymentRecords.paidOn} <= ${asOf}`, sql`(${paymentRecords.siteId} is null or ${inArray(paymentRecords.siteId, ctx.allowedSiteIds)})`))
+    .groupBy(paymentRecords.customerId);
+  const aheadOf = new Map(ahead.map((a) => [a.customerId, a.v]));
+  return rows.map((r) => ({ ...r, open: m4(D(r.open).minus(aheadOf.get(r.id) ?? 0)) }));
 }
 
 /** Receivables overview (finance landing page): outstanding, overdue, aging and counts per status. */

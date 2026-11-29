@@ -6,6 +6,7 @@ import { PAYMENT_METHODS, customers, expenseClaims, invoices, paymentApplication
 import { audit } from "@/lib/audit";
 import type { AuthContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
+import { fmtMoney } from "@/lib/qty";
 import { nextNumber } from "@/lib/numbering";
 import { getSetting } from "@/lib/settings";
 import { requireReauthentication } from "@/modules/governance";
@@ -121,10 +122,10 @@ function validatePlan(plan: PlanItem[], open: OpenDocument[], available: Decimal
     if (seen.has(a.documentId)) throw new DomainError("validation", "A document is listed twice.", { field: `applications.${i}` });
     seen.add(a.documentId);
     const amt = parseAmount(a.amount, `applications.${i}.amount`);
-    if (amt.gt(d.open)) throw new DomainError("validation", `OVER_APPLICATION: ${d.number} has only ${money(d.open)} open.`, { code: "OVER_APPLICATION", field: `applications.${i}.amount` });
+    if (amt.gt(d.open)) throw new DomainError("validation", `OVER_APPLICATION: only ${fmtMoney(d.open)} is still to pay on ${d.number}. Type that or less; the rest of the payment is kept on their account.`, { code: "OVER_APPLICATION", field: `applications.${i}.amount` });
     sum = sum.plus(amt);
   }
-  if (sum.gt(available)) throw new DomainError("validation", `OVER_APPLICATION: the applications (${money(sum)}) exceed the payment (${money(available)}).`, { code: "OVER_APPLICATION", field: "applications" });
+  if (sum.gt(available)) throw new DomainError("validation", `OVER_APPLICATION: the amounts for the invoices or bills (${fmtMoney(sum)}) are more than the payment (${fmtMoney(available)}).`, { code: "OVER_APPLICATION", field: "applications" });
 }
 
 /* ------------------------------------------------------------------ commands */

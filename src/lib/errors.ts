@@ -74,7 +74,8 @@ export function toActionState(e: unknown): ActionState {
     if (fe && typeof fe === "object") Object.assign(fieldErrors, fe as Record<string, string>);
     const issues = Array.isArray(e.details?.issues) ? (e.details.issues as { path: string; message: string }[]) : [];
     for (const i of issues) fieldErrors[i.path || "form"] ??= i.message;
-    if (typeof e.details?.field === "string") fieldErrors[e.details.field] ??= e.message;
+    // QA round 6 S-04 (ADR-140): the field line drops the machine tag too ("OVER_APPLICATION: …").
+    if (typeof e.details?.field === "string") fieldErrors[e.details.field] ??= userMessage(e.message);
     const needs =
       (e.code === "forbidden" || e.code === "separation_of_duties") && typeof e.details?.permission === "string"
         ? { permission: e.details.permission, siteId: typeof e.details.siteId === "string" ? e.details.siteId : null }

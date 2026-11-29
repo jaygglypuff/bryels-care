@@ -1,3 +1,4 @@
+import { aheadOrOwed } from "@/lib/statement-words";
 import { isAre, plural } from "@/lib/plural";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -64,9 +65,10 @@ export default async function StatementPage({ params, searchParams }: { params: 
       <Card className="mb-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-[13px] text-muted">They owe us</p>
-            <p className="text-stat tabular-nums">
-              <Money value={st.balanceDue} />
+            {/* QA round 6 S-08: never "They owe us ₱-1,120.00". */}
+            <p className="text-[13px] text-muted">{aheadOrOwed(st.balanceDue).label}</p>
+            <p className="text-stat tabular-nums" data-testid="statement-balance">
+              <Money value={aheadOrOwed(st.balanceDue).amount} />
             </p>
           </div>
           <p className="text-[14px] text-fg-2">

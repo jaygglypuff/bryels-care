@@ -1,5 +1,6 @@
 import { requireContext } from "@/lib/auth/context";
 import { statementCustomers } from "@/modules/finance";
+import { aheadOrOwed } from "@/lib/statement-words";
 import { EmptyState, LinkButton, PageHeader } from "@/ui/core";
 import { PageIntro } from "@/ui/guide";
 import { PlainList, PlainRow } from "@/ui/plain-list";
@@ -21,7 +22,7 @@ export default async function StatementsPage({ searchParams }: { searchParams: P
       <PageHeader title="Customer statements" actions={<LinkButton href="/finance/invoices" variant="secondary">Invoices</LinkButton>} />
       <PageIntro>This screen is for seeing, per customer, what they still owe us and how late it is — one page you can print and send them.</PageIntro>
       {rows.length === 0 ? (
-        <EmptyState title="No sent invoices yet">Customers show here once one of their invoices is saved to the books. Questions? Ask finance.</EmptyState>
+        <EmptyState title="No sent invoices yet">Customers show here once one of their invoices is saved to the books.</EmptyState>
       ) : (
         <>
           <form method="get" role="search" className="mb-3 flex flex-wrap items-center gap-2">
@@ -34,7 +35,7 @@ export default async function StatementsPage({ searchParams }: { searchParams: P
           ) : (
             <PlainList label="Customers">
               {shown.map((r) => (
-                <PlainRow key={r.id} testId="statement-row" href={`/finance/statements/${r.id}`} title={r.name} code={r.code} facts={Number(r.open) > 0 ? "Still owes us" : "Owes nothing"} aside={<RowAmount value={r.open} />} />
+                <PlainRow key={r.id} testId="statement-row" href={`/finance/statements/${r.id}`} title={r.name} code={r.code} facts={aheadOrOwed(r.open).facts} aside={<RowAmount value={aheadOrOwed(r.open).amount} />} />
               ))}
             </PlainList>
           )}

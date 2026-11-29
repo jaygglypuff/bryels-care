@@ -43,7 +43,8 @@ export function NewReturnForm({ shipments, preselect, complaint, reasons, locati
               {reasons.map((r) => (
                 <option key={r.code} value={r.code}>
                   {r.label}
-                  {r.requiresNote ? " (explain)" : ""}
+                  {/* QA round 6 S-12: "Other (explain)" already says it. */}
+                  {r.requiresNote && !/\(explain\)/i.test(r.label) ? " (explain)" : ""}
                 </option>
               ))}
             </Select>
