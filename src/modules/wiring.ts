@@ -38,9 +38,9 @@ import {
   supplierMaterialsKind,
 } from "@/modules/procurement";
 import { customerRequirementApprovalVerdicts, priceListApprovalVerdicts, quoteApprovalVerdicts, salesOrderApprovalVerdicts } from "@/modules/sales";
-import { listCustomerReturns, registerCustomer360Section, registerSalesTaxRateResolver, registerShipmentInvoicingHooks, registerShipmentReversalGuard, RETURN_STATUS_LABEL, type CustomerReturnStatus } from "@/modules/sales";
-import { expenseClaimApprovalVerdicts, invoiceApprovalVerdicts } from "@/modules/finance";
-import { cancelDispatchDraftOnReversal, draftInvoiceAtDispatch, disputedBills, expenseClaimsToApprove, invoiceBlockingShipmentReversal, invoicesToApprove, overdueInvoices, registerPurchaseOrderMatchSource, salesTaxRateFor } from "@/modules/finance";
+import { listCustomerReturns, registerCustomer360Section, registerCustomerReceivablesSource, registerSalesTaxRateResolver, registerShipmentInvoicingHooks, registerShipmentReversalGuard, RETURN_STATUS_LABEL, type CustomerReturnStatus } from "@/modules/sales";
+import { creditNoteApprovalVerdicts, creditNotesToApprove, expenseClaimApprovalVerdicts, invoiceApprovalVerdicts, paymentApprovalVerdicts, paymentsToApprove } from "@/modules/finance";
+import { cancelDispatchDraftOnReversal, customerReceivables, draftInvoiceAtDispatch, disputedBills, expenseClaimsToApprove, invoiceBlockingShipmentReversal, invoicesToApprove, overdueInvoices, registerPurchaseOrderMatchSource, salesTaxRateFor } from "@/modules/finance";
 
 /**
  * Cross-module wiring (Wave 2 and Wave 3 integration). Batch execution (production) must not import
@@ -147,10 +147,15 @@ export function registerAppHooks() {
   // Wave 4 W4B: quotes and orders take the sales tax rate from finance's reviewed tax configuration (US-6-14;
   // replaces W3D's setting sales.tax.rate_pct), and finance feeds the action centre.
   registerSalesTaxRateResolver((q, org, onDate) => salesTaxRateFor(q, org, onDate));
+  // QA round 6 S-01 (ADR-140): the credit check counts unpaid invoices and stops counting paid orders.
+  registerCustomerReceivablesSource((q, org, customerId) => customerReceivables(q, org, customerId));
   registerActionItemSource({ kind: "approval.invoice", detect: (org) => invoicesToApprove(org) });
   registerActionItemSource({ kind: "overdue_invoice", detect: (org, now) => overdueInvoices(org, now) });
   registerActionItemSource({ kind: "disputed_bill", detect: (org) => disputedBills(org) });
   registerActionItemSource({ kind: "approval.expense_claim", detect: (org) => expenseClaimsToApprove(org) });
+  // QA round 6 S-03 (ADR-140): credits (money back) and big payments waiting for approval reach To approve.
+  registerActionItemSource({ kind: "approval.credit_note", detect: (org) => creditNotesToApprove(org) });
+  registerActionItemSource({ kind: "approval.payment_record", detect: (org) => paymentsToApprove(org) });
   // Wave 4 integration (W4A ↔ W4B): the supplier bill's three-way match reads purchase order lines (price per base
   // unit), the PO line of each PO receipt line and the supplier returns that expect a credit.
   registerPurchaseOrderMatchSource(purchaseOrderMatchSourceImpl);
@@ -175,6 +180,8 @@ export function registerAppHooks() {
   // module says who decides its open approval step, with the rules its decide service enforces.
   registerApprovalGate("approval.expense_claim", expenseClaimApprovalVerdicts);
   registerApprovalGate("approval.invoice", invoiceApprovalVerdicts);
+  registerApprovalGate("approval.credit_note", creditNoteApprovalVerdicts);
+  registerApprovalGate("approval.payment_record", paymentApprovalVerdicts);
   registerApprovalGate("approval.purchase_request", purchaseRequestApprovalVerdicts);
   registerApprovalGate("approval.purchase_order", purchaseOrderApprovalVerdicts);
   registerApprovalGate("approval.supplier_return", supplierReturnApprovalVerdicts);
