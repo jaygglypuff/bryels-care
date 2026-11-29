@@ -398,7 +398,30 @@ export async function getHold(ctx: AuthContext, holdId: string) {
     .where(eq(qualityHoldStateTransitions.qualityHoldId, holdId))
     .orderBy(asc(qualityHoldStateTransitions.occurredAt));
   const active = row.hold.status !== "closed";
+  // QA6 P-17 (ADR-141): the batches (at the person's sites) that weighed from these lots or have them set aside, so QA
+  // sees at once which batches the stop touches, including batches being made now. Read only.
+  const lotIds = lots.map((l) => l.lotId);
+  const usedRows = lotIds.length
+    ? ((await db.execute(sql`
+        select b.id, b.batch_number as "batchNumber", b.status, p.name as "productName",
+          exists (select 1 from dispense_records d join batch_materials bm on bm.id = d.batch_material_id
+                  where bm.batch_id = b.id and d.voided_at is null and d.lot_id in (${sql.join(lotIds.map((id) => sql`${id}::uuid`), sql`, `)})) as "weighed"
+        from batches b join products p on p.id = b.product_id
+        where b.organization_id = ${ctx.organizationId}
+          and b.site_id in (${sql.join(ctx.allowedSiteIds.map((id) => sql`${id}::uuid`), sql`, `)})
+          and (
+            exists (select 1 from dispense_records d join batch_materials bm on bm.id = d.batch_material_id
+                    where bm.batch_id = b.id and d.voided_at is null and d.lot_id in (${sql.join(lotIds.map((id) => sql`${id}::uuid`), sql`, `)}))
+            or exists (select 1 from stock_reservations r
+                       where r.status = 'active' and r.lot_id in (${sql.join(lotIds.map((id) => sql`${id}::uuid`), sql`, `)})
+                         and ((r.demand_type = 'batch' and r.demand_id = b.id)
+                           or (r.demand_type = 'work_order' and r.demand_id = b.work_order_id and b.status in ('planned', 'materials_staged', 'in_process'))))
+          )
+        order by b.batch_number`)) as unknown as { id: string; batchNumber: string; status: string; productName: string; weighed: boolean }[])
+    : [];
+  const usedIn = usedRows.map((u) => ({ ...u, statusWord: BATCH_STATUS_WORDS[u.status] ?? u.status.replace(/_/g, " "), how: u.weighed ? "weighed from it" : "set aside for it" }));
   return {
+    usedIn,
     ...row.hold,
     openedByName: row.openedByName,
     closedByName: row.closedByName,
@@ -503,3 +526,17 @@ export async function issueHeldStock(
     return { movementId: movement.id, replayed: false };
   });
 }
+
+/** QA6 P-17: batch states in the words the floor uses. */
+const BATCH_STATUS_WORDS: Record<string, string> = {
+  draft: "not started",
+  planned: "not started",
+  materials_staged: "materials taken",
+  in_process: "being made now",
+  awaiting_qc: "waiting for QA",
+  quarantined: "waiting for QA",
+  released: "OK to use",
+  rejected: "not OK",
+  rework_approved: "redo agreed",
+  closed: "done",
+};

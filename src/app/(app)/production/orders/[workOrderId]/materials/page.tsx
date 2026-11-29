@@ -100,6 +100,7 @@ export default async function MaterialsPage({ params, searchParams }: { params: 
             by: l.by,
             reason: l.reason,
             packaging: l.materialKind === "packaging",
+            weighed: l.weighed,
             lots: l.lots.map((x) => ({ lotNumber: x.lotNumber, place: x.locationName || x.locationCode, section: x.sectionLabel, expiresOn: x.expiresOn, problem: x.problem })),
             plan: { sentence: l.plan.sentence, steps: l.plan.steps.map((st) => ({ lotNumber: st.lotNumber, text: st.text, place: st.place, take: st.take, onHand: st.onHand, all: st.all })) },
             moreHref: `/production/orders/${workOrderId}/weigh/more?batch=${v.batch.id}&line=${l.batchMaterialId}`,

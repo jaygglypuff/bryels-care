@@ -50,6 +50,26 @@ export default async function HoldPage({ params, searchParams }: { params: Promi
       {placed && <Banner tone="hold" title="Stopped">{plural(h.lots.length, "lot")} {isAre(h.lots.length)} stopped. Move them to the hold area; another QA person lets them go.</Banner>}
       {active && h.locationCode && <Banner tone="warn" title={`Place ${h.locationCode} is blocked`}>Nothing can be put there while it is stopped.</Banner>}
 
+      {h.usedIn.length > 0 && (
+        // QA6 P-17 (ADR-141): which batches the stop touches (read only).
+        <Card>
+          <CardTitle>Batches that used it</CardTitle>
+          <ul className="divide-y divide-line text-[14px]" data-testid="hold-used-in">
+            {h.usedIn.map((u) => (
+              <li key={u.id} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
+                <span>
+                  <Link href={`/production/${u.id}`} className="font-medium text-primary-text hover:underline">
+                    Batch {u.batchNumber}
+                  </Link>{" "}
+                  · {u.productName} · {u.how}
+                </span>
+                <span className="text-fg-2">{u.statusWord}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-[13px] text-muted">Decide with production what happens to batches being made now.</p>
+        </Card>
+      )}
       <Card>
         <CardTitle>Lots that are stopped</CardTitle>
         {h.lots.length === 0 ? (

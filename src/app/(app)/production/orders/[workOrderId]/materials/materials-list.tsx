@@ -22,6 +22,8 @@ type Line = {
   reason: string | null;
   /** Wrapper, label or box (ADR-088 §3): taken now, used at the packaging step, never weighed. */
   packaging?: boolean;
+  /** QA6 P-20: weighed already ("Weighed 452 g"); no lot advice. */
+  weighed?: string | null;
   lots: {
     lotNumber: string;
     place: string;
@@ -71,7 +73,8 @@ export function MaterialsList({
 }) {
   const groups = new Map<string, Line[]>();
   for (const l of lines) {
-    const g = l.lots[0]?.section ?? "Not set aside for this batch";
+    // QA6 P-20 (ADR-141): weighed lines are listed together, with what was weighed and no lot advice.
+    const g = l.weighed ? "Weighed" : (l.lots[0]?.section ?? "Not set aside for this batch");
     groups.set(g, [...(groups.get(g) ?? []), l]);
   }
   const open = lines.filter(
@@ -159,7 +162,11 @@ function PickRow({
           </p>
           {line.packaging ? <p className="text-[14px] text-muted">For packing (not weighed)</p> : null}
           {line.how ? <p className="text-[15px] font-medium text-fg-2" data-testid="pick-how">{line.how}</p> : null}
-          {line.plan && line.plan.steps.length > 0 ? (
+          {line.weighed ? (
+            <p className="text-[15px] font-medium text-fg-2" data-testid="pick-weighed">
+              Weighed {amount(line.weighed, line.uom)}
+            </p>
+          ) : line.plan && line.plan.steps.length > 0 ? (
             <ul className="mt-1 grid gap-1.5 text-[16px] text-fg" data-testid="pick-plan">
               {line.plan.steps.map((st, i) => (
                 <li key={`${st.lotNumber}-${i}`} className="grid">
@@ -189,7 +196,7 @@ function PickRow({
           ) : (
             <p className="text-[14px] text-muted">Use the oldest usable lot.</p>
           )}
-          {risk && !taken && (
+          {risk && !taken && !line.weighed && (
             <p className="mt-1 inline-flex items-center gap-1 text-[14px] font-semibold text-[var(--bad-fg)]">
               <AlertOctagon size={16} aria-hidden /> {risk.problem}. Use another
               lot: ask QA.

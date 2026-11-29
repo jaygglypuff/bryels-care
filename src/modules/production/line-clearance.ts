@@ -37,7 +37,8 @@ export async function checklistBlockers(q: DbOrTx, step: SnapshotStep, rec: Step
   for (const it of items) {
     const a = answers.find((x) => x.routingStepChecklistItemId === it.id);
     if (!a) out.push(`Answer item ${it.itemNo}: ${it.text}`);
-    else if (a.answer === "no" && it.isBlocking) out.push(`Item ${it.itemNo} answered "no": ${it.text}. Resolve it and answer again, or raise a deviation.`);
+    // QA6 P-06 (ADR-141): plain words; the rule itself (a No blocks until answered Yes again) waits for QA (A-QA6-MK-01).
+    else if (a.answer === "no" && it.isBlocking) out.push(`"${it.text}" is No. Fix it, then answer Yes. If you cannot fix it, tap Report a problem.`);
   }
   return out;
 }

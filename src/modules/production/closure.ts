@@ -81,9 +81,23 @@ async function reopenTransition(tx: Tx, ctx: AuthContext, b: { id: string; statu
 
 export type ClosureCheck = { code: string; label: string; ok: boolean; blocking: boolean; detail: string };
 
+/** The status a closed batch had just before it closed (released or rejected); "closed" when none is recorded. */
+async function statusBeforeClosed(q: DbOrTx, batchId: string): Promise<string> {
+  const [t] = await q
+    .select({ from: batchStateTransitions.fromState })
+    .from(batchStateTransitions)
+    .where(and(eq(batchStateTransitions.batchId, batchId), eq(batchStateTransitions.toState, "closed")))
+    .orderBy(desc(batchStateTransitions.at))
+    .limit(1);
+  return t?.from ?? "closed";
+}
+
 /** Completeness checks for closure (docs/data-model.md §6.2 released / rejected → closed). */
 export async function closureChecks(q: DbOrTx, ctx: AuthContext, b: typeof batches.$inferSelect): Promise<ClosureCheck[]> {
   const checks: ClosureCheck[] = [];
+  // QA6 P-03 (ADR-141): a closed batch is checked as the batch it was when it closed (OK to use or Not OK), so its
+  // page shows the real QA decision instead of "Blocks closure: no QA decision".
+  if (b.status === "closed") b = { ...b, status: await statusBeforeClosed(q, b.id) };
   const decided = b.status === "released" || b.status === "rejected";
   checks.push({
     code: "state",
@@ -91,7 +105,9 @@ export async function closureChecks(q: DbOrTx, ctx: AuthContext, b: typeof batch
     ok: decided,
     blocking: true,
     detail: decided
-      ? `Batch is ${b.status}.`
+      ? b.status === "released"
+        ? "QA said OK to use."
+        : "QA said Not OK."
       : b.status === "closed"
         ? "Batch is already closed."
         : b.status === "rework_approved"
@@ -175,6 +191,7 @@ export async function closeBatch(ctx: AuthContext, input: { batchId: string; not
     await visibleBatch(tx, ctx, input.batchId);
     const b = await lockBatch(tx, ctx, input.batchId);
     const { result } = await idempotent(tx, ctx, `close:${input.idempotencyKey}`, "production.batch.close", async () => {
+      if (b.status === "closed") throw new DomainError("state", `Batch ${b.batchNumber} is already closed.`);
       const checks = await closureChecks(tx, ctx, b);
       const blockers = checks.filter((c) => c.blocking && !c.ok);
       if (blockers.length) {
@@ -562,7 +579,7 @@ export async function getClosureView(ctx: AuthContext, batchId: string) {
   return {
     batch: { id: batch.id, number: batch.batchNumber, status: batch.status, siteId: batch.siteId, siteCode, productName: product.name, formulaRevisionId: batch.formulaRevisionId, routingRevisionId: batch.routingRevisionId },
     checks,
-    canClose: checks.every((c) => !c.blocking || c.ok),
+    canClose: batch.status !== "closed" && checks.every((c) => !c.blocking || c.ok),
     closures: closures.map((c) => ({ ...c, closedByName: nm(c.closedBy) })),
     reopens: reopens.map((r) => ({
       ...r,

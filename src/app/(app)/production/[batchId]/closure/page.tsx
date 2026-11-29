@@ -71,7 +71,7 @@ export default async function ClosurePage({ params }: { params: Promise<{ batchI
 
       <Card>
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <CardTitle>Closure checks</CardTitle>
+          <CardTitle>Before closing</CardTitle>
           <StatusChip status={v.batch.status} />
         </div>
         <ul className="divide-y divide-line text-[14px]">
@@ -79,7 +79,7 @@ export default async function ClosurePage({ params }: { params: Promise<{ batchI
             <li key={c.code} className="flex flex-col gap-1 py-2 sm:flex-row sm:items-start sm:justify-between">
               <span className="font-medium">{c.label}</span>
               <span className="flex min-w-0 flex-col items-start gap-1 sm:items-end sm:text-right">
-                <Chip tone={c.ok ? "ok" : c.blocking ? "bad" : "warn"}>{c.ok ? "OK" : c.blocking ? "Blocks closure" : "Info"}</Chip>
+                <Chip tone={c.ok ? "ok" : c.blocking ? "bad" : "warn"}>{c.ok ? "OK" : c.blocking ? "Stops closing" : "Info"}</Chip>
                 <span className="text-[13px] text-muted">{c.detail}</span>
               </span>
             </li>
@@ -87,14 +87,14 @@ export default async function ClosurePage({ params }: { params: Promise<{ batchI
         </ul>
         <div className="mt-4">
           {v.batch.status === "closed" ? (
-            <p className="text-[13px] text-muted">This batch is closed. The record is final; corrections need a controlled reopen.</p>
+            <p className="text-[13px] text-muted">This batch is closed. Its record is final. To correct it, ask to open it again (below).</p>
           ) : !decided ? (
-            <p className="text-[13px] text-muted">The batch can be closed after QA releases or rejects it.</p>
+            <p className="text-[13px] text-muted">The batch can be closed after QA says OK to use or Not OK.</p>
           ) : !v.can.close ? (
-            <p className="text-[13px] text-muted">Closing needs a site manager (production.batch.approve).</p>
+            <p className="text-[13px] text-muted">A site manager closes the batch.</p>
           ) : blockers.length ? (
             <Banner tone="bad" title={`${plural(blockers.length, "item")} ${blockers.length === 1 ? "blocks" : "block"} closure`}>
-              Resolve the items marked “Blocks closure”, then close.
+              Fix the lines marked “Stops closing”, then close.
             </Banner>
           ) : (
             <CloseBatchForm batchId={v.batch.id} batchNumber={v.batch.number} />
@@ -102,11 +102,11 @@ export default async function ClosurePage({ params }: { params: Promise<{ batchI
         </div>
         {v.closures.length > 0 && (
           <div className="mt-4">
-            <h3 className="mb-1 text-[13px] font-semibold">Closures</h3>
+            <h3 className="mb-1 text-[13px] font-semibold">When it was closed</h3>
             <ul className="divide-y divide-line text-[13px]">
               {v.closures.map((c) => (
                 <li key={c.id} className="py-2">
-                  Closure {c.closureNo} from {c.fromState} · {c.closedByName}, {fmtDateTime(c.closedAt)}
+                  Closed ({c.fromState === "released" ? "after OK to use" : c.fromState === "rejected" ? "after Not OK" : c.fromState.replace(/_/g, " ")}) · {c.closedByName}, {fmtDateTime(c.closedAt)}
                   {c.reservationsReleased ? ` · ${c.reservationsReleased} ${c.reservationsReleased === 1 ? "reservation" : "reservations"} released` : ""} ·{" "}
                   <Link href={`/print/bmr/${v.batch.id}?doc=${c.generatedDocumentId}`} className="text-primary-text hover:underline">
                     final batch record
@@ -120,9 +120,9 @@ export default async function ClosurePage({ params }: { params: Promise<{ batchI
       </Card>
 
       <Card>
-        <CardTitle>Controlled reopen</CardTitle>
+        <CardTitle>Open a closed batch again</CardTitle>
         <p className="mb-3 text-[13px] text-muted">
-          A closed batch is reopened only with a reason, approved by a site manager and co-approved by a different QA user (two approvals). Revisions and the snapshot never change.
+          A closed batch is opened again only with a reason. A site manager asks, and a different QA person agrees (two people). The recipe and steps of the batch never change.
         </p>
         {v.pending ? (
           <div className="space-y-3">
@@ -183,7 +183,7 @@ export default async function ClosurePage({ params }: { params: Promise<{ batchI
       <Card>
         <CardTitle>Paper record pages</CardTitle>
         <p className="mb-3 text-[13px] text-muted">
-          For steps your SOP requires on paper: print a numbered blank page, complete it by hand, enter the values in the system, attach the scan, and have a different person confirm the transcription. Unreviewed pages block QA release and closure.
+          For steps your company writes on paper: print a numbered blank page, fill it in by hand, type the values in, attach a photo or scan, and a different person checks what was typed. QA cannot say OK and the batch cannot close while a page is not checked.
         </p>
         {v.can.issuePaper && v.batch.status !== "closed" && <IssuePaperForm batchId={v.batch.id} steps={v.steps} />}
         {papers.length === 0 ? (
