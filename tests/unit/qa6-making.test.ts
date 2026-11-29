@@ -4,6 +4,8 @@
  *  P-09 a weight typed in grams in a kg box is named ("Did you type grams?");
  *  P-13 percentages on QA's review have at most 2 decimals.
  */
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import Decimal from "decimal.js";
 import { isWholePieceLine, wholePackagingPieces } from "@/modules/production/packaging-pieces";
@@ -47,5 +49,19 @@ describe("P-13 percentages", () => {
     expect(pctText("1.000000")).toBe("1");
     expect(pctText("100")).toBe("100");
     expect(pctText("2.5")).toBe("2.5");
+  });
+});
+
+describe("P-04 no browser pop-ups on the making and quality screens (ADR-083)", () => {
+  const walk = (dir: string): string[] =>
+    readdirSync(dir).flatMap((n) => {
+      const f = path.join(dir, n);
+      return statSync(f).isDirectory() ? walk(f) : [f];
+    });
+  it("no window.confirm in production or quality pages", () => {
+    const root = path.resolve(__dirname, "../../src/app/(app)");
+    const files = [...walk(path.join(root, "production")), ...walk(path.join(root, "quality"))].filter((f) => f.endsWith(".tsx") || f.endsWith(".ts"));
+    const offenders = files.filter((f) => /window\.confirm\(/.test(readFileSync(f, "utf8"))).map((f) => path.relative(root, f));
+    expect(offenders).toEqual([]);
   });
 });

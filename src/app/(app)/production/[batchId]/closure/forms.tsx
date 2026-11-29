@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import type { ActionState } from "@/lib/errors";
 import { Button, Field, Input, Select, Textarea } from "@/ui/core";
-import { FormMessage, SubmitButton } from "@/ui/form";
+import { FormMessage, SubmitButton, useOnPageConfirm } from "@/ui/form";
 import { amendAction, closeBatchAction, decideReopenAction, issuePaperAction, requestReopenAction, reviewPaperAction, voidPaperAction, withdrawReopenAction } from "./actions";
 import { useRenewableClientKey } from "@/ui/use-client-key";
 
@@ -12,15 +12,13 @@ import { useRenewableClientKey } from "@/ui/use-client-key";
 /** The form's key, made after hydration (ADR-125, ADR-132 §10); `renew` after a save that keeps the form. */
 const useKey = useRenewableClientKey;
 
-const confirmSubmit = (text: string) => (e: React.FormEvent<HTMLFormElement>) => {
-  if (!window.confirm(text)) e.preventDefault();
-};
 
 export function CloseBatchForm({ batchId, batchNumber }: { batchId: string; batchNumber: string }) {
+  const ask = useOnPageConfirm();
   const [state, action] = useActionState<ActionState, FormData>(closeBatchAction, null);
   const [key] = useKey();
   return (
-    <form action={action} onSubmit={confirmSubmit(`Close batch ${batchNumber}? The record becomes final; changes later need a reopen approved by a site manager and QA.`)} className="space-y-3">
+    <form ref={ask.ref} action={action} onSubmit={ask.onSubmit(`Close batch ${batchNumber}? The record becomes final; changes later need a reopen approved by a site manager and QA.`)} className="space-y-3">
       <input type="hidden" name="batchId" value={batchId} />
       {key && <input type="hidden" name="idempotencyKey" value={key} />}
       <Field label="Closure note (optional)" htmlFor="close-note" error={state?.fieldErrors?.note}>
@@ -30,16 +28,18 @@ export function CloseBatchForm({ batchId, batchNumber }: { batchId: string; batc
       <SubmitButton variant="cta" size="lg" pendingText="Closing…">
         Close the batch and make the final batch record
       </SubmitButton>
+      {ask.prompt}
     </form>
   );
 }
 
 export function ReopenRequestForm({ batchId, fromState }: { batchId: string; fromState: string | null }) {
+  const ask = useOnPageConfirm();
   const [state, action] = useActionState<ActionState, FormData>(requestReopenAction, null);
   const [key] = useKey();
   const fe = state?.fieldErrors ?? {};
   return (
-    <form action={action} onSubmit={confirmSubmit("Request a reopen of this closed batch? A QA user must co-approve before anything changes.")} className="space-y-3">
+    <form ref={ask.ref} action={action} onSubmit={ask.onSubmit("Request a reopen of this closed batch? A QA user must co-approve before anything changes.")} className="space-y-3">
       <input type="hidden" name="batchId" value={batchId} />
       {key && <input type="hidden" name="idempotencyKey" value={key} />}
       <Field label="While it is amended, the batch goes to" htmlFor="targetState" error={fe.targetState}>
@@ -58,17 +58,19 @@ export function ReopenRequestForm({ batchId, fromState }: { batchId: string; fro
       <SubmitButton variant="secondary" pendingText="Sending…">
         Request reopen
       </SubmitButton>
+      {ask.prompt}
     </form>
   );
 }
 
 export function DecideReopenForm({ batchId, requestId, stepLabel }: { batchId: string; requestId: string; stepLabel: string }) {
+  const ask = useOnPageConfirm();
   const [state, action] = useActionState<ActionState, FormData>(decideReopenAction, null);
   const [decision, setDecision] = useState<"approved" | "rejected">("approved");
   return (
-    <form
+    <form ref={ask.ref}
       action={action}
-      onSubmit={confirmSubmit(decision === "approved" ? "Approve? If this is the last step, the batch is reopened now." : "Reject the reopen? The batch stays closed.")}
+      onSubmit={ask.onSubmit(decision === "approved" ? "Approve? If this is the last step, the batch is reopened now." : "Reject the reopen? The batch stays closed.")}
       className="space-y-3"
     >
       <input type="hidden" name="batchId" value={batchId} />
@@ -89,6 +91,7 @@ export function DecideReopenForm({ batchId, requestId, stepLabel }: { batchId: s
       <SubmitButton variant={decision === "approved" ? "cta" : "danger"} pendingText="Recording…">
         Record decision
       </SubmitButton>
+      {ask.prompt}
     </form>
   );
 }
@@ -125,11 +128,12 @@ const SECTIONS: [string, string][] = [
 ];
 
 export function AmendmentForm({ batchId, amendments }: { batchId: string; amendments: { id: string; amendmentNo: number; reference: string; superseded: boolean }[] }) {
+  const ask = useOnPageConfirm();
   const [state, action] = useActionState<ActionState, FormData>(amendAction, null);
   const [key] = useKey();
   const fe = state?.fieldErrors ?? {};
   return (
-    <form action={action} onSubmit={confirmSubmit("Record this amendment? It cannot be edited or deleted; a mistake is corrected by another amendment.")} className="grid gap-3 sm:grid-cols-2">
+    <form ref={ask.ref} action={action} onSubmit={ask.onSubmit("Record this amendment? It cannot be edited or deleted; a mistake is corrected by another amendment.")} className="grid gap-3 sm:grid-cols-2">
       <input type="hidden" name="batchId" value={batchId} />
       {key && <input type="hidden" name="idempotencyKey" value={key} />}
       <Field label="BMR section" htmlFor="section" error={fe.section}>
@@ -171,6 +175,7 @@ export function AmendmentForm({ batchId, amendments }: { batchId: string; amendm
           Record amendment
         </SubmitButton>
       </div>
+      {ask.prompt}
     </form>
   );
 }
@@ -270,9 +275,10 @@ export function ReviewPaperForm({ batchId, paperRecordId }: { batchId: string; p
 }
 
 export function VoidPaperForm({ batchId, paperRecordId }: { batchId: string; paperRecordId: string }) {
+  const ask = useOnPageConfirm();
   const [state, action] = useActionState<ActionState, FormData>(voidPaperAction, null);
   return (
-    <form action={action} onSubmit={confirmSubmit("Void this paper page? Keep the printed sheet with the batch file marked VOID.")} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+    <form ref={ask.ref} action={action} onSubmit={ask.onSubmit("Void this paper page? Keep the printed sheet with the batch file marked VOID.")} className="flex flex-col gap-2 sm:flex-row sm:items-end">
       <input type="hidden" name="batchId" value={batchId} />
       <input type="hidden" name="paperRecordId" value={paperRecordId} />
       <Field label="Void (unused page): reason" htmlFor={`vr-${paperRecordId}`} error={state?.fieldErrors?.reason}>
@@ -282,6 +288,7 @@ export function VoidPaperForm({ batchId, paperRecordId }: { batchId: string; pap
         Void page
       </SubmitButton>
       <FormMessage state={state} />
+      {ask.prompt}
     </form>
   );
 }

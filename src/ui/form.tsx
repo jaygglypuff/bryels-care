@@ -222,3 +222,48 @@ export function ActionForm<S extends ActionState = ActionState>({
     </form>
   );
 }
+
+/**
+ * QA6 P-04 (ADR-141, ADR-083): the on-page "Yes, continue / Back" question for a plain <form> that used a browser
+ * pop-up (window.confirm). A blocked pop-up (installed app, some phone browsers) made the button do nothing.
+ *   const ask = useOnPageConfirm();
+ *   <form ref={ask.ref} onSubmit={ask.onSubmit("Stop this lot?")}> … {ask.prompt} <SubmitButton …/> </form>
+ * The first submit only asks (the browser still checks the fields first); "Yes, continue" submits for real; "Back"
+ * sends nothing. `null` as the question submits at once.
+ */
+export function useOnPageConfirm(opts: { danger?: boolean } = {}) {
+  const ref = useRef<HTMLFormElement>(null);
+  const confirmed = useRef(false);
+  const [asking, setAsking] = useState<string | null>(null);
+  const onSubmit = (question: string | null) => (e: { preventDefault: () => void }) => {
+    if (!question) return;
+    if (confirmed.current) {
+      confirmed.current = false;
+      setAsking(null);
+      return;
+    }
+    e.preventDefault();
+    setAsking(question);
+  };
+  const prompt = asking ? (
+    <div role="alertdialog" aria-label="Please confirm" className="flex flex-col gap-3 rounded-[8px] border border-[var(--warn-bd)] bg-[var(--warn-bg)] p-3.5">
+      <p className="text-[14px] font-medium text-fg">{asking}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant={opts.danger ? "danger" : "cta"}
+          onClick={() => {
+            confirmed.current = true;
+            ref.current?.requestSubmit();
+          }}
+        >
+          Yes, continue
+        </Button>
+        <Button type="button" variant="secondary" onClick={() => setAsking(null)}>
+          Back
+        </Button>
+      </div>
+    </div>
+  ) : null;
+  return { ref, onSubmit, prompt, asking: asking !== null };
+}
