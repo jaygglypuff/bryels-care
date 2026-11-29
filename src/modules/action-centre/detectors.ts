@@ -272,10 +272,15 @@ const BUILT_IN: Record<string, (org: string, now: Date, today: string) => Promis
       kind: "open_complaint", siteId: String(r.site_id), entityType: "complaint", entityId: String(r.id), recordNumber: String(r.complaint_number),
       title: `Complaint${r.name ? ` from ${r.name}` : ""}: ${r.status === "open" ? "new" : "being looked into"}`, detail: `How serious: ${String(r.sev).replace(/_/g, " ")}`, link: `/quality/complaints/${r.id}`, openedAt: d(r.at),
     })),
+  // QA round 6 S-13 (ADR-140): the row says what came back and why ("4 pcs Aloe Hand Lotion 250 mL · Damaged in transit").
   "approval.customer_return": async (org) =>
-    (await run(sql`select x.id, x.site_id, x.return_number, coalesce(x.submitted_at, x.created_at) as at, c.name from customer_returns x join customers c on c.id = x.customer_id where x.organization_id = ${org}::uuid and x.status = 'submitted'`)).map((r) => ({
+    (await run(sql`select x.id, x.site_id, x.return_number, coalesce(x.submitted_at, x.created_at) as at, c.name,
+        (select string_agg(trim(to_char(l.qty_base, 'FM999999990.######'), '.') || ' ' || l.base_uom || ' ' || coalesce(p.name, 'item'), ', ' order by l.line_no)
+           from customer_return_lines l left join products p on p.id = l.product_id where l.customer_return_id = x.id) as what,
+        (select rc.name from reason_codes rc where rc.organization_id = x.organization_id and rc.code = x.reason_code limit 1) as why
+      from customer_returns x join customers c on c.id = x.customer_id where x.organization_id = ${org}::uuid and x.status = 'submitted'`)).map((r) => ({
       kind: "approval.customer_return", siteId: String(r.site_id), entityType: "customer_return", entityId: String(r.id), recordNumber: String(r.return_number),
-      title: `Return from ${r.name} waits for approval`, detail: null, link: `/sales/returns/${r.id}`, openedAt: d(r.at),
+      title: `Return from ${r.name} waits for approval`, detail: [r.what, r.why].filter(Boolean).join(" · ") || null, link: `/sales/returns/${r.id}`, openedAt: d(r.at),
     })),
   return_awaiting_qa: async (org) =>
     (await run(sql`select x.id, x.site_id, x.return_number, x.received_at as at, c.name from customer_returns x join customers c on c.id = x.customer_id where x.organization_id = ${org}::uuid and x.status = 'received'`)).map((r) => ({

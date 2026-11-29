@@ -91,6 +91,27 @@ describe("S-09 phone bar lights the right tab", () => {
   });
 });
 
+describe("S-07, S-10, S-13, S-14 screens", () => {
+  it("the 'saved as a draft' note shows only for a draft, without a second Next", () => {
+    const pay = src("src/app/(app)/finance/payments/[id]/page.tsx");
+    expect(pay).toContain('{created && p.status === "draft" && (');
+    expect(pay).not.toContain("Next: save it to the books (one step).");
+    expect(src("src/app/(app)/finance/credit-notes/[id]/page.tsx")).toContain('{created && c.status === "draft" && (');
+  });
+  it("choosing the full void ticks 'Give back the whole invoice' or says why it cannot", () => {
+    const f = src("src/app/(app)/finance/credit-notes/new/credit-note-form.tsx");
+    expect(f).toContain('if (code === "invoice_void" && canVoid) setVoids(true);');
+    expect(f).toContain("cannot be given back whole");
+  });
+  it("the To approve row of a customer return says what came back and why", () => {
+    const d = src("src/modules/action-centre/detectors.ts");
+    expect(d).toMatch(/approval\.customer_return[\s\S]{0,900}detail: \[r\.what, r\.why\]/);
+  });
+  it("the board shows the approval reason only while the order waits for approval", () => {
+    expect(src("src/modules/sales/orders-board.ts")).toContain('reasons: status === "pending_approval" || status === "submitted" ? (o.approvalReasons ?? []) : [],');
+  });
+});
+
 describe("S-12, S-15, S-16 words", () => {
   it("no doubled (explain), no PHP code, no 'ask finance' to finance", () => {
     expect(src("src/app/(app)/sales/returns/forms.tsx")).toMatch(/requiresNote && !\/\\\(explain\\\)\/i\.test/);

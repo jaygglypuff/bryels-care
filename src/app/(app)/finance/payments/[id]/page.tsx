@@ -91,9 +91,10 @@ export default async function PaymentPage({ params, searchParams }: { params: Pr
         }
       />
       <PageIntro>This screen is for one payment: {inbound ? "money a customer paid us" : "money we paid"}, and which invoices or bills it pays.</PageIntro>
-      {created && (
+      {/* QA round 6 S-07: only while it is still a draft, and the next step is said once (in the box below). */}
+      {created && p.status === "draft" && (
         <div className="mb-4" role="status">
-          <Banner tone="ok" title="Payment saved as a draft.">{oneStep !== null ? "Next: save it to the books (one step)." : "Next: send it for approval; after approval finance saves it to the books."}</Banner>
+          <Banner tone="ok" title="Payment saved as a draft." />
         </div>
       )}
       {canSubmit ? (

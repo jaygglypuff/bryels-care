@@ -96,7 +96,8 @@ export async function orderBoard(ctx: AuthContext) {
       lineCount: ls.length,
       units: ls.reduce((s, l) => s.plus(l.qty), new Decimal(0)).toString(),
       ...(prices ? { value: ls.reduce((s, l) => s.plus(new Decimal(l.qty).times(l.price)), new Decimal(0)).toFixed(2) } : {}),
-      reasons: o.approvalReasons ?? [],
+      // QA round 6 S-14 (ADR-140): why it needs approval shows only while it waits for approval.
+      reasons: status === "pending_approval" || status === "submitted" ? (o.approvalReasons ?? []) : [],
       warnings: o.warnings ?? [],
       overdue: !!o.requestedDeliveryOn && o.requestedDeliveryOn < today && !FINISHED.includes(status),
       daysLate: orderDaysLate({ status, requestedDeliveryOn: o.requestedDeliveryOn }, today),

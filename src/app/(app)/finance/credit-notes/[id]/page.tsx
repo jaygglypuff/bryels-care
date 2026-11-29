@@ -87,9 +87,9 @@ export default async function CreditNotePage({ params, searchParams }: { params:
         }
       />
       <PageIntro>This screen is for one credit (money back): how much we take off the customer&apos;s invoice, and why.</PageIntro>
-      {created && (
+      {created && c.status === "draft" && (
         <div className="mb-4" role="status">
-          <Banner tone="ok" title="Credit saved.">Send it for approval; after approval finance saves it to the books.</Banner>
+          <Banner tone="ok" title="Credit saved as a draft." />
         </div>
       )}
       {canSubmit ? (
