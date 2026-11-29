@@ -1,4 +1,5 @@
 "use client";
+import { gramsInKgHint } from "@/modules/production/qa6-words";
 import Decimal from "decimal.js";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Circle, CloudOff, UserCheck } from "lucide-react";
@@ -258,6 +259,8 @@ function WeighCard(p: Parameters<typeof WeighFlow>[0] & { card: Card; onSaved: (
             : total.gt(card.max)
               ? { kind: "high" as const, by: total.minus(card.max) }
               : { kind: "ok" as const, by: new Decimal(0) };
+  // QA6 P-09 (ADR-141): 1053 typed in a kg box: "Did you type grams? … 1053 g = 1.053 kg."
+  const gramsHint = !inUnits && tol?.kind === "high" && new Decimal(card.weighed).eq(0) ? gramsInKgHint({ typed: qty, unit: card.unit, minKg: new Decimal(card.min).div(factorOf(card)), maxKg: new Decimal(card.max).div(factorOf(card)) }) : null;
   const byText = (by: Decimal) => (M.window ? unitsText(by, M.window.unit) : show(card, by));
   const readingOk = !asNeeded || /^-?\d+(\.\d{1,6})?$/.test(reading.trim());
   // While the first digits are typed the amount is always "too little": say so only once it could be a weight.
@@ -487,8 +490,9 @@ function WeighCard(p: Parameters<typeof WeighFlow>[0] & { card: Card; onSaved: (
                   <CheckCircle2 size={16} aria-hidden /> OK
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 font-semibold text-[var(--bad-fg)]">
+                <span className="inline-flex flex-wrap items-center gap-1 font-semibold text-[var(--bad-fg)]">
                   <AlertTriangle size={16} aria-hidden /> {M.window ? (tol.kind === "low" ? "Too few" : "Too many") : `Too ${tol.kind === "low" ? "little" : "much"}`} by {byText(tol.by)}
+                  {gramsHint && <span className="basis-full font-medium" data-testid="grams-hint">{gramsHint}</span>}
                 </span>
               )
             ) : undefined

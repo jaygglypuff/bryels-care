@@ -34,14 +34,15 @@ const MORE_FILTERS: [string, string][] = [
 function OrderCard({ r }: { r: ProductionOrderRow }) {
   return (
     <div className="flex min-w-0 flex-col gap-2 bg-surface p-4">
-      <Link href={`/production/orders/${r.id}`} className="block min-w-0 hover:text-primary-text">
+      {/* QA6 P-15 (ADR-141): the name, the pieces and the order number all open the order (a tap on the number did nothing). */}
+      <Link href={`/production/orders/${r.id}`} className="block min-w-0 hover:text-primary-text" data-testid="order-card-link">
         <p className="text-[16px] font-semibold leading-snug">{r.productName}</p>
+        <p className="text-[14px] text-fg-2">
+          <span className="font-medium text-fg">{r.piecesText}</span>
+          {r.piecesWord === "made" ? " made" : ""}
+          <span className="ml-2 font-mono text-[12px] text-muted">{r.number}</span>
+        </p>
       </Link>
-      <p className="text-[14px] text-fg-2">
-        <span className="font-medium text-fg">{r.piecesText}</span>
-        {r.piecesWord === "made" ? " made" : ""}
-        <span className="ml-2 font-mono text-[12px] text-muted">{r.number}</span>
-      </p>
       <div className="flex flex-wrap items-center gap-2">
         <OrderStatusChip status={r.status} label={r.statusLabel} subtitle={r.subtitle} warn={r.warn} />
         <OrderWarning text={r.warning} />

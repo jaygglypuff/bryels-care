@@ -35,7 +35,7 @@ describe("status mapping (ADR-080 §1), one row each", () => {
   it("draft and planned work orders are Draft", () => {
     expect(st("draft").status).toBe("draft");
     expect(st("planned").status).toBe("draft");
-    expect(st("draft").label).toBe("Draft");
+    expect(st("draft").label).toBe("To approve");
   });
 
   it("cancelled is Cancelled whatever the batches", () => {
@@ -200,7 +200,7 @@ describe("next action table (V2-2): one primary button per state", () => {
   const label = (a: ReturnType<typeof act>["primary"]) => (a.kind === "link" || a.kind === "approve" ? a.label : a.kind);
 
   const rows: [string, string, BatchFact[], string][] = [
-    ["Draft", "draft", [], "Approve"],
+    ["To approve", "draft", [], "Approve"],
     ["Approved", "released", [batch("planned")], "Get materials"],
     ["Approved · Getting materials", "released", [batch("planned", { materialsTaken: 2 })], "Get materials"],
     ["Approved · Materials ready", "released", [batch("materials_staged")], "Start"],

@@ -9,7 +9,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import Decimal from "decimal.js";
 import { isWholePieceLine, wholePackagingPieces } from "@/modules/production/packaging-pieces";
-import { gramsInKgHint, pctText } from "@/modules/production/qa6-words";
+import { gramsInKgHint, pctText, productionOrdersSentence } from "@/modules/production/qa6-words";
 
 describe("P-01 packaging in whole pieces", () => {
   it("drops the rest of the batch-size rounding, then rounds up", () => {
@@ -63,5 +63,14 @@ describe("P-04 no browser pop-ups on the making and quality screens (ADR-083)", 
     const files = [...walk(path.join(root, "production")), ...walk(path.join(root, "quality"))].filter((f) => f.endsWith(".tsx") || f.endsWith(".ts"));
     const offenders = files.filter((f) => /window\.confirm\(/.test(readFileSync(f, "utf8"))).map((f) => path.relative(root, f));
     expect(offenders).toEqual([]);
+  });
+});
+
+describe("P-10 the planner's Home line", () => {
+  it("one order is, two orders are", () => {
+    expect(productionOrdersSentence(1, "approved_not_started")).toBe("1 production order is approved but not started.");
+    expect(productionOrdersSentence(2, "approved_not_started")).toBe("2 production orders are approved but not started.");
+    expect(productionOrdersSentence(1, "wait_for_approval")).toBe("1 production order waits for approval.");
+    expect(productionOrdersSentence(3, "wait_for_approval")).toBe("3 production orders wait for approval.");
   });
 });

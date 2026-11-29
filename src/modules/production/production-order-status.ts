@@ -42,7 +42,7 @@ export const PRODUCTION_ORDER_STATUSES = ["draft", "approved", "in_progress", "q
 export type ProductionOrderStatus = (typeof PRODUCTION_ORDER_STATUSES)[number];
 
 export const PRODUCTION_ORDER_LABEL: Record<ProductionOrderStatus, string> = {
-  draft: "Draft",
+  draft: "To approve", // QA6 P-18 (ADR-141): a new order waits in To approve; "Draft" read as not sent yet
   approved: "Approved",
   in_progress: "In progress",
   quality_check: "Quality check",

@@ -21,3 +21,10 @@ export function gramsInKgHint(p: { typed: string; unit: string; minKg: Decimal.V
 export function pctText(v: Decimal.Value): string {
   return new Decimal(v).toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toString();
 }
+
+/** P-10: the planner's Home line, with the verb that fits the number ("1 production order is approved …"). */
+export function productionOrdersSentence(n: number, what: "approved_not_started" | "wait_for_approval"): string {
+  const one = n === 1;
+  const orders = `${n} production order${one ? "" : "s"}`;
+  return what === "approved_not_started" ? `${orders} ${one ? "is" : "are"} approved but not started.` : `${orders} ${one ? "waits" : "wait"} for approval.`;
+}
