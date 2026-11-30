@@ -23,6 +23,7 @@ import { notifyNextActors } from "@/modules/governance";
 import { DomainError } from "@/lib/errors";
 import { D, daysUntil, fmtQty } from "@/lib/qty";
 import { lockOrder } from "./orders";
+import { choicesWords } from "@/lib/choices-words";
 import { advanceOrder } from "./fulfilment-state";
 import { customerFulfilmentRequirements, requirementsFromSnapshot, type FulfilmentRequirements } from "./fulfilment-requirements";
 import {
@@ -367,7 +368,7 @@ export async function releaseAllocations(ctx: AuthContext, orderId: string, inpu
 
 /** Open allocations of an order with lot, box and location (pick list rows, allocation summary). */
 export async function openAllocationsForOrder(q: DbOrTx, orderId: string) {
-  return q
+  const rows = await q
     .select({
       id: stockAllocations.id,
       salesOrderLineId: stockAllocations.salesOrderLineId,
@@ -387,6 +388,7 @@ export async function openAllocationsForOrder(q: DbOrTx, orderId: string) {
       productName: products.name,
       productId: products.id,
       lineNo: salesOrderLines.lineNo,
+      choices: salesOrderLines.choices,
     })
     .from(stockAllocations)
     .innerJoin(salesOrderLines, eq(salesOrderLines.id, stockAllocations.salesOrderLineId))
@@ -396,6 +398,8 @@ export async function openAllocationsForOrder(q: DbOrTx, orderId: string) {
     .leftJoin(containers, eq(containers.id, stockAllocations.containerId))
     .where(and(eq(salesOrderLines.salesOrderId, orderId), eq(stockAllocations.status, "open")))
     .orderBy(asc(locations.code), sql`${inventoryLots.expiresOn} asc nulls last`, asc(inventoryLots.lotNumber), asc(containers.containerNumber));
+  // ADR-144: the picker reads what the customer chose ("Scent: Lavender") next to the product.
+  return rows.map(({ choices, ...r }) => ({ ...r, choicesWords: choicesWords(choices) }));
 }
 
 export function describeShortfall(r: AllocationResult, prefix: string): string {

@@ -469,7 +469,8 @@ export async function pickListData(ctx: AuthContext, pickId: string) {
     const unit = r.baseUom;
     g.rows.push({
       sku: r.sku,
-      productName: r.productName,
+      // ADR-144: the customer's choices go with the product name on the printed pick list.
+      productName: r.choicesWords ? `${r.productName} (${r.choicesWords})` : r.productName,
       lotNumber: r.lotNumber,
       expiresText: r.expiresOn ? fmtDate(r.expiresOn) : "No expiry",
       fefoRank: ranks.get(r.lotId) ?? 1,

@@ -1,4 +1,5 @@
 import "server-only";
+import { choicesWords } from "@/lib/choices-words";
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import Decimal from "decimal.js";
@@ -60,7 +61,7 @@ export async function deliveryReceiptData(q: DbOrTx, shipmentId: string, opts: {
     .where(eq(shipments.id, shipmentId))
     .limit(1);
   const lines = await q
-    .select({ l: shipmentLines, sku: products.skuCode, productName: products.name, lotNumber: inventoryLots.lotNumber, expiresOn: inventoryLots.expiresOn, boxNumber: containers.containerNumber, ordered: salesOrderLines.qtyUnits, lineNo: salesOrderLines.lineNo })
+    .select({ l: shipmentLines, sku: products.skuCode, productName: products.name, lotNumber: inventoryLots.lotNumber, expiresOn: inventoryLots.expiresOn, boxNumber: containers.containerNumber, ordered: salesOrderLines.qtyUnits, lineNo: salesOrderLines.lineNo, choices: salesOrderLines.choices })
     .from(shipmentLines)
     .innerJoin(salesOrderLines, eq(salesOrderLines.id, shipmentLines.salesOrderLineId))
     .innerJoin(products, eq(products.id, salesOrderLines.productId))
@@ -79,7 +80,9 @@ export async function deliveryReceiptData(q: DbOrTx, shipmentId: string, opts: {
   const grouped = new Map<string, { sku: string; productName: string; lotNumber: string; expiresOn: string | null; boxes: string[]; loose: Decimal; qty: Decimal; uom: string; lineId: string; ordered: string; over: boolean }>();
   for (const l of lines) {
     const k = `${l.l.salesOrderLineId}|${l.lotNumber}`;
-    const g = grouped.get(k) ?? { sku: l.sku, productName: l.productName, lotNumber: l.lotNumber, expiresOn: l.expiresOn, boxes: [], loose: new Decimal(0), qty: new Decimal(0), uom: l.l.baseUom, lineId: l.l.salesOrderLineId, ordered: l.ordered, over: false };
+    // ADR-144: the customer's choices are part of what was delivered ("Aloe Hand Lotion (Scent: Lavender)").
+    const words = choicesWords(l.choices);
+    const g = grouped.get(k) ?? { sku: l.sku, productName: words ? `${l.productName} (${words})` : l.productName, lotNumber: l.lotNumber, expiresOn: l.expiresOn, boxes: [], loose: new Decimal(0), qty: new Decimal(0), uom: l.l.baseUom, lineId: l.l.salesOrderLineId, ordered: l.ordered, over: false };
     if (l.boxNumber) g.boxes.push(l.boxNumber);
     else g.loose = g.loose.plus(l.l.qtyBase);
     g.qty = g.qty.plus(l.l.qtyBase);

@@ -243,6 +243,14 @@ export default async function ProductionOrderPage({ params, searchParams }: { pa
         {...nextSlots(v, planKey, approvalNext)}
       />
       <PageIntro>One production order: what to make, its batches, and the one thing to do next.</PageIntro>
+      {v.choicesWords && (
+        // ADR-144: what the customer chose on the order line this order makes; the floor makes it this way.
+        <div className="mb-4" data-testid="customer-choices">
+          <Banner tone="info" title="Make it the way the customer chose">
+            {v.choicesWords}
+          </Banner>
+        </div>
+      )}
 
       {sp.finished && v.batches.some((b) => b.batchNumber === sp.finished) && (
         <div className="mb-4">

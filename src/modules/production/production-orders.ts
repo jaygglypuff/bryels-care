@@ -415,6 +415,25 @@ export function piecesOf(wo: { qtyPlannedBase: string; targetUnits: string | nul
 const allowedFor = (ctx: AuthContext, siteId: string) => ({ can: (p: string) => ctx.can(p as never) && ctx.canAt(p as never, siteId), userId: ctx.userId });
 
 /** The production order screen: work order detail plus status v2, next action(s), progress, pieces, late flag, daily log and rejects. */
+/** ADR-144: the choices of the customer order line a production order makes, in words (no prices, no ids). */
+export async function workOrderChoicesWords(salesOrderLineId: string | null | undefined): Promise<string> {
+  if (!salesOrderLineId) return "";
+  const [l] = await db.select({ choices: salesOrderLines.choices }).from(salesOrderLines).where(eq(salesOrderLines.id, salesOrderLineId)).limit(1);
+  return choicesWords(l?.choices);
+}
+
+/** ADR-144: the same words for a floor screen of a production order (production.batch.view at the order's site). */
+export async function productionOrderChoicesWords(ctx: AuthContext, workOrderId: string): Promise<string> {
+  ctx.require("production.batch.view");
+  if (!UUID.test(workOrderId)) return "";
+  const [wo] = await db
+    .select({ lineId: workOrders.salesOrderLineId })
+    .from(workOrders)
+    .where(and(eq(workOrders.id, workOrderId), eq(workOrders.organizationId, ctx.organizationId), inArray(workOrders.siteId, ctx.allowedSiteIds)))
+    .limit(1);
+  return workOrderChoicesWords(wo?.lineId);
+}
+
 export async function getProductionOrder(ctx: AuthContext, workOrderId: string, now: Date = new Date()) {
   const d = await getWorkOrder(ctx, workOrderId); // checks production.work_order.view and site scope
   const wo = d.workOrder;
@@ -452,6 +471,8 @@ export async function getProductionOrder(ctx: AuthContext, workOrderId: string, 
     ? { reason: wo.endedEarlyReason, byName: endedBy?.name ?? null, at: wo.endedEarlyAt, made: live.filter((b) => b.startedAt !== null).length, planned: wo.batchCount }
     : null;
   return {
+    /** ADR-144: the customer's choices of the order line this order makes ("Scent: Lavender · Label: 'For Isla Spa'"); "" when none. */
+    choicesWords: await workOrderChoicesWords(wo.salesOrderLineId),
     /** QA6 P-05: "Ended with 1 of 2 batches made: why (who, when)"; null when the order did not end early. */
     endedEarly,
     /** QA6 P-05: the person may end this order with what was made (site manager or owner; batches not started remain). */

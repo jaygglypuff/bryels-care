@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { requireContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
 import Link from "next/link";
-import { batchBoxInfoFor, batchRecordHref, finishHref, floorCheckNext, getFinishView, getStepCard, nextBatchScreen, type BatchBoxInfo, type StepCardView } from "@/modules/production";
+import { batchBoxInfoFor, batchRecordHref, finishHref, floorCheckNext, getFinishView, getStepCard, productionOrderChoicesWords, nextBatchScreen, type BatchBoxInfo, type StepCardView } from "@/modules/production";
 import { FinishPanel } from "../../../../[batchId]/finish/finish-panel";
 import { LinkButton } from "@/ui/core";
 import { PageIntro } from "@/ui/guide";
@@ -68,6 +68,7 @@ export default async function StepPage({ params, searchParams }: { params: Promi
   // "Done — go to …" opens that step, it is never skipped.
   const nextHref = v.next ? (v.next.kind === "dispensing" || v.next.kind === "weighing" ? `/production/orders/${workOrderId}/weigh?batch=${b.id}` : href(v.next.stepNo)) : null;
   const finishView = v.step.isTransfer ? await getFinishView(ctx, b.id) : null;
+  const choices = await productionOrderChoicesWords(ctx, workOrderId); // ADR-144
   return (
     <div className="mx-auto max-w-5xl pb-24 text-[16px]">
       <FlowHeader
@@ -78,6 +79,13 @@ export default async function StepPage({ params, searchParams }: { params: Promi
         actions={<Help screen="production.step" />}
       />
       <PageIntro>{plainStep(v.step.kind, v.step.isCheck, v.step.isWait, boxes?.labelling === "per_piece")}</PageIntro>
+      {choices && (
+        <div className="mb-4" data-testid="customer-choices">
+          <Banner tone="info" title="The customer chose">
+            {choices}
+          </Banner>
+        </div>
+      )}
       {v.blockedReason && v.step.status !== "completed" && (
         <div className="mb-4">
           <Banner tone="warn" title="Not yet" action={next.href && next.stepNo !== stepNo ? <LinkButton href={next.href} variant="secondary" size="lg">{next.label}</LinkButton> : undefined}>

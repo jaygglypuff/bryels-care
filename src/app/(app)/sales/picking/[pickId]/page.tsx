@@ -57,7 +57,7 @@ export default async function PickPage({ params }: { params: Promise<{ pickId: s
     <DoNext
       text={
         <>
-          Next: go to <PlaceName name={nextRow.locationName} code={nextRow.locationCode} /> and take {nextRow.boxNumber ? <>box <span className="font-mono">{nextRow.boxNumber}</span></> : `${q(String(Number(nextRow.qty) - Number(nextRow.picked)), nextRow.baseUom)} loose`} of {nextRow.productName}. Then scan it below.
+          Next: go to <PlaceName name={nextRow.locationName} code={nextRow.locationCode} /> and take {nextRow.boxNumber ? <>box <span className="font-mono">{nextRow.boxNumber}</span></> : `${q(String(Number(nextRow.qty) - Number(nextRow.picked)), nextRow.baseUom)} loose`} of {nextRow.productName}{nextRow.choicesWords ? ` (${nextRow.choicesWords})` : ""}. Then scan it below.
         </>
       }
     />
@@ -139,7 +139,7 @@ export default async function PickPage({ params }: { params: Promise<{ pickId: s
                     </span>
                   </div>
                   <p className="text-[14px] text-fg">
-                    {r.productName} · {r.boxNumber ? <>box <span className="font-mono">{r.boxNumber}</span></> : "loose pieces"}
+                    {r.productName}{r.choicesWords ? ` (${r.choicesWords})` : ""} · {r.boxNumber ? <>box <span className="font-mono">{r.boxNumber}</span></> : "loose pieces"}
                   </p>
                   <p className="font-mono text-[12px] text-muted">
                     {r.sku} · lot {r.lotNumber} · expires {fmtDate(r.expiresOn)}

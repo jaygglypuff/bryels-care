@@ -118,6 +118,8 @@ export {
   createProductionOrder,
   approveProductionOrder,
   getProductionOrder,
+  productionOrderChoicesWords,
+  workOrderChoicesWords,
   listProductionOrders,
   listProductionOrderBoard,
   loadBatchFacts,
