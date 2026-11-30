@@ -123,7 +123,7 @@ export async function makeRequestProductAction(_p: ActionState, fd: FormData): P
   return inPlace(async () => {
     const ctx = await requireContext();
     const p = await makeProductForRequest(ctx, { requestId: str(fd, "requestId"), name: str(fd, "name"), family: str(fd, "family"), sizeG: str(fd, "sizeG"), unitsPerBox: str(fd, "unitsPerBox"), shelfLifeMonths: str(fd, "shelfLifeMonths") });
-    return `Product ${p.productCode} made as a draft. Someone who can edit products makes it active after the checks.`;
+    return `Product ${p.productCode} made as a draft, only for this customer. Someone who can edit products makes it active after the checks.`;
   });
 }
 

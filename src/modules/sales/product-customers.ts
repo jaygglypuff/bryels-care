@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, eq, inArray, ne, notInArray, or, sql } from "drizzle-orm";
-import { db, type DbOrTx } from "@/db/client";
+import { db, type DbOrTx, type Tx } from "@/db/client";
 import { customers, priceListLines, priceLists, productCustomers, products, quoteLines, quotes, salesOrderLines, salesOrders } from "@/db/schema";
 import type { AuthContext } from "@/lib/auth/context";
 import { audit } from "@/lib/audit";
@@ -266,4 +266,22 @@ export async function productCustomerOptions(ctx: AuthContext, productId: string
 export async function productCustomerChoices(ctx: AuthContext) {
   ctx.require("sales.product_customer.admin");
   return db.select({ id: customers.id, name: customers.name }).from(customers).where(and(eq(customers.organizationId, ctx.organizationId), ne(customers.status, "inactive"))).orderBy(asc(customers.name));
+}
+
+/**
+ * ADR-144 × ADR-145: a product made for one customer's new product request is "Only for" that customer from the start
+ * (the person making it holds masterdata.product.create and the request; no extra permission is asked, because nothing
+ * is opened to anyone). Runs in the caller's transaction; audited on the product with `via: product_request`. Sales can
+ * add customers or sell it to everyone later on the product page (sales.product_customer.admin).
+ */
+export async function restrictNewProductToCustomerInTx(tx: Tx, ctx: AuthContext, productId: string, customerId: string, via: { requestId: string; requestNumber: string }) {
+  const [p] = await tx.select().from(products).where(and(eq(products.id, productId), eq(products.organizationId, ctx.organizationId))).for("update").limit(1);
+  if (!p) throw new DomainError("not_found", "Product not found.");
+  const [c] = await tx.select({ id: customers.id, name: customers.name }).from(customers).where(and(eq(customers.id, customerId), eq(customers.organizationId, ctx.organizationId))).limit(1);
+  if (!c) throw new DomainError("not_found", "Customer not found.");
+  await tx.update(products).set({ onlyForListedCustomers: true }).where(eq(products.id, p.id));
+  await tx.insert(productCustomers).values({ organizationId: ctx.organizationId, productId: p.id, customerId: c.id, createdBy: ctx.userId }).onConflictDoNothing();
+  const after = { via: "product_request", requestId: via.requestId, requestNumber: via.requestNumber };
+  await audit(tx, ctx, { action: "sales.product_customer.mode_changed", entityType: "product", entityId: p.id, entityNumber: p.skuCode, siteId: null, before: { onlyForListedCustomers: false }, after: { onlyForListedCustomers: true, ...after } });
+  await audit(tx, ctx, { action: "sales.product_customer.added", entityType: "product", entityId: p.id, entityNumber: p.skuCode, siteId: null, after: { customerId: c.id, customerName: c.name, ...after } });
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { restrictNewProductToCustomerInTx } from "./product-customers";
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import Decimal from "decimal.js";
@@ -647,9 +648,11 @@ export async function makeProductForRequest(ctx: AuthContext, raw: z.input<typeo
     if (r.productId) throw new DomainError("state", "This request already has its product.", { code: "HAS_PRODUCT" });
     if (r.status === "new") throw new DomainError("state", "Sales takes the request first.");
     const p = await createProduct(ctx, { code: null, name: v.name, family: v.family, unitNetMassG: v.sizeG, unitsPerBox: Number(v.unitsPerBox), shelfLifeDays: null, shelfLifeMonths: Number(v.shelfLifeMonths), storageConditions: null }, { tx });
+    // ADR-144: made for this customer's request, so only this customer sees and buys it until sales opens it up.
+    await restrictNewProductToCustomerInTx(tx, ctx, p.id, r.customerId, { requestId: r.id, requestNumber: r.requestNumber });
     await tx.update(productRequests).set({ productId: p.id, updatedAt: new Date() }).where(eq(productRequests.id, r.id));
-    await audit(tx, ctx, { action: "sales.product_request.product_linked", entityType: "product_request", entityId: r.id, entityNumber: r.requestNumber, siteId: r.siteId, after: { productId: p.id, productCode: p.code, made: true, productStatus: p.status } });
-    return { productId: p.id, productCode: p.code, status: p.status };
+    await audit(tx, ctx, { action: "sales.product_request.product_linked", entityType: "product_request", entityId: r.id, entityNumber: r.requestNumber, siteId: r.siteId, after: { productId: p.id, productCode: p.code, made: true, productStatus: p.status, onlyForCustomerId: r.customerId } });
+    return { productId: p.id, productCode: p.code, status: p.status, onlyForCustomerId: r.customerId };
   });
 }
 

@@ -275,6 +275,18 @@ describe("staff follow it through the state machine", () => {
     const [prod] = await db.select().from(products).where(eq(products.id, p.productId));
     expect(prod.status).toBe("draft");
     expect((await db.select().from(auditEvents).where(and(eq(auditEvents.entityId, p.productId), eq(auditEvents.action, "masterdata.product.created")))).length).toBe(1);
+    // ADR-144 hook: a product made for a customer's request is "Only for" that customer from the start.
+    const { productRequests, productCustomers } = await import("@/db/schema");
+    const [req] = await db.select().from(productRequests).where(eq(productRequests.id, reqId));
+    expect(prod.onlyForListedCustomers).toBe(true);
+    expect((await db.select().from(productCustomers).where(eq(productCustomers.productId, p.productId))).map((x) => x.customerId)).toEqual([req.customerId]);
+    expect(p.onlyForCustomerId).toBe(req.customerId);
+    const [added] = await db.select().from(auditEvents).where(and(eq(auditEvents.entityId, p.productId), eq(auditEvents.action, "sales.product_customer.added")));
+    expect(added.after).toMatchObject({ customerId: req.customerId, via: "product_request", requestId: reqId });
+    const { productsNotForCustomer } = await import("@/modules/sales");
+    const other = req.customerId === w.salonId ? w.mabuhayId : w.salonId;
+    expect((await productsNotForCustomer(db, w.orgId, other)).has(p.productId)).toBe(true);
+    expect((await productsNotForCustomer(db, w.orgId, req.customerId)).has(p.productId)).toBe(false);
     const e = await changeProductRequest(planner, { requestId: reqId, to: "product_made_ready" }).catch((x) => x);
     expect(e.code).toBe("state");
     expect(e.message).toMatch(/Stability test/);

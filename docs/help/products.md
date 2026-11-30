@@ -27,6 +27,8 @@ To take a customer off: tap **Take off the list** next to the name and say why. 
 
 Who may do this: sales (the customer service team) and the owner. Every change is kept in the history of the product.
 
+A product made from a customer's **new product request** (**Make the product** on the request) starts as "Only for" that customer. Add other customers here when it may be sold to them too.
+
 ## Customer choices (scent, colour, label text)
 
 A customer can choose how their product is made, like the scent of a lotion or a text on the label.
