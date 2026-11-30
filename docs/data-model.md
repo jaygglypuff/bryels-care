@@ -2275,6 +2275,22 @@ cancelled`.
 `open | in_progress | on_hold → cancelled` (reason, `maintenance.work_order.void`). PM plans: `active ⇄ paused →
 retired` (reason; retiring needs no live work order).
 
+### 6.16 New product request (ADR-145)
+
+`new → being_looked_at` (sales) `→ price_offer_sent` (sales; price per piece, smallest order, days to make) `→
+sample_being_made` (the customer, or sales on the customer's behalf) `→ sample_sent` (production / R&D,
+`masterdata.formula.edit`) `→ sample_ok` (the customer, or sales on behalf) `→ product_made_ready` (sales or production;
+a product linked; no required checklist item open while `sales.product_request.block_ready_on_open_checks`) `→ done`
+(sales; the product is `active`). `sample_sent → sample_being_made` (not OK, with comments; `sample_round` + 1);
+`price_offer_sent → being_looked_at` (change the offer, with what changes). `declined` (reason ≥ 5 letters,
+`sales.product_request.void`) from every open state; `withdrawn` (the customer, or sales on behalf with a reason) from
+`new` up to `sample_sent`. `done`, `declined`, `withdrawn` are final. Transition table:
+`src/modules/sales/product-request-rules.ts`; every move writes `product_request_transitions` and the audit event
+`sales.product_request.status_changed` in the same transaction under a row lock.
+Other audit events: `sales.product_request.created`, `.message_added`, `.check_decided`, `.check_added`, `.product_linked`,
+`.recipe_linked`, and `documents.file_attachment.uploaded` (parent `product_request`). Portal actors are recorded as
+`actor_label = portal_user:<id>` with `actor_id` null (as portal orders).
+
 ## 7. Identity and authorization tables
 
 Column detail is in §3.1; this section states the rules the schema enforces.
@@ -2541,6 +2557,7 @@ pattern contains `{SITE}` (`A-DM-07`).
 | `CMP` | `complaints.complaint_number` | `CMP-{YY}-{SEQ}` (4) | yearly | P4 |
 | `RC` | `recall_cases.recall_number` | `RC-{YYYY}-{SEQ}` (2) | yearly | P6 |
 | `QT` | `quotes.quote_number` | `QT-{YY}-{SEQ}` (5) | yearly | P4 |
+| `NPR` | `product_requests.request_number` (ADR-145) | `NPR-{YY}-{SEQ}` (4) | yearly | P8 |
 | `SO` | `sales_orders.order_number` | `SO-{YY}-{SEQ}` (5) | yearly | P4 |
 | `PK` | `picks.pick_number` | `PK-{YY}-{SEQ}` (6) | yearly | P4 |
 | `PA` | `packs.pack_number` | `PA-{YY}-{SEQ}` (6) | yearly | P3 |
@@ -3287,6 +3304,19 @@ Done that way for "Take a few out" (ADR-138): `0045_adr138_takeouts` (idx 44, sn
 Existing rows keep their meaning (every new column defaults to false or null). No custom SQL. `pnpm -s drizzle-kit
 generate` reports no changes. The next generated file must be renamed to `0046_<description>` (snapshot
 `0046_snapshot.json`).
+Done that way for "Ask for a new product" (ADR-145): `0047_adr145_product_requests` (idx 46, snapshot `0047_snapshot.json`;
+`0046_snapshot.json` restored after drizzle-kit overwrote it; another branch may also add a 0047, renumbered at merge). It adds:
+
+| Table / column | Meaning |
+|---|---|
+| `product_requests` (new) | One request: site (the tenant's fulfilment site from the portal, the staff member's current site otherwise), `request_number` (rule `NPR`, `NPR-{YY}-{SEQ}`, unique per organization), customer, `portal_tenant_id`, `status` (CHECK list, §6.16), `product_kind` soap \| lotion \| cream \| other (`kind_other` exactly when other), `title` (2–120), `description` (5–2000), `size_packaging`, `wishes`, `qty_pieces` > 0, `wanted_by`, `target_unit_price` (> 0, money), `currency`, `origin` portal \| staff (CHECK `product_requests_who_ck`: portal → portal user and tenant, no staff creator or channel; staff → creator and `channel` phone \| email \| visit \| message \| other), `contact_name`, `assigned_to`, the offer (`offer_unit_price`, `offer_moq`, `offer_lead_time_days`, `offer_note`, `offer_quote_id`, `offered_by/at`; CHECK: all set together, and set in every state from `price_offer_sent` on), `sample_round`, `product_id` (CHECK: set in `product_made_ready` and `done`), `formula_id`, `closed_reason` (CHECK: ≥ 5 letters when declined), `idempotency_key` (unique per organization, namespaced by the actor), `status_changed_at`. Indexes: site + status, customer + created, portal user, product |
+| `product_request_transitions` (new) | From, to (CHECK list), reason, exactly one of `actor_user_id` / `actor_portal_user_id`, `on_behalf_of_customer`, at. Written only by the service (append-only by convention, like the other `*_state_transitions` tables) |
+| `product_request_messages` (new) | Exactly one author (staff or portal user), `body` 1–2000, `visible_to_customer` (CHECK: a portal author's message is always visible) |
+| `product_request_checks` (new) | The checklist copied from setting `sales.product_request.checklist`: `line_no` and `code` unique per request, `label`, `required`, `status` open \| done \| not_needed (CHECK: decided by/at exactly when not open; a reason ≥ 5 letters when not needed) |
+| `product_request_files` (new) | Link to `file_attachments` (unique), `file_kind` reference_photo \| label_artwork \| other, exactly one uploader (staff or portal user), `visible_to_customer` (CHECK: a portal upload is visible). The attachment itself: `entity_type = 'product_request'`, kind photo \| artwork \| other, `created_by` the organization's system user for portal uploads (A-NPR-04) |
+
+No change to existing tables. No custom SQL. `pnpm -s drizzle-kit generate` reports no changes. The next generated file
+must be renamed to `0048_<description>` (snapshot `0048_snapshot.json`).
 
 ### 13.1 Toolchain and flow (ADR-003)
 
