@@ -46,7 +46,9 @@ export function OrderForm({ catalogue, addresses, fallbackAddress, today, prefil
       return pre.length ? pre.map((l) => ({ key: ++k, productId: item.productId, qty: l.qty, choices: l.choices ?? {} })) : [{ key: ++k, productId: item.productId, qty: "", choices: {} }];
     });
   });
-  const byId = useMemo(() => new Map(catalogue.map((c) => [c.productId, c])), [catalogue]);
+  const byId = useMemo(() => {
+    return new Map(catalogue.map((c) => [c.productId, c]));
+  }, [catalogue]);
   const setRow = (key: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const addRow = (productId: string) =>
     setRows((rs) => {
