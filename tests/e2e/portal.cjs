@@ -92,9 +92,9 @@ async function portalOneClick(page, name) {
     log('reorder prefills the quantities');
 
     await p.goto(BASE + '/portal/documents');
-    assert(await p.getByText(/Quotation QT-/).first().isVisible(), 'quotation listed');
+    assert(await p.getByText(/Quotation QT-/).locator('visible=true').first().isVisible(), 'quotation listed');
     await noSideScroll(p, 'documents');
-    await p.getByText(/Quotation QT-/).first().click();
+    await p.getByText(/Quotation QT-/).locator('visible=true').first().click();
     await p.waitForURL('**/portal/documents/quotation/*');
     assert(await p.getByText('customer copy', { exact: false }).isVisible(), 'customer copy view');
     await noSideScroll(p, 'quotation');
