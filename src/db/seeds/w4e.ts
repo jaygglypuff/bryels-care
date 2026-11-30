@@ -11,6 +11,8 @@
  *   portal.salon@bryels-care.test "Carla Dizon" (Buyer): an order placed here stops at credit
  *   approval, showing that portal orders never bypass the internal checks.
  * - one invitation waiting for acceptance (portal.newbuyer@bryels-care.test) for the staff panel.
+ * - ADR-144: "Salon Amihan Hair Oil 100 mL" (SAH-OIL-100) only for Salon Amihan, priced on the general list, with an
+ *   optional "Text on the label" (Mabuhay never sees it).
  *
  * Money and quantities are strings (numeric). Nothing here is a real person or company.
  */
@@ -180,5 +182,21 @@ export async function seedW4e(db: Db, a: { passwordHash: string }) {
       .returning();
     await db.insert(s.quoteLines).values({ quoteId: q.id, lineNo: 1, productId: acs.id, qtyUnits: "960", unitAmount: "70.00", listUnitAmount: "70.00", discountPct: "0" });
     await audit("sales.quote.sent", "quote", q.id, number, { id: sales }, nfd.id, ago(3), { status: "sent" });
+  }
+
+  // ---------------------------------------------------------------- ADR-144: a product only for Salon Amihan
+  // Priced on the general list, so before ADR-144 every all_priced customer would have seen it. An optional label text
+  // (no required choice: the existing W3D/W4E tests order the other products unchanged).
+  const [general] = await db.select().from(s.priceLists).where(and(eq(s.priceLists.organizationId, O), eq(s.priceLists.code, "PL-GENERAL"), eq(s.priceLists.status, "approved"))).limit(1);
+  if (general) {
+    const [oil] = await db
+      .insert(s.products)
+      .values({ organizationId: O, skuCode: "SAH-OIL-100", name: "Salon Amihan Hair Oil 100 mL", family: "Lotion", unitNetMassG: "100", unitsPerBox: 24, status: "active", onlyForListedCustomers: true })
+      .returning();
+    await db.insert(s.productCustomers).values({ organizationId: O, productId: oil.id, customerId: salon.id, createdBy: sales, createdAt: ago(10) });
+    await db.insert(s.priceListLines).values({ priceListId: general.id, productId: oil.id, unitAmount: "210.00" });
+    const [g] = await db.insert(s.productChoiceGroups).values({ organizationId: O, productId: oil.id, name: "Text on the label", kind: "text", required: false, maxLength: 30, createdBy: sales, updatedBy: sales }).returning();
+    await audit("sales.product_customer.added", "product", oil.id, oil.skuCode, { id: sales }, null, ago(10), { customerId: salon.id, customerName: salon.name });
+    await audit("masterdata.product_choice.group_added", "product", oil.id, oil.skuCode, { id: sales }, null, ago(10), { groupId: g.id, name: g.name, kind: "text", required: false, maxLength: 30 });
   }
 }

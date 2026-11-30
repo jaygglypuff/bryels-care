@@ -35,6 +35,8 @@ export const SCREEN_GUIDES: readonly (readonly [RegExp, string])[] = [
   [/^\/admin\/imports/, "platform.import"],
   [/^\/(analytics|reports)/, "analytics.reports"],
   [/^\/masterdata\/lists/, "masterdata.lists"],
+  // ADR-144: the product pages (who can buy it, customer choices)
+  [/^\/masterdata\/products/, "masterdata.product"],
 ];
 
 /** Role code → role guide key (same split as ROLE_GUIDES on /help). */

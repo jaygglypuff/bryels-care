@@ -65,6 +65,8 @@ export const GUIDE_FILES: Record<string, string> = {
   "masterdata.lists": "lists.md",
   // ADR-137: writing a recipe: ways of adding an ingredient, packs and mL, custom steps, templates
   "masterdata.recipe": "recipe.md",
+  // ADR-144: who can buy a product (only for some customers) and the customer choices
+  "masterdata.product": "products.md",
   // ADR-139: the customer portal, for the customer's people (/portal/help) and for staff giving access (customer page)
   "portal.customer": "customer-portal.md",
   "sales.portal_access": "portal-access.md",
