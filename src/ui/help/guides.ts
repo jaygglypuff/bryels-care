@@ -59,6 +59,8 @@ export const GUIDE_FILES: Record<string, string> = {
   "sales.fulfilment": "pick-pack-dispatch.md",
   "quality.complaint": "complaint.md",
   "sales.return": "return.md",
+  // ADR-145: new product requests (staff side; the customer side is in customer-portal.md)
+  "sales.product_request": "product-request.md",
   "platform.import": "import.md",
   "analytics.reports": "run-a-report.md",
   // ADR-076: Master data › Choice lists

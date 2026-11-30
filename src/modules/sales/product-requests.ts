@@ -991,6 +991,16 @@ export async function getProductRequest(ctx: AuthContext, requestId: string) {
   };
 }
 
+/** Customers the "New product request" form offers (not the ones that no longer buy). */
+export async function productRequestCustomerOptions(ctx: AuthContext) {
+  ctx.require("sales.product_request.create");
+  return db
+    .select({ id: customers.id, code: customers.code, name: customers.name })
+    .from(customers)
+    .where(and(eq(customers.organizationId, ctx.organizationId), sql`${customers.status} <> 'inactive'`))
+    .orderBy(asc(customers.name));
+}
+
 /** Open requests of one customer (customer page). */
 export async function customerProductRequestsForStaff(ctx: AuthContext, customerId: string) {
   if (!ctx.can(VIEW)) return [];

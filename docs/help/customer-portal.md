@@ -1,12 +1,12 @@
 ---
 key: portal.customer
 title: The customer portal, step by step
-version: 1
-updated_at: 2026-11-28
+version: 2
+updated_at: 2026-11-30
 sop: none (customer guide, ADR-139; Sales reviews the words with a real customer before go-live)
 ---
 
-The customer portal is a website for the customers of Bryel's Care. Here you order your products at your agreed prices, see where each order is, and get your papers: delivery receipts, invoices and the statement of account.
+The customer portal is a website for the customers of Bryel's Care. Here you order your products at your agreed prices, see where each order is, get your papers (delivery receipts, invoices and the statement of account) and ask for a new product we do not make for you yet.
 
 ## The first time
 
@@ -62,6 +62,23 @@ Only buyers can order. If you see "Your access lets you see orders, not place th
 
 The invoice here is a copy for your records. The **statement of account** shows the invoices still to pay and how many days late they are.
 
+## Ask for a new product
+
+Need a soap, lotion or cream that we do not make for you yet? Ask for it here.
+
+1. Tap **New product**, then **Ask for a new product**.
+2. Say what it is (soap, lotion, cream or something else), give it a short name and tell us about it: the size and packaging, the scent and colour, how many pieces and the day you need them. A price you hope for is welcome but not needed.
+3. Tap **Send my request**. The request page opens. There you can add a photo of what you mean or your label artwork (JPEG, PNG, WebP or PDF).
+4. Follow it under **New product**. The four steps are: We got it, Price offer, Sample, Product ready. We also send you an email when something changes.
+5. **Price offer for you**: read the price per piece, the smallest order and the days to make. If it is OK, tap **Yes, make a sample**. If not, write to us under **Messages**.
+6. **Sample sent to you**: try it. Tap **The sample is OK**, or **Not OK: change something** and write what to change. We make a new sample.
+7. **Ready to order**: the product is set up. Ask your sales contact to add it to your prices, then order it like your other products.
+
+- Write to us at any time under **Messages**. Our answers show as "Bryel's Care".
+- To stop a request before the sample is OK: **Take my request back**. Later, write to your sales contact.
+- "We cannot make it" means we cannot make this product. The reason is on the page.
+- Only buyers ask, answer and add files. Viewers see the requests of the company.
+
 ## Your account
 
 - **Your account** (your name at the top) shows your access: Buyer (can order) or Viewer (can see, cannot order).
@@ -78,4 +95,4 @@ Tap **Sign out** at the top right. On a shared computer, always sign out. The po
 - **"Email or password is incorrect."** Check the email. Type the password again. After 5 wrong tries the account locks; Bryel's Care unlocks it.
 - **"This is a Bryel's Care staff account."** You are on the customer page with a staff account. Use **Staff sign-in**.
 - **"This link has expired"** or **"already used"**. Ask for a new link.
-- **"Order not found"** or **"Document not found"**. The order or paper is not one of your company's.
+- **"Order not found"**, **"Document not found"** or **"This request is not here"**. The order, paper or request is not one of your company's.

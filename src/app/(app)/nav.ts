@@ -118,6 +118,8 @@ export const NAV: NavGroup[] = [
       { label: "Price offers", href: "/sales/quotations", permission: "sales.quote.view" },
       { label: "Deliveries out", href: "/sales/shipments", permission: "sales.shipment.view" },
       { label: "Customer returns", href: "/sales/returns", permission: "sales.customer_return.view" },
+      // ADR-145: products a customer asks for that we do not make yet
+      { label: "New product requests", href: "/sales/product-requests", permission: "sales.product_request.view" },
       { label: "Orders as a board", href: "/sales/board", permission: "sales.sales_order.view" },
       ...inSection("Packing and sending", [
         { label: "To get from shelf", href: "/sales/picking", permission: "sales.pick.view" },
@@ -379,7 +381,7 @@ const NEEDS_ME: AreaSpec = { label: "Needs me", icon: "approve", tabs: ["/approv
 const OWNER_AREAS: readonly AreaSpec[] = [
   HOME_AREA,
   NEEDS_ME,
-  { label: "Sell", icon: "truck", tabs: ["/sales", "/sales/customers", "/sales/quotations", "/sales/shipments", "/sales/returns"], more: ["/sales/board", "/sales/picking", "/sales/dispatch", "/warehouse/packs"] },
+  { label: "Sell", icon: "truck", tabs: ["/sales", "/sales/customers", "/sales/quotations", "/sales/shipments", "/sales/returns"], more: ["/sales/product-requests", "/sales/board", "/sales/picking", "/sales/dispatch", "/warehouse/packs"] },
   {
     label: "Make",
     icon: "factory",
@@ -401,7 +403,7 @@ const SALES_AREAS: readonly AreaSpec[] = [
   HOME_AREA,
   { label: "Orders", icon: "truck", tabs: ["/sales", "/sales/board", "/sales/shipments", "/inventory/take-out", "/inventory/take-outs"] },
   { label: "Customers", icon: "customer", tabs: ["/sales/customers", "/sales/price-lists", "/sales/returns"] },
-  { label: "Price offers", icon: "order", tabs: ["/sales/quotations"] },
+  { label: "Price offers", icon: "order", tabs: ["/sales/quotations", "/sales/product-requests"] },
   { label: "Invoices", icon: "money", tabs: ["/finance/invoices"] },
 ];
 
@@ -424,7 +426,7 @@ const FINANCE_AREAS: readonly AreaSpec[] = [
 /** QA (C report): check, problems, trace; no sales or management menus. */
 const QA_AREAS: readonly AreaSpec[] = [
   HOME_AREA,
-  { label: "Check", icon: "shield", tabs: ["/quality", "/quality/inspections", "/quality/holds", "/quality/bulk"], more: ["/production", "/inventory", "/quality/label-verification"] },
+  { label: "Check", icon: "shield", tabs: ["/quality", "/quality/inspections", "/quality/holds", "/quality/bulk"], more: ["/production", "/inventory", "/quality/label-verification", "/sales/product-requests"] },
   { label: "Problems", icon: "alert", tabs: ["/quality/deviations", "/quality/capa", "/quality/complaints", "/quality/recalls", "/quality/changes"] },
   { label: "Trace", icon: "trace", tabs: ["/quality/trace", "/quality/recall"] },
 ];

@@ -45,7 +45,7 @@ export async function portalAskForProduct(_: ActionState, fd: FormData): Promise
   } catch (e) {
     return toActionState(e);
   }
-  redirect(`/portal/new-product/${id}?asked=1`);
+  redirect(`/portal/new-product/${id}?sent=1`);
 }
 
 const DONE: Record<CustomerAction, string> = {

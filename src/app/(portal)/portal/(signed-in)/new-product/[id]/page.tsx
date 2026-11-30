@@ -19,10 +19,10 @@ const FILE_KINDS = [
 const FILE_WORD: Record<string, string> = { reference_photo: "Photo", label_artwork: "Label artwork", other: "File" };
 
 /** ADR-145: one request of the customer: where it is, what happens next, the offer, the sample answer, messages, files. */
-export default async function PortalProductRequestPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ asked?: string }> }) {
+export default async function PortalProductRequestPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sent?: string }> }) {
   const ctx = await requirePortalContext();
   const { id } = await params;
-  const { asked } = await searchParams;
+  const { sent: asked } = await searchParams;
   let v: Awaited<ReturnType<typeof getPortalProductRequest>>;
   try {
     v = await getPortalProductRequest(ctx, id);

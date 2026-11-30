@@ -52,6 +52,7 @@ export {
   makeProductForRequest,
   movesFor as productRequestMovesFor,
   productRequestCandidates,
+  productRequestCustomerOptions,
   productRequestFile,
   productRequestVerdicts,
   CUSTOMER_ACTIONS,
