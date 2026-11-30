@@ -32,3 +32,33 @@ export { RETURN_TRANSITIONS, RETURN_STATUS_LABEL, RETURN_CONDITION_LABEL, canMov
 export { orderDaysLate, ORDER_FINISHED_STATES } from "./late";
 export { salesOrderApprovalVerdicts, quoteApprovalVerdicts, priceListApprovalVerdicts, customerRequirementApprovalVerdicts } from "./approval-gates"; // ADR-075 "To approve"
 export { salesNextActors, packCheckNext, type SalesHandoff } from "./next-approver"; // ADR-109
+// ADR-145: "Ask for a new product" (new product requests; the customer side is called by src/modules/portal)
+export {
+  addProductRequestCheck,
+  addProductRequestMessage,
+  attachProductRequestFile,
+  changeProductRequest,
+  createProductRequest,
+  customerAnswer,
+  customerAskForProduct,
+  customerAttachFile,
+  customerFile,
+  customerProductRequestsForStaff,
+  decideProductRequestCheck,
+  getProductRequest,
+  linkProductToRequest,
+  linkRecipeToRequest,
+  listProductRequests,
+  makeProductForRequest,
+  movesFor as productRequestMovesFor,
+  productRequestCandidates,
+  productRequestFile,
+  productRequestVerdicts,
+  CUSTOMER_ACTIONS,
+  type CustomerAction,
+  type PortalRequestActor,
+  type ProductRequestAskInput,
+  type ProductRequestChangeInput,
+  type ProductRequestCreateInput,
+} from "./product-requests";
+export * from "./product-request-rules";
