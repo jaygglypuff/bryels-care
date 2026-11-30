@@ -7,7 +7,7 @@ import { customers, products } from "./masterdata";
 /**
  * ADR-144 (owner 2026-11-30): customer-only products and products with choices. Organization-level master data
  * (products and customers have no site); every read is scoped by `organization_id` and, in the portal, by the
- * tenant's customer. docs/data-model.md §3.7a.
+ * tenant's customer. docs/data-model.md §3.7c.
  *
  * - `products.only_for_listed_customers` (masterdata.ts) switches a product to "Only for these customers"; the
  *   customers are the rows of `product_customers`. Switched on with no row = sold to nobody.

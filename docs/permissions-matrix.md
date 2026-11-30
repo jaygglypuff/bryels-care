@@ -338,6 +338,7 @@ description, sensitivity and phase are listed on one row.
 | `sales.portal_user.view`, `sales.portal_catalog.view` | View customer portal users and the approved catalogue per customer tenant | S | P8 |
 | `sales.portal_user.admin` | Invite/suspend customer portal users for a customer tenant | R | P8 |
 | `sales.portal_catalog.admin` | Define the approved product catalogue per customer tenant | S | P8 |
+| `sales.product_customer.admin` | ADR-144: make a product (or a choice option) "Only for these customers", add and remove its customers, sell it to every customer again (with a reason) | S | P8 |
 
 ### 2.9 hr (Phase 5 attendance; Phase 6 leave/payroll)
 
@@ -805,6 +806,7 @@ at their site.
 | customer_return | v a* | – | v a p | – | – | v c s p (QA6 W-09) | v a | – | v c s | v | – | v* | – |
 | portal_user | v (ADR-139) | v m* | v m* (ADR-071) | – | – | – | – | – | v (ADR-071) | – | – | v* | – |
 | portal_catalog | v* | – | – | – | – | – | – | – | v m | – | – | v* | – |
+| product_customer (ADR-144) | m* | – | – | – | – | – | – | – | m | – | – | – | – |
 
 As built (Wave 3 W3E, `src/lib/permissions.ts` block "Wave 3 W3E"): the strings of the rows above
 plus `inventory.allocation.{view,create,void}` and `inventory.pack.{view,create,submit,approve}`
@@ -1220,6 +1222,21 @@ both `portal.document.view`. `owner_director` gains `sales.portal_user.view` (OD
 the owner override of ADR-091 still applies). New staff command "Send a password link" (`sales.portal_user.admin`,
 R, step-up; portal_user active/locked → invited). Both sign-in pages show the other door; a sign-in with the right
 password at the wrong door is told which page to use, never signed in.
+
+**ADR-144 (2026-11-30).** A product "only for these customers" (`products.only_for_listed_customers`, `product_customers`)
+is left out of every other tenant's catalogue in every mode (`catalogueFor`), so a portal order by its id is refused like any
+product outside the catalogue; the customer is never told which customer it is for. Choice groups and options reach the
+portal as `PortalCatalogItem.choiceGroups` (only options offered to this customer; the extra price per piece is the
+customer's own price information); the order line's choices are checked again on the server (`resolveLineChoices`) and the
+portal order page shows them in words (no ids, no internal notes). An order with choices waits "Under review" for the
+built-in sales check (site manager or owner, `sales.sales_order.approve`).
+
+**ADR-144 staff rules (no other new string).** "Only for these customers" and option customer limits: `sales.product_customer.admin`
+(S; SC at the assignment's sites — products and customers are organization records — and OD). Choice groups and options:
+`masterdata.product.edit` (PP, QA, SA as in §3.2). Extra price of an option: `sales.price_list.edit` (SC); shown only with
+`sales.price_list.view` (masked otherwise, §6). Customer names on "Only for …" need `masterdata.customer.view`; without it
+the page says "Only for one customer". The sales check step: roles site_manager or owner_director holding
+`sales.sales_order.approve` at the order's site, not the creator or submitter while `approvals.sod.sales_order` is on.
 
 ## 8. Test requirements
 

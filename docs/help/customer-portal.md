@@ -1,8 +1,8 @@
 ---
 key: portal.customer
 title: The customer portal, step by step
-version: 1
-updated_at: 2026-11-28
+version: 2
+updated_at: 2026-11-30
 sop: none (customer guide, ADR-139; Sales reviews the words with a real customer before go-live)
 ---
 
@@ -36,6 +36,18 @@ Staff of Bryel's Care sign in on the staff page, not here. A customer account do
 7. The order page opens. It says if the order is confirmed or if Bryel's Care is still checking it.
 
 Only buyers can order. If you see "Your access lets you see orders, not place them", ask your Bryel's Care sales contact for Buyer access.
+
+## Products you choose (scent, label text)
+
+Some products ask you to choose, under the product: for example the **Scent** and a **Text on the label**.
+
+1. Type how many pieces you need.
+2. Choose the scent in the list. Some scents cost a little more for each piece; the list says so (for example **+₱5.00 a piece**), and the price on the right includes it.
+3. Type the text for the label if you want one. The form says how many letters fit.
+4. Want the same product with another scent too? Tap **+ Another … with other choices** and fill in the second one.
+5. Place the order as usual. An order with your choices is always checked by Bryel's Care first: it shows **Under review**, then **Confirmed**.
+
+Your order page shows what you chose for each product. Some products are made only for your company: other customers do not see them.
 
 ## Order the same again
 

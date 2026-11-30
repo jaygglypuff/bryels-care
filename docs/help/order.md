@@ -1,8 +1,8 @@
 ---
 key: sales.order
 title: Enter and confirm a customer order
-version: 5
-updated_at: 2026-11-29
+version: 6
+updated_at: 2026-11-30
 sop: Not yet mapped. The QA document controller enters the SOP number in the SOP register (docs/training-plan.md §4)
 ---
 
@@ -14,6 +14,14 @@ An order goes: draft → confirmed (or waits for an OK) → stock set aside → 
 2. Step 1: type part of the customer's name and tap the customer. Choose **Deliver by**. **Deliver to**, **Bill to** and **Customer's order no.** are under **More details** (the usual addresses are used).
 3. Step 2: tap each product and type **How many (pcs)**. The usual price is used; **Price each (₱)** is only for a special price.
 4. Step 3: **Check the order**, then press **Save the order** (or **Save the draft** to finish later). A draft can be changed until it is confirmed.
+
+## Products only for some customers, and customer choices
+
+- A product that says **Only for Isla Spa Supplies** can be put only on that customer's orders. For another customer the product is not in the list, and saving says "Only for Isla Spa Supplies" (ADR-144).
+- A product with **Customer's choices** asks for them under the product, for example **Scent** and **Text on the label**. Choices marked as needed must be filled in. An option with an extra price (like **Calamansi (+₱5.00 a piece)**) is added to the price each.
+- The same product with other choices? Tap **Add a product** and choose it again with the other choices.
+- An order with choices always waits for a **sales check** before it is confirmed: the site manager (or the owner) opens it from **To approve** and taps **Approve** when the floor can make it.
+- What the customer chose shows on the order, on **Make the missing … for this order** and on the production order, on the pick list and on the delivery receipt. Pieces made for a line with choices are set aside only for that line.
 
 ## Confirm
 

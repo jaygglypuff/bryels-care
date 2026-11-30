@@ -1580,6 +1580,25 @@ not reversed; shipments from before Wave 3 fall back to `meta.containerId` on th
 Complaints, returns and recall consider only shipments in `dispatched`, `delivered`, `returned`; a fully
 returned shipment moves to `returned` (ADR-046, ADR-052). `deviations.source` adds `complaint`.
 
+### 3.7c Customer-only products and customer choices (ADR-144)
+
+Plain language: a product can be kept for some customers only, and a customer can choose how a product is made (a scent,
+a text on the label). What the customer chose is written on the order line and never changes afterwards.
+
+| Entity | Key fields | Rules |
+|---|---|---|
+| Product (extension) | `only_for_listed_customers` | On: only the customers in ProductCustomer may see (portal) and buy (orders, price offers, customer price lists) it |
+| ProductCustomer | product, customer, created by/at | One row per pair; organization-scoped; add/remove audited on the product |
+| ProductChoiceGroup | product, name, kind (`pick_one` \| `text`), required, max_length, sort_order, status (`active` \| `retired`) | Name and kind never change once used on an order line; retire and add a new one |
+| ProductChoiceValue | group, label, extra_amount (money per piece), only_for_listed_customers, status | Label never changes once used; the price may change (new lines only) |
+| ProductChoiceValueCustomer | value, customer | The customers a limited option is offered to |
+| SalesOrderLine (extension) | `choices` (snapshot choices/v1), `choices_extra_amount`, `choices_key` | Written with the line; unit_price = resolved price + extras; never rewritten from master data |
+| WorkOrder (extension) | `sales_order_line_id` | The order line a production order makes; its lots are set aside only for that line when the line has choices |
+
+State: ProductChoiceGroup and ProductChoiceValue use the two-state `active → retired` rule in the service (no way back;
+a new row is added instead). An order with choices uses the sales-order machine unchanged: submitted → pending_approval
+(built-in sales check step) → confirmed.
+
 ### 3.8 HR and payroll
 
 Employee personal data and payroll rows are readable only by `hr_payroll`, `finance`,
@@ -3287,6 +3306,23 @@ Done that way for "Take a few out" (ADR-138): `0045_adr138_takeouts` (idx 44, sn
 Existing rows keep their meaning (every new column defaults to false or null). No custom SQL. `pnpm -s drizzle-kit
 generate` reports no changes. The next generated file must be renamed to `0046_<description>` (snapshot
 `0046_snapshot.json`).
+
+Done that way for customer-only products and choices (ADR-144): `0047_adr144_customer_products` (idx 46, snapshot
+`0047_snapshot.json`; `0046_snapshot.json` restored after drizzle-kit overwrote it; a colleague's parallel 0047 is
+renumbered at merge). It adds (`src/db/schema/customer-products.ts`, §3.7c):
+
+| Table / column | Meaning |
+|---|---|
+| `products.only_for_listed_customers` | "Only for these customers" (default false). On with no `product_customers` row = sold to nobody |
+| `product_customers` (new) | Organization, product, customer, who and when added. Unique (product, customer); index on customer. A removal deletes the row; the audit event keeps who, when and why |
+| `product_choice_groups` (new) | A choice of a product: `name` (1–60 letters, unique per product among active ones, case-insensitive), `kind` pick_one \| text (CHECK), `required`, `max_length` (exactly for text, 1–200; CHECK), `sort_order`, `status` active \| retired with `retired_at/by` (CHECK), created/updated by and at |
+| `product_choice_values` (new) | An option of a pick-one group: `label` (unique per group among active ones), `extra_amount` numeric(18,4) ≥ 0 (CHECK; money per piece), `only_for_listed_customers`, `sort_order`, `status` active \| retired (CHECK) |
+| `product_choice_value_customers` (new) | The customers an option is limited to. Unique (value, customer) |
+| `sales_order_lines.choices`, `choices_extra_amount`, `choices_key` | The line's snapshot (choices/v1: `groupId`, `group`, `kind`, `valueId`, `value`, `extraAmount`), the extras inside `unit_price`, the normalised key (same product twice with other choices). CHECK `sales_order_lines_choices_ck`: choices and key both or neither, extras ≥ 0. GIN index `sales_order_lines_choices_gin` (jsonb_path_ops) for "is this option on an order?" |
+| `work_orders.sales_order_line_id` | The customer order line a production order makes (FK; CHECK `ck_work_orders_sales_line`: only with `sales_order_id`; index). Pieces of a line with choices are set aside only for that line |
+
+Existing rows keep their meaning (new columns default to false, null or 0). No custom SQL. `pnpm -s drizzle-kit generate`
+reports no changes. The next generated file must be renamed to `0048_<description>` (snapshot `0048_snapshot.json`).
 
 ### 13.1 Toolchain and flow (ADR-003)
 
