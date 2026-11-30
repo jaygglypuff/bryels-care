@@ -92,9 +92,9 @@ async function portalOneClick(page, name) {
     log('reorder prefills the quantities');
 
     await p.goto(BASE + '/portal/documents');
-    assert(await p.getByText(/Quotation QT-/).first().isVisible(), 'quotation listed');
+    assert(await p.locator('text=/Quotation QT-/ >> visible=true').first().isVisible(), 'quotation listed');
     await noSideScroll(p, 'documents');
-    await p.getByText(/Quotation QT-/).first().click();
+    await p.locator('text=/Quotation QT-/ >> visible=true').first().click();
     await p.waitForURL('**/portal/documents/quotation/*');
     assert(await p.getByText('customer copy', { exact: false }).isVisible(), 'customer copy view');
     await noSideScroll(p, 'quotation');
@@ -188,7 +188,7 @@ async function portalOneClick(page, name) {
     const { context: c7, page: cp } = await newPage(browser);
     await portalOneClick(cp, 'Carla Dizon');
     await cp.goto(nprUrl);
-    assert(await cp.getByText('This request is not here').isVisible(), "Carla cannot open Joy's request (404 page)");
+    await cp.getByText('This request is not here').waitFor({ timeout: 20000 }); // Carla cannot open Joy's request (404 page)
     assert((await cp.evaluate(async (id) => (await fetch('/api/portal/v1/product-requests/' + id)).status, nprId)) === 404, 'portal API 404 for a foreign request');
     assert((await cp.evaluate(async (h) => (await fetch(h)).status, fileHref)) === 404, 'portal file route 404 for a foreign file');
     await c7.close();
@@ -198,12 +198,13 @@ async function portalOneClick(page, name) {
     await st.getByRole('link', { name: /Ginger foot lotion \(e2e\)/ }).first().click();
     await st.getByTestId('record-number').waitFor({ timeout: 20000 });
     await st.getByRole('button', { name: "I'll look at it" }).click();
-    await st.getByText(/You took the request/).waitFor({ timeout: 20000 });
+    // The move's form is replaced by the next step (the offer form) once the page re-renders.
+    await st.getByRole('button', { name: 'Send the price offer' }).waitFor({ timeout: 20000 });
     await st.getByLabel('Price per piece (₱)').fill('64.50');
     await st.getByLabel('Smallest order (pieces)').fill('500');
     await st.getByLabel('Days to make').fill('30');
     await st.getByRole('button', { name: 'Send the price offer' }).click();
-    await st.getByText(/Price offer sent/).first().waitFor({ timeout: 20000 });
+    await st.getByText(/Waiting for the customer to say yes to the offer/).waitFor({ timeout: 20000 });
     log('staff: taken and price offer sent');
     await s2.close();
 
