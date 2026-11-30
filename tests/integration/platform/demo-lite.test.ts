@@ -81,13 +81,16 @@ describe("lite profile on an empty database", () => {
     }
   });
 
-  it("two products, two approved recipes, two approved routings with plain step names, nothing else", async () => {
+  it("two products with recipes, two approved recipes, two approved routings with plain step names; ADR-144: two products to sell", async () => {
     const O = (await demoOrg()).id;
-    const ps = await db.select().from(products).where(eq(products.organizationId, O)).orderBy(asc(products.name));
-    expect(ps.map((p) => [p.name, p.labelling, p.unitsPerBox, p.status])).toEqual([
-      ["Acapulco Soap 135 g", "per_box", 24, "active"],
-      ["Aloe Hand Lotion 250 mL", "per_piece", 24, "active"],
+    const all = await db.select().from(products).where(eq(products.organizationId, O)).orderBy(asc(products.name));
+    expect(all.map((p) => [p.name, p.labelling, p.unitsPerBox, p.status, p.onlyForListedCustomers])).toEqual([
+      ["Acapulco Soap 135 g", "per_box", 24, "active", false],
+      ["Aloe Hand Lotion 250 mL", "per_piece", 24, "active", false],
+      ["Calm Hand Lotion 250 mL (your scent)", "per_box", 24, "active", false],
+      ["Isla Spa Massage Oil 100 mL", "per_box", 24, "active", true],
     ]);
+    const ps = all.filter((p) => p.name === "Acapulco Soap 135 g" || p.name === "Aloe Hand Lotion 250 mL");
     const fs = await db.select({ f: formulas, status: formulaRevisions.status }).from(formulas).innerJoin(formulaRevisions, eq(formulaRevisions.formulaId, formulas.id)).where(eq(formulas.organizationId, O));
     expect(fs.map((x) => x.status)).toEqual(["approved", "approved"]);
     const rs = await db.select({ id: routingRevisions.id, productId: routings.productId, status: routingRevisions.status }).from(routings).innerJoin(routingRevisions, eq(routingRevisions.routingId, routings.id)).where(eq(routings.organizationId, O));
@@ -262,7 +265,7 @@ describe("live check 2026-11-06: the small demo tells the truth", () => {
     const [lotion] = await db.select().from(products).where(and(eq(products.organizationId, O), eq(products.name, "Aloe Hand Lotion 250 mL")));
     expect(pieceSizeWords(await md.getProduct(owner, lotion.id))).toBe("250 mL a bottle");
     const list = await md.listProducts(owner);
-    expect(list.map((p) => pieceSizeWords(p)).sort()).toEqual(["135 g a bar", "250 mL a bottle"]);
+    expect(list.filter((p) => !p.name.startsWith("Calm") && !p.name.startsWith("Isla")).map((p) => pieceSizeWords(p)).sort()).toEqual(["135 g a bar", "250 mL a bottle"]);
   });
 });
 
@@ -353,7 +356,19 @@ describe("ADR-139: both demo customers can sign in to the customer portal", () =
     expect((await portalDeliveryChoices(marco)).fallbackText).toBe("88 Osmeña Blvd., Cebu City");
     const bea = await ctxOf(LUNTIAN[0]);
     expect((await listPortalOrders(bea)).map((o) => o.status)).toEqual(["allocated"]);
-    expect((await portalCatalogue(bea)).map((i) => i.priceBreaks[0].unitAmount).sort()).toEqual(["190.00", "70.00"]);
+    // ADR-144: Luntian (every priced product) gets the Calm lotion from the general list, never the Isla Spa-only oil.
+    const beaCat = await portalCatalogue(bea);
+    expect(beaCat.map((i) => [i.name, i.priceBreaks[0].unitAmount]).sort()).toEqual([
+      ["Acapulco Soap 135 g", "70.00"],
+      ["Aloe Hand Lotion 250 mL", "190.00"],
+      ["Calm Hand Lotion 250 mL (your scent)", "199.00"],
+    ]);
+    const calm = beaCat.find((i) => i.name.startsWith("Calm"))!;
+    expect(calm.choiceGroups.map((g) => [g.name, g.required, g.values.map((v) => `${v.label}${v.extraAmount !== "0.00" ? ` +${v.extraAmount}` : ""}`)])).toEqual([
+      ["Scent", true, ["Lavender", "Unscented", "Calamansi +5.00"]],
+      ["Text on the label", false, []],
+    ]);
+    expect(cat.map((i) => i.name)).toContain("Isla Spa Massage Oil 100 mL");
     const tess = await ctxOf(LUNTIAN[1]);
     expect((await listPortalOrders(tess)).length).toBe(1);
     const soap = (await portalCatalogue(tess))[0].productId;
@@ -378,7 +393,7 @@ describe("start-up: version change wipes and reloads once", () => {
     expect(r.out).toContain("New demo data version (2026-01-01.1");
     const mid = (await demoOrg()).id;
     expect(mid).not.toBe(before);
-    expect(await db.select().from(products).where(eq(products.organizationId, mid))).toHaveLength(2);
+    expect(await db.select().from(products).where(eq(products.organizationId, mid))).toHaveLength(4);
     const again = runScript("src/db/demo.ts", ["auto"], { DEMO_MODE: "true" });
     expect(again.out).toContain("already loaded");
     expect((await demoOrg()).id).toBe(mid);

@@ -675,20 +675,29 @@ async function seedLitePortal(A: Setup, P: { soap: string; lotion: string }): Pr
   const sales = await import("../../modules/sales");
   const portal = await import("../../modules/portal/admin");
   const from = manilaDay(-30);
-  const prices = async (customer: string, lines: { productId: string; minQtyUnits?: string; unitAmount: string }[]) => {
-    const pl = await sales.createPriceList(c.sales, { partyKind: "customer", customerId: A.customers[customer], effectiveFrom: from, changeSummary: "Agreed prices for the customer portal (demo)", lines });
+  const prices = async (customer: string | null, lines: { productId: string; minQtyUnits?: string; unitAmount: string }[]) => {
+    const pl = await sales.createPriceList(c.sales, customer ? { partyKind: "customer", customerId: A.customers[customer], effectiveFrom: from, changeSummary: "Agreed prices for the customer portal (demo)", lines } : { partyKind: "general", effectiveFrom: from, changeSummary: "Prices for every customer (demo)", lines });
     await sales.submitPriceList(c.sales, pl.id);
-    await sales.approvePriceList(c.owner, pl.id, "Prices agreed with the customer (demo)");
+    await sales.approvePriceList(c.owner, pl.id, customer ? "Prices agreed with the customer (demo)" : "General prices (demo)");
   };
+  // ADR-144 (owner 2026-11-30): a product only for Isla Spa and a lotion customers make their own (scent, label text).
+  const extra = await seedLiteCustomerProducts(A);
   await prices("Isla Spa Supplies", [
     { productId: P.lotion, unitAmount: "185.00" },
     { productId: P.lotion, minQtyUnits: "96", unitAmount: "175.00" },
     { productId: P.soap, unitAmount: "72.00" },
+    { productId: extra.massageOil, unitAmount: "220.00" },
+    { productId: extra.calmLotion, unitAmount: "195.00" },
   ]);
   await prices("Luntian Wellness Stores", [
     { productId: P.soap, unitAmount: "70.00" },
     { productId: P.soap, minQtyUnits: "240", unitAmount: "66.00" },
     { productId: P.lotion, unitAmount: "190.00" },
+  ]);
+  // The general list prices both new products; Luntian (every priced product) still never sees the Isla Spa oil.
+  await prices(null, [
+    { productId: extra.massageOil, unitAmount: "230.00" },
+    { productId: extra.calmLotion, unitAmount: "199.00" },
   ]);
   const moq = await sales.draftRequirement(c.sales, { customerId: A.customers["Isla Spa Supplies"], productId: P.lotion, requirementKind: "moq", valueNumeric: "24", effectiveFrom: from, changeSummary: "One box at least (demo)" });
   await sales.submitRequirement(c.sales, moq.id);
@@ -724,7 +733,37 @@ async function seedLitePortal(A: Setup, P: { soap: string; lotion: string }): Pr
   for (const who of Object.values(c)) {
     for (const n of await listMyNotifications(who)) if (n.entityType === "price_list" || n.entityType === "customer_requirement") await markNotificationRead(who, n.id);
   }
-  return "customer portal: Isla Spa (Marco Tan buyer, Lorna Cruz viewer, Ivy Garcia invited) and Luntian (Bea Ramos buyer, Tess Aquino viewer); own approved prices; Isla Spa lotion minimum 24 pcs";
+  return `customer portal: Isla Spa (Marco Tan buyer, Lorna Cruz viewer, Ivy Garcia invited) and Luntian (Bea Ramos buyer, Tess Aquino viewer); own approved prices; Isla Spa lotion minimum 24 pcs; ${extra.note}`;
+}
+
+/** Names of the ADR-144 demo products (fictional). */
+export const LITE_ISLA_OIL = "Isla Spa Massage Oil 100 mL";
+export const LITE_CALM_LOTION = "Calm Hand Lotion 250 mL (your scent)";
+
+/**
+ * ADR-144 demo (fictional): "Isla Spa Massage Oil 100 mL" is only for Isla Spa Supplies (Mara, sales); "Calm Hand Lotion
+ * 250 mL (your scent)" asks the customer for a Scent (Lavender, Unscented, Calamansi +₱5.00 a piece; Pia the planner adds
+ * the choice and options, Mara the extra price) and an optional "Text on the label" (up to 30 letters). Both are ready
+ * to sell (no recipe yet: the planner makes one before the first production order). Prices: seedLitePortal.
+ */
+async function seedLiteCustomerProducts(A: Setup) {
+  const c = A.ctx;
+  const md = await import("../../modules/masterdata");
+  const sales = await import("../../modules/sales");
+  const product = async (name: string, sizeG: string) => {
+    const p = await md.createProduct(c.planner, { name, family: "Lotion", unitNetMassG: sizeG, unitsPerBox: 24, shelfLifeMonths: 18 });
+    await md.changeProductStatus(c.planner, { id: p.id, status: "active" });
+    return p.id;
+  };
+  const massageOil = await product(LITE_ISLA_OIL, "100");
+  await sales.addProductCustomer(c.sales, massageOil, A.customers["Isla Spa Supplies"]);
+  const calmLotion = await product(LITE_CALM_LOTION, "255");
+  const scent = await sales.addChoiceGroup(c.planner, calmLotion, { name: "Scent", kind: "pick_one", required: true });
+  for (const label of ["Lavender", "Unscented", "Calamansi"]) await sales.addChoiceValue(c.planner, scent.id, { label });
+  const [calamansi] = await db.select({ id: s.productChoiceValues.id }).from(s.productChoiceValues).where(and(eq(s.productChoiceValues.groupId, scent.id), eq(s.productChoiceValues.label, "Calamansi")));
+  await sales.setChoiceValuePrice(c.sales, calamansi.id, "5.00", "Calamansi oil costs more (demo)");
+  await sales.addChoiceGroup(c.planner, calmLotion, { name: "Text on the label", kind: "text", required: false, maxLength: 30 });
+  return { massageOil, calmLotion, note: `${LITE_ISLA_OIL} only for Isla Spa; ${LITE_CALM_LOTION} with Scent (Calamansi +₱5) and label text` };
 }
 
 /** The approved-supplier list through the services: procurement proposes, QA approves. */
