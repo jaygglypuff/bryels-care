@@ -105,10 +105,27 @@ export const salesOrderLines = pgTable("sales_order_lines", {
   /** Customer minimum remaining shelf life at dispatch for this line (from the approved requirement, else the customer default). */
   minRemainingShelfLifeDays: integer("min_remaining_shelf_life_days"),
   customerItemCode: text("customer_item_code"),
+  /**
+   * ADR-144: the customer's choices on this line, frozen when the line is written (schema choices/v1): group and value
+   * ids, the words the customer read, typed text and the extra price per piece. Never rewritten from master data.
+   */
+  choices: jsonb("choices").$type<OrderLineChoice[]>(),
+  /** Sum of the choices' extra prices per piece, already inside `unit_price` (money). */
+  choicesExtraAmount: numeric("choices_extra_amount", MONEY).notNull().default("0"),
+  /** Normalised key of the choices (the same product may be on two lines with different choices). */
+  choicesKey: text("choices_key"),
 },
   // W4F load test (US-9-01): every order page, list and allocation reads lines by order; without it each read scanned the table.
-  (t) => [index("sales_order_lines_order_idx").on(t.salesOrderId, t.lineNo)],
+  (t) => [
+    index("sales_order_lines_order_idx").on(t.salesOrderId, t.lineNo),
+    // ADR-144: "is this choice used on an order?" (a used group or value is never renamed or deleted).
+    index("sales_order_lines_choices_gin").using("gin", sql`${t.choices} jsonb_path_ops`),
+    check("sales_order_lines_choices_ck", sql`(${t.choices} is null) = (${t.choicesKey} is null) and ${t.choicesExtraAmount} >= 0`),
+  ],
 );
+
+/** One chosen value on an order line (ADR-144 snapshot, choices/v1). */
+export type OrderLineChoice = { groupId: string; group: string; kind: "pick_one" | "text"; valueId: string | null; value: string; extraAmount: string };
 
 /** One row per sales order state change, written by transitionOrder (docs/data-model.md §6.1). */
 export const salesOrderStateTransitions = pgTable(

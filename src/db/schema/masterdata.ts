@@ -182,6 +182,8 @@ export const products = pgTable(
     status: text("status").notNull().default("active"),
     storageConditions: text("storage_conditions"),
     createdAt: createdAt(),
+    /** ADR-144: "Only for these customers" (rows of product_customers); on with no customer = sold to nobody. */
+    onlyForListedCustomers: boolean("only_for_listed_customers").notNull().default(false),
   },
   (t) => [
     uniqueIndex("products_org_sku_uq").on(t.organizationId, t.skuCode),

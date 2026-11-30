@@ -149,6 +149,11 @@ export const workOrders = pgTable(
     productionPlanLineId: uuid("production_plan_line_id").references(() => productionPlanLines.id),
     salesOrderId: uuid("sales_order_id").references(() => salesOrders.id),
     /**
+     * ADR-144: the customer order line this order makes ("Make for this order" from a line). A line with choices
+     * (Scent, label text) gets only the pieces of the production orders made for it; the floor reads the choices.
+     */
+    salesOrderLineId: uuid("sales_order_line_id").references(() => salesOrderLines.id),
+    /**
      * ADR-138: what an order with no customer order is made for: stock | online_shop | samples | other (with a note).
      * Null = for stock. Information only: the cover rule still treats it as for stock (order-cover-rule.ts).
      */
@@ -215,6 +220,8 @@ export const workOrders = pgTable(
     check("ck_work_orders_ended_early", sql`${t.endedEarlyReason} is null or (length(trim(${t.endedEarlyReason})) >= 5 and ${t.endedEarlyBy} is not null and ${t.endedEarlyAt} is not null and ${t.status} in ('completed','closed'))`),
     // ADR-138: "Made for" only on orders with no customer order; "other" says what for.
     check("ck_work_orders_made_for", sql`${t.madeFor} is null or (${t.madeFor} in ('stock','online_shop','samples','other') and ${t.salesOrderId} is null)`),
+    check("ck_work_orders_sales_line", sql`${t.salesOrderLineId} is null or ${t.salesOrderId} is not null`),
+    index("work_orders_sales_line_idx").on(t.salesOrderLineId),
     check("ck_work_orders_made_for_note", sql`coalesce(${t.madeFor}, '') <> 'other' or coalesce(length(trim(${t.madeForNote})), 0) >= 3`),
   ],
 );
