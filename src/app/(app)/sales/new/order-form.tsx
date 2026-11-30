@@ -332,7 +332,15 @@ export function NewOrderForm({
                         label="Price each (₱)"
                         htmlFor={`u-${l.key}`}
                         error={fe[`lines.${i}.unitPrice`]}
-                        hint={listPrice(book, l.productId, l.qtyUnits) ? `Usual price ₱${listPrice(book, l.productId, l.qtyUnits)}: leave empty to use it` : l.productId && customerId ? "No usual price yet: type the agreed price" : undefined}
+                        hint={
+                          listPrice(book, l.productId, l.qtyUnits)
+                            ? choicesExtra(extras[l.productId], l.choices, customerId).gt(0)
+                              ? `Usual price ₱${listPrice(book, l.productId, l.qtyUnits)} + ${fmtMoney(choicesExtra(extras[l.productId], l.choices, customerId))} for the choices: leave empty to use it`
+                              : `Usual price ₱${listPrice(book, l.productId, l.qtyUnits)}: leave empty to use it`
+                            : l.productId && customerId
+                              ? "No usual price yet: type the agreed price"
+                              : undefined
+                        }
                       >
                         <Input id={`u-${l.key}`} inputMode="decimal" value={l.unitPrice} onChange={(e) => update(l.key, { unitPrice: e.target.value })} placeholder={listPrice(book, l.productId, l.qtyUnits) ?? "0.00"} />
                       </Field>
