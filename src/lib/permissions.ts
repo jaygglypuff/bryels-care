@@ -440,6 +440,12 @@ export const PERMISSIONS = [
   "inventory.takeout.export",
   // ADR-144: which customers may buy a product ("Only for these customers") and a choice value
   "sales.product_customer.admin",
+  // ADR-145: new product requests ("Ask for a new product"; docs/permissions-matrix.md §3.8 product_request row)
+  "sales.product_request.view",
+  "sales.product_request.create",
+  "sales.product_request.edit",
+  "sales.product_request.approve",
+  "sales.product_request.void",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -1596,6 +1602,20 @@ const CUSTPROD_GRANTS: Record<string, readonly Permission[]> = {
   sales_cs: ["sales.product_customer.admin"],
 };
 for (const [role, grants] of Object.entries(CUSTPROD_GRANTS)) {
+  if (ROLE_BUNDLES[role]) ROLE_BUNDLES[role].permissions = [...new Set([...ROLE_BUNDLES[role].permissions, ...grants])];
+}
+
+// ADR-145: "Ask for a new product" (docs/permissions-matrix.md §3.8 product_request row). The sales desk takes, offers,
+// says the customer's answer on their behalf and declines (void, with a reason); QA/regulatory signs the checklist
+// (approve); the planner (R&D) sees the requests and marks the sample with `masterdata.formula.edit`, which planners,
+// site managers and the owner already hold. `.view` reaches the VIEW_ALL roles (system_admin, site_manager, qa_qc,
+// auditor); owner_director holds every string.
+const NPR_GRANTS: Record<string, readonly Permission[]> = {
+  sales_cs: ["sales.product_request.view", "sales.product_request.create", "sales.product_request.edit", "sales.product_request.void"],
+  production_planner: ["sales.product_request.view"],
+  qa_qc: ["sales.product_request.approve"],
+};
+for (const [role, grants] of Object.entries(NPR_GRANTS)) {
   if (ROLE_BUNDLES[role]) ROLE_BUNDLES[role].permissions = [...new Set([...ROLE_BUNDLES[role].permissions, ...grants])];
 }
 

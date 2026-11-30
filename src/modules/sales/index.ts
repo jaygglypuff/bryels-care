@@ -35,3 +35,34 @@ export { salesNextActors, packCheckNext, type SalesHandoff } from "./next-approv
 // ADR-144: customer-only products and products with choices
 export * from "./product-customers";
 export * from "./product-choices";
+// ADR-145: "Ask for a new product" (new product requests; the customer side is called by src/modules/portal)
+export {
+  addProductRequestCheck,
+  addProductRequestMessage,
+  attachProductRequestFile,
+  changeProductRequest,
+  createProductRequest,
+  customerAnswer,
+  customerAskForProduct,
+  customerAttachFile,
+  customerFile,
+  customerProductRequestsForStaff,
+  decideProductRequestCheck,
+  getProductRequest,
+  linkProductToRequest,
+  linkRecipeToRequest,
+  listProductRequests,
+  makeProductForRequest,
+  movesFor as productRequestMovesFor,
+  productRequestCandidates,
+  productRequestCustomerOptions,
+  productRequestFile,
+  productRequestVerdicts,
+  CUSTOMER_ACTIONS,
+  type CustomerAction,
+  type PortalRequestActor,
+  type ProductRequestAskInput,
+  type ProductRequestChangeInput,
+  type ProductRequestCreateInput,
+} from "./product-requests";
+export * from "./product-request-rules";

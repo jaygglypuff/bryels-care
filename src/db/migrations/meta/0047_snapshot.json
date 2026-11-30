@@ -1,5 +1,5 @@
 {
-  "id": "2969c192-719f-4eb5-b301-78a3f32de7e1",
+  "id": "d119126c-6cbb-439f-b40d-6ecbe65d5efd",
   "prevId": "06978fb2-1222-4822-a0fe-35176e9f904f",
   "version": "7",
   "dialect": "postgresql",
@@ -3148,13 +3148,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "only_for_listed_customers": {
-          "name": "only_for_listed_customers",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         }
       },
       "indexes": {
@@ -9515,25 +9508,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "choices": {
-          "name": "choices",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "choices_extra_amount": {
-          "name": "choices_extra_amount",
-          "type": "numeric(18, 4)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'0'"
-        },
-        "choices_key": {
-          "name": "choices_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -9556,21 +9530,6 @@
           "isUnique": false,
           "concurrently": false,
           "method": "btree",
-          "with": {}
-        },
-        "sales_order_lines_choices_gin": {
-          "name": "sales_order_lines_choices_gin",
-          "columns": [
-            {
-              "expression": "\"choices\" jsonb_path_ops",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
           "with": {}
         }
       },
@@ -9631,12 +9590,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "sales_order_lines_choices_ck": {
-          "name": "sales_order_lines_choices_ck",
-          "value": "(\"sales_order_lines\".\"choices\" is null) = (\"sales_order_lines\".\"choices_key\" is null) and \"sales_order_lines\".\"choices_extra_amount\" >= 0"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.sales_order_state_transitions": {
@@ -30495,12 +30449,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "sales_order_line_id": {
-          "name": "sales_order_line_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "made_for": {
           "name": "made_for",
           "type": "text",
@@ -30763,21 +30711,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "work_orders_sales_line_idx": {
-          "name": "work_orders_sales_line_idx",
-          "columns": [
-            {
-              "expression": "sales_order_line_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -30891,19 +30824,6 @@
           "tableTo": "sales_orders",
           "columnsFrom": [
             "sales_order_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "work_orders_sales_order_line_id_sales_order_lines_id_fk": {
-          "name": "work_orders_sales_order_line_id_sales_order_lines_id_fk",
-          "tableFrom": "work_orders",
-          "tableTo": "sales_order_lines",
-          "columnsFrom": [
-            "sales_order_line_id"
           ],
           "columnsTo": [
             "id"
@@ -31072,10 +30992,6 @@
         "ck_work_orders_made_for": {
           "name": "ck_work_orders_made_for",
           "value": "\"work_orders\".\"made_for\" is null or (\"work_orders\".\"made_for\" in ('stock','online_shop','samples','other') and \"work_orders\".\"sales_order_id\" is null)"
-        },
-        "ck_work_orders_sales_line": {
-          "name": "ck_work_orders_sales_line",
-          "value": "\"work_orders\".\"sales_order_line_id\" is null or \"work_orders\".\"sales_order_id\" is not null"
         },
         "ck_work_orders_made_for_note": {
           "name": "ck_work_orders_made_for_note",
@@ -59674,8 +59590,8 @@
       },
       "isRLSEnabled": false
     },
-    "public.product_choice_groups": {
-      "name": "product_choice_groups",
+    "public.product_request_checks": {
+      "name": "product_request_checks",
       "schema": "",
       "columns": {
         "id": {
@@ -59690,383 +59606,21 @@
           "primaryKey": false,
           "notNull": true
         },
-        "product_id": {
-          "name": "product_id",
+        "request_id": {
+          "name": "request_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pick_one'"
-        },
-        "required": {
-          "name": "required",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "max_length": {
-          "name": "max_length",
+        "line_no": {
+          "name": "line_no",
           "type": "integer",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
-        "sort_order": {
-          "name": "sort_order",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "status": {
-          "name": "status",
+        "code": {
+          "name": "code",
           "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'active'"
-        },
-        "retired_at": {
-          "name": "retired_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "retired_by": {
-          "name": "retired_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "product_choice_groups_product_idx": {
-          "name": "product_choice_groups_product_idx",
-          "columns": [
-            {
-              "expression": "product_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "product_choice_groups_active_name_uq": {
-          "name": "product_choice_groups_active_name_uq",
-          "columns": [
-            {
-              "expression": "product_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "lower(\"name\")",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"product_choice_groups\".\"status\" = 'active'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "product_choice_groups_organization_id_organizations_id_fk": {
-          "name": "product_choice_groups_organization_id_organizations_id_fk",
-          "tableFrom": "product_choice_groups",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "product_choice_groups_product_id_products_id_fk": {
-          "name": "product_choice_groups_product_id_products_id_fk",
-          "tableFrom": "product_choice_groups",
-          "tableTo": "products",
-          "columnsFrom": [
-            "product_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "product_choice_groups_retired_by_users_id_fk": {
-          "name": "product_choice_groups_retired_by_users_id_fk",
-          "tableFrom": "product_choice_groups",
-          "tableTo": "users",
-          "columnsFrom": [
-            "retired_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "product_choice_groups_created_by_users_id_fk": {
-          "name": "product_choice_groups_created_by_users_id_fk",
-          "tableFrom": "product_choice_groups",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "product_choice_groups_updated_by_users_id_fk": {
-          "name": "product_choice_groups_updated_by_users_id_fk",
-          "tableFrom": "product_choice_groups",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "product_choice_groups_kind_ck": {
-          "name": "product_choice_groups_kind_ck",
-          "value": "\"product_choice_groups\".\"kind\" in ('pick_one','text')"
-        },
-        "product_choice_groups_status_ck": {
-          "name": "product_choice_groups_status_ck",
-          "value": "\"product_choice_groups\".\"status\" in ('active','retired')"
-        },
-        "product_choice_groups_text_ck": {
-          "name": "product_choice_groups_text_ck",
-          "value": "(\"product_choice_groups\".\"kind\" = 'text') = (\"product_choice_groups\".\"max_length\" is not null) and (\"product_choice_groups\".\"max_length\" is null or \"product_choice_groups\".\"max_length\" between 1 and 200)"
-        },
-        "product_choice_groups_name_ck": {
-          "name": "product_choice_groups_name_ck",
-          "value": "length(trim(\"product_choice_groups\".\"name\")) between 1 and 60"
-        },
-        "product_choice_groups_retired_ck": {
-          "name": "product_choice_groups_retired_ck",
-          "value": "(\"product_choice_groups\".\"status\" = 'retired') = (\"product_choice_groups\".\"retired_at\" is not null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.product_choice_value_customers": {
-      "name": "product_choice_value_customers",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "value_id": {
-          "name": "value_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "customer_id": {
-          "name": "customer_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "product_choice_value_customers_uq": {
-          "name": "product_choice_value_customers_uq",
-          "columns": [
-            {
-              "expression": "value_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "customer_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "product_choice_value_customers_customer_idx": {
-          "name": "product_choice_value_customers_customer_idx",
-          "columns": [
-            {
-              "expression": "customer_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "product_choice_value_customers_organization_id_organizations_id_fk": {
-          "name": "product_choice_value_customers_organization_id_organizations_id_fk",
-          "tableFrom": "product_choice_value_customers",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "product_choice_value_customers_value_id_product_choice_values_id_fk": {
-          "name": "product_choice_value_customers_value_id_product_choice_values_id_fk",
-          "tableFrom": "product_choice_value_customers",
-          "tableTo": "product_choice_values",
-          "columnsFrom": [
-            "value_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "product_choice_value_customers_customer_id_customers_id_fk": {
-          "name": "product_choice_value_customers_customer_id_customers_id_fk",
-          "tableFrom": "product_choice_value_customers",
-          "tableTo": "customers",
-          "columnsFrom": [
-            "customer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "product_choice_value_customers_created_by_users_id_fk": {
-          "name": "product_choice_value_customers_created_by_users_id_fk",
-          "tableFrom": "product_choice_value_customers",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.product_choice_values": {
-      "name": "product_choice_values",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "group_id": {
-          "name": "group_id",
-          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
@@ -60076,43 +59630,768 @@
           "primaryKey": false,
           "notNull": true
         },
-        "extra_amount": {
-          "name": "extra_amount",
-          "type": "numeric(18, 4)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'0'"
-        },
-        "only_for_listed_customers": {
-          "name": "only_for_listed_customers",
+        "required": {
+          "name": "required",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
-          "default": false
-        },
-        "sort_order": {
-          "name": "sort_order",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
+          "default": true
         },
         "status": {
           "name": "status",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'active'"
+          "default": "'open'"
         },
-        "retired_at": {
-          "name": "retired_at",
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_by": {
+          "name": "decided_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_at": {
+          "name": "decided_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
-        "retired_by": {
-          "name": "retired_by",
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "product_request_checks_line_uq": {
+          "name": "product_request_checks_line_uq",
+          "columns": [
+            {
+              "expression": "request_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "line_no",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "product_request_checks_code_uq": {
+          "name": "product_request_checks_code_uq",
+          "columns": [
+            {
+              "expression": "request_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "product_request_checks_organization_id_organizations_id_fk": {
+          "name": "product_request_checks_organization_id_organizations_id_fk",
+          "tableFrom": "product_request_checks",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "product_request_checks_request_id_product_requests_id_fk": {
+          "name": "product_request_checks_request_id_product_requests_id_fk",
+          "tableFrom": "product_request_checks",
+          "tableTo": "product_requests",
+          "columnsFrom": [
+            "request_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "product_request_checks_decided_by_users_id_fk": {
+          "name": "product_request_checks_decided_by_users_id_fk",
+          "tableFrom": "product_request_checks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "decided_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "product_request_checks_status_ck": {
+          "name": "product_request_checks_status_ck",
+          "value": "\"product_request_checks\".\"status\" in ('open','done','not_needed')"
+        },
+        "product_request_checks_decided_ck": {
+          "name": "product_request_checks_decided_ck",
+          "value": "(\"product_request_checks\".\"status\" = 'open') = (\"product_request_checks\".\"decided_by\" is null) and (\"product_request_checks\".\"decided_by\" is null) = (\"product_request_checks\".\"decided_at\" is null)"
+        },
+        "product_request_checks_not_needed_ck": {
+          "name": "product_request_checks_not_needed_ck",
+          "value": "\"product_request_checks\".\"status\" <> 'not_needed' or length(btrim(coalesce(\"product_request_checks\".\"note\", ''))) >= 5"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.product_request_files": {
+      "name": "product_request_files",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
           "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_id": {
+          "name": "request_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_attachment_id": {
+          "name": "file_attachment_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_kind": {
+          "name": "file_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "uploaded_by_user_id": {
+          "name": "uploaded_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "uploaded_by_portal_user_id": {
+          "name": "uploaded_by_portal_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "visible_to_customer": {
+          "name": "visible_to_customer",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "product_request_files_attachment_uq": {
+          "name": "product_request_files_attachment_uq",
+          "columns": [
+            {
+              "expression": "file_attachment_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "product_request_files_request_idx": {
+          "name": "product_request_files_request_idx",
+          "columns": [
+            {
+              "expression": "request_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "product_request_files_organization_id_organizations_id_fk": {
+          "name": "product_request_files_organization_id_organizations_id_fk",
+          "tableFrom": "product_request_files",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "product_request_files_request_id_product_requests_id_fk": {
+          "name": "product_request_files_request_id_product_requests_id_fk",
+          "tableFrom": "product_request_files",
+          "tableTo": "product_requests",
+          "columnsFrom": [
+            "request_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "product_request_files_file_attachment_id_file_attachments_id_fk": {
+          "name": "product_request_files_file_attachment_id_file_attachments_id_fk",
+          "tableFrom": "product_request_files",
+          "tableTo": "file_attachments",
+          "columnsFrom": [
+            "file_attachment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "product_request_files_uploaded_by_user_id_users_id_fk": {
+          "name": "product_request_files_uploaded_by_user_id_users_id_fk",
+          "tableFrom": "product_request_files",
+          "tableTo": "users",
+          "columnsFrom": [
+            "uploaded_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "product_request_files_uploaded_by_portal_user_id_portal_users_id_fk": {
+          "name": "product_request_files_uploaded_by_portal_user_id_portal_users_id_fk",
+          "tableFrom": "product_request_files",
+          "tableTo": "portal_users",
+          "columnsFrom": [
+            "uploaded_by_portal_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "product_request_files_kind_ck": {
+          "name": "product_request_files_kind_ck",
+          "value": "\"product_request_files\".\"file_kind\" in ('reference_photo','label_artwork','other')"
+        },
+        "product_request_files_who_ck": {
+          "name": "product_request_files_who_ck",
+          "value": "(\"product_request_files\".\"uploaded_by_user_id\" is null) <> (\"product_request_files\".\"uploaded_by_portal_user_id\" is null)"
+        },
+        "product_request_files_portal_visible_ck": {
+          "name": "product_request_files_portal_visible_ck",
+          "value": "\"product_request_files\".\"uploaded_by_portal_user_id\" is null or \"product_request_files\".\"visible_to_customer\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.product_request_messages": {
+      "name": "product_request_messages",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_id": {
+          "name": "request_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "author_user_id": {
+          "name": "author_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "author_portal_user_id": {
+          "name": "author_portal_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "visible_to_customer": {
+          "name": "visible_to_customer",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "product_request_messages_request_idx": {
+          "name": "product_request_messages_request_idx",
+          "columns": [
+            {
+              "expression": "request_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "product_request_messages_organization_id_organizations_id_fk": {
+          "name": "product_request_messages_organization_id_organizations_id_fk",
+          "tableFrom": "product_request_messages",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "product_request_messages_request_id_product_requests_id_fk": {
+          "name": "product_request_messages_request_id_product_requests_id_fk",
+          "tableFrom": "product_request_messages",
+          "tableTo": "product_requests",
+          "columnsFrom": [
+            "request_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "product_request_messages_author_user_id_users_id_fk": {
+          "name": "product_request_messages_author_user_id_users_id_fk",
+          "tableFrom": "product_request_messages",
+          "tableTo": "users",
+          "columnsFrom": [
+            "author_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "product_request_messages_author_portal_user_id_portal_users_id_fk": {
+          "name": "product_request_messages_author_portal_user_id_portal_users_id_fk",
+          "tableFrom": "product_request_messages",
+          "tableTo": "portal_users",
+          "columnsFrom": [
+            "author_portal_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "product_request_messages_author_ck": {
+          "name": "product_request_messages_author_ck",
+          "value": "(\"product_request_messages\".\"author_user_id\" is null) <> (\"product_request_messages\".\"author_portal_user_id\" is null)"
+        },
+        "product_request_messages_portal_visible_ck": {
+          "name": "product_request_messages_portal_visible_ck",
+          "value": "\"product_request_messages\".\"author_portal_user_id\" is null or \"product_request_messages\".\"visible_to_customer\""
+        },
+        "product_request_messages_body_ck": {
+          "name": "product_request_messages_body_ck",
+          "value": "length(btrim(\"product_request_messages\".\"body\")) between 1 and 2000"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.product_request_transitions": {
+      "name": "product_request_transitions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_id": {
+          "name": "request_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_status": {
+          "name": "from_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "to_status": {
+          "name": "to_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_user_id": {
+          "name": "actor_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_portal_user_id": {
+          "name": "actor_portal_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "on_behalf_of_customer": {
+          "name": "on_behalf_of_customer",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "product_request_transitions_request_idx": {
+          "name": "product_request_transitions_request_idx",
+          "columns": [
+            {
+              "expression": "request_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "product_request_transitions_organization_id_organizations_id_fk": {
+          "name": "product_request_transitions_organization_id_organizations_id_fk",
+          "tableFrom": "product_request_transitions",
+          "tableTo": "organizations",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "product_request_transitions_request_id_product_requests_id_fk": {
+          "name": "product_request_transitions_request_id_product_requests_id_fk",
+          "tableFrom": "product_request_transitions",
+          "tableTo": "product_requests",
+          "columnsFrom": [
+            "request_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "product_request_transitions_actor_user_id_users_id_fk": {
+          "name": "product_request_transitions_actor_user_id_users_id_fk",
+          "tableFrom": "product_request_transitions",
+          "tableTo": "users",
+          "columnsFrom": [
+            "actor_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "product_request_transitions_actor_portal_user_id_portal_users_id_fk": {
+          "name": "product_request_transitions_actor_portal_user_id_portal_users_id_fk",
+          "tableFrom": "product_request_transitions",
+          "tableTo": "portal_users",
+          "columnsFrom": [
+            "actor_portal_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "product_request_transitions_actor_ck": {
+          "name": "product_request_transitions_actor_ck",
+          "value": "(\"product_request_transitions\".\"actor_user_id\" is null) <> (\"product_request_transitions\".\"actor_portal_user_id\" is null)"
+        },
+        "product_request_transitions_to_ck": {
+          "name": "product_request_transitions_to_ck",
+          "value": "\"product_request_transitions\".\"to_status\" in ('new','being_looked_at','price_offer_sent','sample_being_made','sample_sent','sample_ok','product_made_ready','done','declined','withdrawn')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.product_requests": {
+      "name": "product_requests",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organization_id": {
+          "name": "organization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "site_id": {
+          "name": "site_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "request_number": {
+          "name": "request_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "customer_id": {
+          "name": "customer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "portal_tenant_id": {
+          "name": "portal_tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'new'"
+        },
+        "product_kind": {
+          "name": "product_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind_other": {
+          "name": "kind_other",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size_packaging": {
+          "name": "size_packaging",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "wishes": {
+          "name": "wishes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "qty_pieces": {
+          "name": "qty_pieces",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "wanted_by": {
+          "name": "wanted_by",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "target_unit_price": {
+          "name": "target_unit_price",
+          "type": "numeric(18, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "currency": {
+          "name": "currency",
+          "type": "char(3)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'PHP'"
+        },
+        "origin": {
+          "name": "origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requested_by_portal_user_id": {
+          "name": "requested_by_portal_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contact_name": {
+          "name": "contact_name",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -60120,13 +60399,93 @@
           "name": "created_by",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
-        "updated_by": {
-          "name": "updated_by",
+        "assigned_to": {
+          "name": "assigned_to",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "offer_unit_price": {
+          "name": "offer_unit_price",
+          "type": "numeric(18, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "offer_moq": {
+          "name": "offer_moq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "offer_lead_time_days": {
+          "name": "offer_lead_time_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "offer_note": {
+          "name": "offer_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "offer_quote_id": {
+          "name": "offer_quote_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "offered_by": {
+          "name": "offered_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "offered_at": {
+          "name": "offered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sample_round": {
+          "name": "sample_round",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "product_id": {
+          "name": "product_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "formula_id": {
+          "name": "formula_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_reason": {
+          "name": "closed_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status_changed_at": {
+          "name": "status_changed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         },
         "created_at": {
           "name": "created_at",
@@ -60144,11 +60503,59 @@
         }
       },
       "indexes": {
-        "product_choice_values_group_idx": {
-          "name": "product_choice_values_group_idx",
+        "product_requests_org_number_uq": {
+          "name": "product_requests_org_number_uq",
           "columns": [
             {
-              "expression": "group_id",
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "request_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "product_requests_org_idem_uq": {
+          "name": "product_requests_org_idem_uq",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "idempotency_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "product_requests_site_status_idx": {
+          "name": "product_requests_site_status_idx",
+          "columns": [
+            {
+              "expression": "site_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -60159,33 +60566,62 @@
           "method": "btree",
           "with": {}
         },
-        "product_choice_values_active_label_uq": {
-          "name": "product_choice_values_active_label_uq",
+        "product_requests_customer_idx": {
+          "name": "product_requests_customer_idx",
           "columns": [
             {
-              "expression": "group_id",
+              "expression": "customer_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "lower(\"label\")",
+              "expression": "created_at",
+              "isExpression": false,
               "asc": true,
-              "isExpression": true,
               "nulls": "last"
             }
           ],
-          "isUnique": true,
-          "where": "\"product_choice_values\".\"status\" = 'active'",
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "product_requests_portal_user_idx": {
+          "name": "product_requests_portal_user_idx",
+          "columns": [
+            {
+              "expression": "requested_by_portal_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "product_requests_product_idx": {
+          "name": "product_requests_product_idx",
+          "columns": [
+            {
+              "expression": "product_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
         }
       },
       "foreignKeys": {
-        "product_choice_values_organization_id_organizations_id_fk": {
-          "name": "product_choice_values_organization_id_organizations_id_fk",
-          "tableFrom": "product_choice_values",
+        "product_requests_organization_id_organizations_id_fk": {
+          "name": "product_requests_organization_id_organizations_id_fk",
+          "tableFrom": "product_requests",
           "tableTo": "organizations",
           "columnsFrom": [
             "organization_id"
@@ -60196,12 +60632,12 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "product_choice_values_group_id_product_choice_groups_id_fk": {
-          "name": "product_choice_values_group_id_product_choice_groups_id_fk",
-          "tableFrom": "product_choice_values",
-          "tableTo": "product_choice_groups",
+        "product_requests_site_id_sites_id_fk": {
+          "name": "product_requests_site_id_sites_id_fk",
+          "tableFrom": "product_requests",
+          "tableTo": "sites",
           "columnsFrom": [
-            "group_id"
+            "site_id"
           ],
           "columnsTo": [
             "id"
@@ -60209,12 +60645,12 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "product_choice_values_retired_by_users_id_fk": {
-          "name": "product_choice_values_retired_by_users_id_fk",
-          "tableFrom": "product_choice_values",
-          "tableTo": "users",
+        "product_requests_customer_id_customers_id_fk": {
+          "name": "product_requests_customer_id_customers_id_fk",
+          "tableFrom": "product_requests",
+          "tableTo": "customers",
           "columnsFrom": [
-            "retired_by"
+            "customer_id"
           ],
           "columnsTo": [
             "id"
@@ -60222,9 +60658,35 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "product_choice_values_created_by_users_id_fk": {
-          "name": "product_choice_values_created_by_users_id_fk",
-          "tableFrom": "product_choice_values",
+        "product_requests_portal_tenant_id_customer_portal_tenants_id_fk": {
+          "name": "product_requests_portal_tenant_id_customer_portal_tenants_id_fk",
+          "tableFrom": "product_requests",
+          "tableTo": "customer_portal_tenants",
+          "columnsFrom": [
+            "portal_tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "product_requests_requested_by_portal_user_id_portal_users_id_fk": {
+          "name": "product_requests_requested_by_portal_user_id_portal_users_id_fk",
+          "tableFrom": "product_requests",
+          "tableTo": "portal_users",
+          "columnsFrom": [
+            "requested_by_portal_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "product_requests_created_by_users_id_fk": {
+          "name": "product_requests_created_by_users_id_fk",
+          "tableFrom": "product_requests",
           "tableTo": "users",
           "columnsFrom": [
             "created_by"
@@ -60235,12 +60697,64 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "product_choice_values_updated_by_users_id_fk": {
-          "name": "product_choice_values_updated_by_users_id_fk",
-          "tableFrom": "product_choice_values",
+        "product_requests_assigned_to_users_id_fk": {
+          "name": "product_requests_assigned_to_users_id_fk",
+          "tableFrom": "product_requests",
           "tableTo": "users",
           "columnsFrom": [
-            "updated_by"
+            "assigned_to"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "product_requests_offer_quote_id_quotes_id_fk": {
+          "name": "product_requests_offer_quote_id_quotes_id_fk",
+          "tableFrom": "product_requests",
+          "tableTo": "quotes",
+          "columnsFrom": [
+            "offer_quote_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "product_requests_offered_by_users_id_fk": {
+          "name": "product_requests_offered_by_users_id_fk",
+          "tableFrom": "product_requests",
+          "tableTo": "users",
+          "columnsFrom": [
+            "offered_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "product_requests_product_id_products_id_fk": {
+          "name": "product_requests_product_id_products_id_fk",
+          "tableFrom": "product_requests",
+          "tableTo": "products",
+          "columnsFrom": [
+            "product_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "product_requests_formula_id_formulas_id_fk": {
+          "name": "product_requests_formula_id_formulas_id_fk",
+          "tableFrom": "product_requests",
+          "tableTo": "formulas",
+          "columnsFrom": [
+            "formula_id"
           ],
           "columnsTo": [
             "id"
@@ -60253,163 +60767,47 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "product_choice_values_amount_ck": {
-          "name": "product_choice_values_amount_ck",
-          "value": "\"product_choice_values\".\"extra_amount\" >= 0"
+        "product_requests_status_ck": {
+          "name": "product_requests_status_ck",
+          "value": "\"product_requests\".\"status\" in ('new','being_looked_at','price_offer_sent','sample_being_made','sample_sent','sample_ok','product_made_ready','done','declined','withdrawn')"
         },
-        "product_choice_values_status_ck": {
-          "name": "product_choice_values_status_ck",
-          "value": "\"product_choice_values\".\"status\" in ('active','retired')"
+        "product_requests_kind_ck": {
+          "name": "product_requests_kind_ck",
+          "value": "\"product_requests\".\"product_kind\" in ('soap','lotion','cream','other') and ((\"product_requests\".\"product_kind\" = 'other') = (\"product_requests\".\"kind_other\" is not null))"
         },
-        "product_choice_values_label_ck": {
-          "name": "product_choice_values_label_ck",
-          "value": "length(trim(\"product_choice_values\".\"label\")) between 1 and 60"
+        "product_requests_origin_ck": {
+          "name": "product_requests_origin_ck",
+          "value": "\"product_requests\".\"origin\" in ('portal','staff')"
         },
-        "product_choice_values_retired_ck": {
-          "name": "product_choice_values_retired_ck",
-          "value": "(\"product_choice_values\".\"status\" = 'retired') = (\"product_choice_values\".\"retired_at\" is not null)"
+        "product_requests_who_ck": {
+          "name": "product_requests_who_ck",
+          "value": "(\"product_requests\".\"origin\" = 'portal' and \"product_requests\".\"requested_by_portal_user_id\" is not null and \"product_requests\".\"portal_tenant_id\" is not null and \"product_requests\".\"created_by\" is null and \"product_requests\".\"channel\" is null)\n       or (\"product_requests\".\"origin\" = 'staff' and \"product_requests\".\"created_by\" is not null and \"product_requests\".\"requested_by_portal_user_id\" is null and \"product_requests\".\"channel\" in ('phone','email','visit','message','other'))"
+        },
+        "product_requests_qty_ck": {
+          "name": "product_requests_qty_ck",
+          "value": "\"product_requests\".\"qty_pieces\" > 0 and \"product_requests\".\"sample_round\" >= 0"
+        },
+        "product_requests_target_ck": {
+          "name": "product_requests_target_ck",
+          "value": "\"product_requests\".\"target_unit_price\" is null or \"product_requests\".\"target_unit_price\" > 0"
+        },
+        "product_requests_text_ck": {
+          "name": "product_requests_text_ck",
+          "value": "length(btrim(\"product_requests\".\"title\")) between 2 and 120 and length(btrim(\"product_requests\".\"description\")) between 5 and 2000"
+        },
+        "product_requests_offer_ck": {
+          "name": "product_requests_offer_ck",
+          "value": "(\"product_requests\".\"offer_unit_price\" is null or (\"product_requests\".\"offer_unit_price\" > 0 and \"product_requests\".\"offer_moq\" >= 1 and \"product_requests\".\"offer_lead_time_days\" >= 0 and \"product_requests\".\"offered_by\" is not null and \"product_requests\".\"offered_at\" is not null))\n       and (\"product_requests\".\"status\" not in ('price_offer_sent','sample_being_made','sample_sent','sample_ok','product_made_ready','done') or \"product_requests\".\"offer_unit_price\" is not null)"
+        },
+        "product_requests_product_ck": {
+          "name": "product_requests_product_ck",
+          "value": "\"product_requests\".\"status\" not in ('product_made_ready', 'done') or \"product_requests\".\"product_id\" is not null"
+        },
+        "product_requests_closed_ck": {
+          "name": "product_requests_closed_ck",
+          "value": "\"product_requests\".\"status\" <> 'declined' or length(btrim(coalesce(\"product_requests\".\"closed_reason\", ''))) >= 5"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.product_customers": {
-      "name": "product_customers",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "product_id": {
-          "name": "product_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "customer_id": {
-          "name": "customer_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "product_customers_uq": {
-          "name": "product_customers_uq",
-          "columns": [
-            {
-              "expression": "product_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "customer_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "product_customers_customer_idx": {
-          "name": "product_customers_customer_idx",
-          "columns": [
-            {
-              "expression": "customer_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "product_customers_organization_id_organizations_id_fk": {
-          "name": "product_customers_organization_id_organizations_id_fk",
-          "tableFrom": "product_customers",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "product_customers_product_id_products_id_fk": {
-          "name": "product_customers_product_id_products_id_fk",
-          "tableFrom": "product_customers",
-          "tableTo": "products",
-          "columnsFrom": [
-            "product_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "product_customers_customer_id_customers_id_fk": {
-          "name": "product_customers_customer_id_customers_id_fk",
-          "tableFrom": "product_customers",
-          "tableTo": "customers",
-          "columnsFrom": [
-            "customer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "product_customers_created_by_users_id_fk": {
-          "name": "product_customers_created_by_users_id_fk",
-          "tableFrom": "product_customers",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

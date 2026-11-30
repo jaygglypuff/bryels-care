@@ -376,6 +376,37 @@ describe("ADR-139: both demo customers can sign in to the customer portal", () =
   });
 });
 
+describe("ADR-145: two new product requests at different steps", () => {
+  it("Isla Spa's lavender bar waits for a sample (Cora's Needs me), Luntian's hand cream is new (Mara's); the customers see their own", { timeout: 60_000 }, async () => {
+    const { registerAppHooks } = await import("@/modules/wiring");
+    registerAppHooks();
+    const { productRequests } = await import("@/db/schema");
+    const { refreshActionItems, listMyApprovals } = await import("@/modules/action-centre");
+    const { buildContextForUser } = await import("@/lib/auth/context");
+    const { signInPortal, buildPortalContext, listPortalProductRequests, getPortalProductRequest } = await import("@/modules/portal");
+    const O = (await demoOrg()).id;
+    const rows = await db.select({ n: productRequests.requestNumber, status: productRequests.status, title: productRequests.title, customer: customers.name }).from(productRequests).innerJoin(customers, eq(customers.id, productRequests.customerId)).where(eq(productRequests.organizationId, O)).orderBy(asc(productRequests.requestNumber));
+    expect(rows.map((r) => [r.customer, r.title, r.status])).toEqual([
+      ["Isla Spa Supplies", "Lavender bath bar", "sample_being_made"],
+      ["Luntian Wellness Stores", "Calamansi hand cream", "new"],
+    ]);
+    await refreshActionItems(O);
+    const userId = async (email: string) => (await db.select().from(users).where(and(eq(users.organizationId, O), eq(users.email, email))))[0].id;
+    const mara = (await buildContextForUser(await userId("sales@bryels-care.test")))!;
+    const cora = (await buildContextForUser(await userId("planner.nfd@bryels-care.test")))!;
+    expect((await listMyApprovals(mara)).filter((a) => a.kind === "approval.product_request").map((a) => a.displayTitle)).toEqual(["Luntian Wellness Stores asks for a new product: Calamansi hand cream"]);
+    expect((await listMyApprovals(cora)).filter((a) => a.kind === "approval.product_sample").length).toBe(1);
+    const r = await signInPortal({ email: "portal.islaspa@bryels-care.test", password: "demo1234", ip: "10.145.0.1" });
+    const marco = (await buildPortalContext(r.kind === "ok" ? r.token : null))!;
+    const mine = await listPortalProductRequests(marco);
+    expect(mine.map((x) => x.title)).toEqual(["Lavender bath bar"]);
+    const v = await getPortalProductRequest(marco, mine[0].id);
+    expect(v.statusLabel).toBe("We are making a sample");
+    expect(v.offer?.unitPrice).toBe("41.5000");
+    expect(v.messages.map((m) => m.from)).toEqual(["Bryel's Care", "You", "You"]);
+  });
+});
+
 describe("start-up: version change wipes and reloads once", () => {
   it("auto does nothing when the version is current", { timeout: 120_000 }, async () => {
     const before = (await demoOrg()).id;

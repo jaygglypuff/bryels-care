@@ -26,8 +26,9 @@ const rel = (p: string) => p.slice(ROOT.length);
 const RECORD_PAGES = ["/[orderId]/page.tsx", "/customers/[id]/page.tsx", "/picking/[pickId]/page.tsx", "/packing/[shipmentId]/page.tsx", "/price-lists/[id]/page.tsx", "/quotations/[id]/page.tsx", "/returns/[returnId]/page.tsx", "/shipments/[shipmentId]/page.tsx"];
 
 describe("grade-5 sales screens", () => {
-  it("covers the 25 screens listed in PAGE_REVIEW.md", () => {
-    expect(pages.length).toBe(25);
+  // ADR-145 adds three: New product requests, New product request, and the request record page.
+  it("covers the 25 screens listed in PAGE_REVIEW.md and the 3 new product request screens", () => {
+    expect(pages.length).toBe(28);
   });
 
   it.each(pages.map((p) => [rel(p)]))("%s says what the screen is for (PageIntro, shown in the Help panel as About this screen, ADR-136)", (r) => {

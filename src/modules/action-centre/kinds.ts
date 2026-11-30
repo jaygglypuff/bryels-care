@@ -61,6 +61,10 @@ export const ACTION_KINDS: readonly ActionKind[] = [
   { kind: "approval.formula_revision", tab: "approvals", label: "Recipe to approve", severity: "info", permission: "masterdata.formula.approve", actionLabel: "Open the recipe" },
   { kind: "approval.routing_revision", tab: "approvals", label: "Recipe steps to approve", severity: "info", permission: "masterdata.routing.approve", actionLabel: "Open the steps" },
   { kind: "approval.work_instruction_revision", tab: "approvals", label: "How-to sheet to approve", severity: "info", permission: "masterdata.work_instruction.approve", actionLabel: "Open the how-to sheet" },
+  // ADR-145: new product requests. Sales: a new request to take, or a sample the customer said OK to (make the product
+  // ready); production / R&D: a sample to make. Opened on the request page (no tap-to-decide).
+  { kind: "approval.product_request", tab: "approvals", label: "New product request to look at", severity: "info", permission: "sales.product_request.edit", actionLabel: "Open the request" },
+  { kind: "approval.product_sample", tab: "approvals", label: "Sample to make", severity: "info", permission: "masterdata.formula.edit", actionLabel: "Open the request" },
   // Exceptions
   { kind: "late_work_order", tab: "exceptions", label: "Late production order", severity: "warning", permission: "production.work_order.view", actionLabel: "Open the production order" },
   { kind: "low_stock", tab: "exceptions", label: "Product running low", severity: "warning", permission: "inventory.balance.view", actionLabel: "See the stock" },

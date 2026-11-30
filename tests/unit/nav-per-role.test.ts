@@ -87,7 +87,9 @@ describe("office roles (C report)", () => {
 
   it("QA: Home, Check, Problems, Trace; no sales and no money menus", () => {
     expect(areas("qa_qc")).toEqual(["Home", "Check", "Problems", "Trace"]);
-    expect(hrefsOf("qa_qc").some((h) => h.startsWith("/sales") || h.startsWith("/finance"))).toBe(false);
+    // ADR-145: the one sales screen QA opens is New product requests (QA signs the regulatory/QA checklist there).
+    expect(hrefsOf("qa_qc").some((h) => (h.startsWith("/sales") && h !== "/sales/product-requests") || h.startsWith("/finance"))).toBe(false);
+    expect(hrefsOf("qa_qc")).toContain("/sales/product-requests");
   });
 });
 

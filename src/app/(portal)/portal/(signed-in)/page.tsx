@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { fmtDate } from "@/lib/qty";
-import { PORTAL_ROLE_BUNDLES, listPortalDocuments, listPortalOrders, requirePortalContext } from "@/modules/portal";
+import { PORTAL_ROLE_BUNDLES, listPortalDocuments, listPortalOrders, listPortalProductRequests, requirePortalContext } from "@/modules/portal";
 import { EmptyState, LinkButton, PageHeader } from "@/ui/core";
 import { Callout, KpiTile, Panel, PanelLink, PanelRow } from "@/ui/kit";
 import { PortalStatus, money } from "./portal-ui";
@@ -26,6 +26,9 @@ export default async function PortalHome() {
   const review = orders.filter((o) => REVIEW.has(o.status));
   const last = orders.find((o) => o.lineCount > 0);
   const role = PORTAL_ROLE_BUNDLES[ctx.portalRole];
+  // ADR-145: open new product requests (and whether one waits for the customer's answer).
+  const requests = ctx.can("portal.product_request.view") ? await listPortalProductRequests(ctx, { limit: 50 }) : [];
+  const openRequests = requests.filter((r) => !["done", "declined", "withdrawn"].includes(r.status));
   return (
     <>
       <PageHeader
@@ -65,6 +68,18 @@ export default async function PortalHome() {
           />
         </div>
       </div>
+      {ctx.can("portal.product_request.view") && (
+        <Callout
+          tone={requests.some((r) => r.status === "price_offer_sent" || r.status === "sample_sent") ? "warn" : "info"}
+          label="New product"
+          testId="home-npr"
+          action={<LinkButton href={ctx.can("portal.product_request.create") && openRequests.length === 0 ? "/portal/new-product/ask" : "/portal/new-product"} variant="secondary" size="sm">{ctx.can("portal.product_request.create") && openRequests.length === 0 ? "Ask for a new product" : "See the requests"}</LinkButton>}
+        >
+          {openRequests.length === 0
+            ? "Need a soap, lotion or cream we do not make for you yet? Ask for a new product."
+            : `${openRequests.length} new product request${openRequests.length === 1 ? "" : "s"} open${requests.some((r) => r.status === "price_offer_sent" || r.status === "sample_sent") ? ": one waits for your answer" : ""}.`}
+        </Callout>
+      )}
       {canOrder && orders.length < 3 && (
         <Panel title="How ordering works" className="mb-4" testId="how-it-works" flush>
           <ol className="grid gap-3 px-4 py-3 text-[14px] sm:grid-cols-3">

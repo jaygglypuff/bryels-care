@@ -37,7 +37,7 @@ import {
   srApprovalCandidates,
   supplierMaterialsKind,
 } from "@/modules/procurement";
-import { customerRequirementApprovalVerdicts, priceListApprovalVerdicts, quoteApprovalVerdicts, salesOrderApprovalVerdicts } from "@/modules/sales";
+import { customerRequirementApprovalVerdicts, priceListApprovalVerdicts, productRequestCandidates, productRequestVerdicts, quoteApprovalVerdicts, salesOrderApprovalVerdicts } from "@/modules/sales";
 import { listCustomerReturns, registerCustomer360Section, registerCustomerReceivablesSource, registerSalesTaxRateResolver, registerShipmentInvoicingHooks, registerShipmentReversalGuard, RETURN_STATUS_LABEL, type CustomerReturnStatus } from "@/modules/sales";
 import { creditNoteApprovalVerdicts, creditNotesToApprove, expenseClaimApprovalVerdicts, invoiceApprovalVerdicts, paymentApprovalVerdicts, paymentsToApprove } from "@/modules/finance";
 import { cancelDispatchDraftOnReversal, customerReceivables, draftInvoiceAtDispatch, disputedBills, expenseClaimsToApprove, invoiceBlockingShipmentReversal, invoicesToApprove, overdueInvoices, registerPurchaseOrderMatchSource, salesTaxRateFor } from "@/modules/finance";
@@ -204,6 +204,11 @@ export function registerAppHooks() {
   // ADR-104 §3: a decided QA result corrected; a second QA person approves on Check quality.
   registerActionItemSource({ kind: "approval.result_correction", detect: (org) => resultCorrectionCandidates(org) });
   registerApprovalGate("approval.result_correction", resultCorrectionApprovalVerdicts);
+  // ADR-145: new product requests in "Needs me" (sales: new and sample OK; production: samples to make).
+  for (const kind of ["approval.product_request", "approval.product_sample"] as const) {
+    registerActionItemSource({ kind, detect: async (org) => (await productRequestCandidates(org)).filter((c) => c.kind === kind) });
+    registerApprovalGate(kind, productRequestVerdicts(kind));
+  }
   // ADR-117: recipe, steps and how-to sheet versions in "To approve"; the owner approves them alone while the setting is on.
   for (const kind of ["approval.formula_revision", "approval.routing_revision", "approval.work_instruction_revision"] as RevisionApprovalKind[]) {
     registerActionItemSource({ kind, detect: (org) => revisionApprovalCandidates(org, kind) });

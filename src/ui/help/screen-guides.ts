@@ -27,6 +27,8 @@ export const SCREEN_GUIDES: readonly (readonly [RegExp, string])[] = [
   [/^\/quality\/complaints/, "quality.complaint"],
   [/^\/quality(\/batches|\/lots)?(\/|$)/, "quality.release"],
   [/^\/sales\/returns/, "sales.return"],
+  // ADR-145: new product requests
+  [/^\/sales\/product-requests/, "sales.product_request"],
   [/^\/sales\/(picking|packing|dispatch|shipments)/, "sales.fulfilment"],
   [/^\/sales/, "sales.order"],
   // ADR-131: buying (what to buy → delivery problems) and money (invoices, payments, bills, month end)

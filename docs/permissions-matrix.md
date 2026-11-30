@@ -339,6 +339,9 @@ description, sensitivity and phase are listed on one row.
 | `sales.portal_user.admin` | Invite/suspend customer portal users for a customer tenant | R | P8 |
 | `sales.portal_catalog.admin` | Define the approved product catalogue per customer tenant | S | P8 |
 | `sales.product_customer.admin` | ADR-144: make a product (or a choice option) "Only for these customers", add and remove its customers, sell it to every customer again (with a reason) | S | P8 |
+| `sales.product_request.{view,create,edit}` | ADR-145 new product requests: see, enter for a customer, take / offer / say the customer's answer on their behalf / message the customer / make ready / done | N | P8 |
+| `sales.product_request.approve` | ADR-145: sign the QA/regulatory checklist of a request (done, not needed with a reason, add an item) | S | P8 |
+| `sales.product_request.void` | ADR-145: decline a request with a reason the customer reads | S | P8 |
 
 ### 2.9 hr (Phase 5 attendance; Phase 6 leave/payroll)
 
@@ -807,6 +810,7 @@ at their site.
 | portal_user | v (ADR-139) | v m* | v m* (ADR-071) | – | – | – | – | – | v (ADR-071) | – | – | v* | – |
 | portal_catalog | v* | – | – | – | – | – | – | – | v m | – | – | v* | – |
 | product_customer (ADR-144) | m* | – | – | – | – | – | – | – | m | – | – | – | – |
+| product_request (ADR-145) | v c e a o | v | v (sample†) | v (sample†) | – | – | v a | – | v c e o | – | – | v | portal only |
 
 As built (Wave 3 W3E, `src/lib/permissions.ts` block "Wave 3 W3E"): the strings of the rows above
 plus `inventory.allocation.{view,create,void}` and `inventory.pack.{view,create,submit,approve}`
@@ -815,6 +819,13 @@ in the catalogue but no longer checked (allocation requires `inventory.allocatio
 `sales.over_shipment.approve` also requires re-authentication and an approver who is not the
 order's creator. Prices in the shipment export need `sales.price_list.view` (W3D); without it the
 export does not read them at all.
+
+ADR-145 `product_request`: † marking the sample sent (sample being made → sample sent) and making the request "product
+made ready" are done with `masterdata.formula.edit` at the request's site (planner, site manager, owner: the people who
+write recipes), not with a sales string; "make the product" needs `masterdata.product.create` (planner, owner, system
+admin); linking a product or recipe needs `sales.product_request.edit` or `masterdata.formula.edit`. Internal notes may be
+written by holders of edit, approve or formula.edit; a message to the customer needs edit. Prices on the request (the
+customer's hoped-for price, the offer) need `sales.price_list.view`.
 
 ### 3.9 hr
 
@@ -1237,6 +1248,15 @@ built-in sales check (site manager or owner, `sales.sales_order.approve`).
 `sales.price_list.view` (masked otherwise, §6). Customer names on "Only for …" need `masterdata.customer.view`; without it
 the page says "Only for one customer". The sales check step: roles site_manager or owner_director holding
 `sales.sales_order.approve` at the order's site, not the creator or submitter while `approvals.sod.sales_order` is on.
+**ADR-145 (2026-11-30) "Ask for a new product".** Capabilities `portal.product_request.view` (Buyer and Viewer: the
+company's requests, their offer, plain status, messages and visible files) and `portal.product_request.create` (Buyer:
+ask, write, "Yes, make a sample", "The sample is OK" / "Not OK" with what to change, take the request back while not yet
+decided, add photos and label artwork). Pages `/portal/new-product`, `/new-product/ask`, `/new-product/[id]`; routes
+`/api/portal/v1/product-requests` (GET, POST), `/[id]` (GET), `/[id]/files` (POST multipart, Idempotency-Key),
+`/[id]/files/[fileId]` (GET). Every read and write filters on the session's customer; a foreign or unknown id is 404,
+including a file id with the customer's own request id. Never shown: staff names (staff messages read "Bryel's Care"),
+internal notes and internal files, the checklist, the recipe, the site, who handles it. Tests:
+`tests/integration/sales/adr145-product-requests.test.ts` (other customer, viewer, staff-only moves, file IDOR).
 
 ## 8. Test requirements
 

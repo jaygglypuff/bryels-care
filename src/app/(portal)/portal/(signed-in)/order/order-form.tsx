@@ -4,12 +4,12 @@ import Decimal from "decimal.js";
 import { Minus, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { PortalCatalogItem } from "@/modules/portal";
+import { fmtMoney } from "@/lib/qty";
 import { Field, Input, Select, Textarea, cx } from "@/ui/core";
 import { FormMessage, SubmitButton, useInPlaceAction } from "@/ui/form";
 import { Panel } from "@/ui/kit";
 import { portalPlaceOrder } from "../../actions";
 import { LineChoices, extraOf, wordsOf } from "@/ui/line-choices";
-import { fmtMoney } from "@/lib/qty";
 
 /** One line of the form: a catalogue product, the pieces and (ADR-144) the customer's choices. */
 type Row = { key: number; productId: string; qty: string; choices: Record<string, string> };
@@ -17,7 +17,7 @@ export type PortalPrefillLine = { productId: string; qty: string; choices?: Reco
 
 type Address = { id: string; label: string; text: string; isDefault: boolean };
 
-// ADR-143 R6 (one money format): "₱1,234.56", the same as the option prices and the staff screens.
+// ADR-143 R6: the one money format (₱72.50; other currencies keep their code).
 const fmt = (d: Decimal, currency: string) => fmtMoney(d.toFixed(2), { currency });
 const dateWords = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-PH", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 const addDays = (iso: string, n: number) => {

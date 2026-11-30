@@ -92,9 +92,9 @@ async function portalOneClick(page, name) {
     log('reorder prefills the quantities');
 
     await p.goto(BASE + '/portal/documents');
-    assert(await p.getByText(/Quotation QT-/).locator('visible=true').first().isVisible(), 'quotation listed');
+    assert(await p.locator('text=/Quotation QT-/ >> visible=true').first().isVisible(), 'quotation listed');
     await noSideScroll(p, 'documents');
-    await p.getByText(/Quotation QT-/).locator('visible=true').first().click();
+    await p.locator('text=/Quotation QT-/ >> visible=true').first().click();
     await p.waitForURL('**/portal/documents/quotation/*');
     assert(await p.getByText('customer copy', { exact: false }).isVisible(), 'customer copy view');
     await noSideScroll(p, 'quotation');
@@ -151,7 +151,68 @@ async function portalOneClick(page, name) {
     await st.getByRole('heading', { name: 'Customer portal (online ordering)' }).scrollIntoViewIfNeeded();
     await st.screenshot({ path: path.join(SHOTS, 'portal-staff-panel.png'), fullPage: true });
     log('staff panel lists the portal users; portal API 401 with the staff cookie');
+
+    // 6. ADR-145 "Ask for a new product": Joy asks on a phone, adds a photo; Carla cannot open it; Mara takes it and
+    //    sends a price offer; Joy reads it. The viewer sees the request but no form.
+    const { context: c6, page: jp } = await newPage(browser, { width: 390, height: 844 });
+    await portalOneClick(jp, 'Joy Castillo');
+    await jp.getByRole('link', { name: 'New product' }).first().click();
+    await jp.getByRole('heading', { name: 'New product', level: 1 }).waitFor({ timeout: 20000 });
+    await noSideScroll(jp, 'portal new product list');
+    await jp.getByRole('link', { name: 'Ask for a new product' }).first().click();
+    await jp.getByRole('heading', { name: 'Ask for a new product' }).waitFor({ timeout: 20000 });
+    await jp.getByLabel('1. What is it?').selectOption('lotion');
+    await jp.getByLabel('2. Give it a short name').fill('Ginger foot lotion (e2e)');
+    await jp.getByLabel('3. Tell us about it').fill('A cooling lotion for tired feet, for our pharmacy shelves.');
+    await jp.getByLabel('4. Size and packaging').fill('100 mL tube');
+    await jp.getByLabel('6. How many pieces?').fill('800');
+    await noSideScroll(jp, 'portal ask form');
+    await jp.getByRole('button', { name: 'Send my request' }).click();
+    await jp.waitForURL(/\/portal\/new-product\/[0-9a-f-]{36}\?sent=1/, { timeout: 30000 });
+    assert(await jp.getByText(/was sent to Bryel's Care/).isVisible(), 'thank-you banner after asking');
+    assert(await jp.getByTestId('npr-steps').isVisible(), 'the four steps show');
+    const nprUrl = jp.url().split('?')[0];
+    const nprId = nprUrl.split('/').pop();
+    // A 1×1 PNG through the shared upload rules.
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    await jp.locator('#file-input').setInputFiles({ name: 'ginger.png', mimeType: 'image/png', buffer: png });
+    await jp.getByRole('button', { name: 'Add the file' }).click();
+    await jp.getByText('Added: ginger.png').waitFor({ timeout: 20000 });
+    await jp.getByRole('link', { name: 'ginger.png' }).waitFor({ timeout: 20000 });
+    const fileHref = await jp.getByRole('link', { name: 'ginger.png' }).getAttribute('href');
+    assert((await jp.evaluate(async (h) => (await fetch(h)).status, fileHref)) === 200, 'the buyer downloads the own file');
+    await noSideScroll(jp, 'portal request page');
+    await jp.screenshot({ path: path.join(SHOTS, 'portal-npr-asked-390.png'), fullPage: true });
+    log('new product: asked on a phone, photo added', nprId);
+
+    const { context: c7, page: cp } = await newPage(browser);
+    await portalOneClick(cp, 'Carla Dizon');
+    await cp.goto(nprUrl);
+    await cp.getByText('This request is not here').waitFor({ timeout: 20000 }); // Carla cannot open Joy's request (404 page)
+    assert((await cp.evaluate(async (id) => (await fetch('/api/portal/v1/product-requests/' + id)).status, nprId)) === 404, 'portal API 404 for a foreign request');
+    assert((await cp.evaluate(async (h) => (await fetch(h)).status, fileHref)) === 404, 'portal file route 404 for a foreign file');
+    await c7.close();
+
+    await st.goto(BASE + '/sales/product-requests');
+    await st.getByRole('heading', { name: 'New product requests' }).waitFor({ timeout: 20000 });
+    await st.getByRole('link', { name: /Ginger foot lotion \(e2e\)/ }).first().click();
+    await st.getByTestId('record-number').waitFor({ timeout: 20000 });
+    await st.getByRole('button', { name: "I'll look at it" }).click();
+    // The move's form is replaced by the next step (the offer form) once the page re-renders.
+    await st.getByRole('button', { name: 'Send the price offer' }).waitFor({ timeout: 20000 });
+    await st.getByLabel('Price per piece (₱)').fill('64.50');
+    await st.getByLabel('Smallest order (pieces)').fill('500');
+    await st.getByLabel('Days to make').fill('30');
+    await st.getByRole('button', { name: 'Send the price offer' }).click();
+    await st.getByText(/Waiting for the customer to say yes to the offer/).waitFor({ timeout: 20000 });
+    log('staff: taken and price offer sent');
     await s2.close();
+
+    await jp.goto(nprUrl);
+    await jp.getByTestId('npr-offer').waitFor({ timeout: 20000 });
+    assert(await jp.getByText('₱64.50').isVisible(), 'the customer reads the offer');
+    assert(await jp.getByRole('button', { name: 'Yes, make a sample' }).isVisible(), 'the buyer can say yes');
+    await c6.close();
   } finally {
     await browser.close();
   }

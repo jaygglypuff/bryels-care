@@ -34,6 +34,9 @@ const REFRESH_ALLOWED = new Set([
   "src/app/(app)/account/forms.tsx",
   "src/app/(app)/admin/imports/forms.tsx",
   "src/app/floor/live.tsx",
+  // ADR-145: photos and label artwork on a new product request are uploaded through the REST routes.
+  "src/app/(app)/sales/product-requests/forms.tsx",
+  "src/app/(portal)/portal/(signed-in)/new-product/forms.tsx",
 ]);
 
 describe("in-place actions (ADR-043)", () => {

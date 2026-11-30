@@ -51,6 +51,19 @@ export {
   type PortalAccessView,
   type PortalDelivery,
 } from "./admin";
+// ADR-145: "Ask for a new product"
+export {
+  PORTAL_REQUEST_STEPS,
+  answerPortalProductRequest,
+  askForNewProduct,
+  attachPortalProductRequestFile,
+  getPortalProductRequest,
+  listPortalProductRequests,
+  portalProductRequestFile,
+  portalRequestStep,
+  type PortalProductRequestRow,
+  type PortalProductRequestView,
+} from "./product-requests";
 export { listPortalDemoAccounts, signInPortalAsDemo, type PortalDemoAccount } from "./demo";
 export {
   PORTAL_COOKIE,

@@ -293,6 +293,38 @@ export const KINDS = {
     printed: L("Printed", "ok", "ok"),
     failed: L("Did not print", "bad", "x"),
   },
+  /** ADR-145 new product requests, staff words (src/modules/sales/product-request-rules.ts). */
+  product_request: {
+    new: L("New", "warn", "alert"),
+    being_looked_at: L("Being looked at", "info", "draft"),
+    price_offer_sent: L("Price offer sent", "appr", "send"),
+    sample_being_made: L("Sample being made", "info", "wrench"),
+    sample_sent: L("Sample sent", "appr", "truck"),
+    sample_ok: L("Sample OK", "ok", "check"),
+    product_made_ready: L("Product made ready", "info", "list"),
+    done: L("Done", "ok", "ok"),
+    declined: L("Declined", "rej", "x"),
+    withdrawn: L("Withdrawn", "neu", "undo"),
+  },
+  /** ADR-145 the same states in the customer's words (portal). */
+  product_request_customer: {
+    new: L("We got it", "info", "check"),
+    being_looked_at: L("We are looking at it", "info", "draft"),
+    price_offer_sent: L("Price offer for you", "warn", "send"),
+    sample_being_made: L("We are making a sample", "info", "wrench"),
+    sample_sent: L("Sample sent to you", "warn", "truck"),
+    sample_ok: L("You said the sample is OK", "ok", "check"),
+    product_made_ready: L("Getting the product ready", "info", "list"),
+    done: L("Ready to order", "ok", "ok"),
+    declined: L("We cannot make it", "rej", "x"),
+    withdrawn: L("You took it back", "neu", "undo"),
+  },
+  /** ADR-145 a QA/regulatory checklist item on a product request. */
+  product_request_check: {
+    open: L("Open", "warn", "wait"),
+    done: L("Done", "ok", "ok"),
+    not_needed: L("Not needed", "neu", "x"),
+  },
   /** Products and sellable items. */
   item: {
     active: L("Ready to use", "ok", "ok"),

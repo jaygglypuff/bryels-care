@@ -503,6 +503,9 @@ export async function seedLiteDemo(): Promise<string[]> {
   /* ---------------------------------------------------------------- the customer portal (ADR-139) */
   notes.push(await seedLitePortal(A, { soap: soap.id, lotion: lotion.id }));
 
+  /* ---------------------------------------------------------------- ask for a new product (ADR-145) */
+  notes.push(await seedLiteProductRequests(A));
+
   // Completeness marker read by `pnpm db:demo auto` (src/db/demo.ts): written last, with the profile and version.
   await db.insert(s.auditEvents).values({ organizationId: A.orgId, actorLabel: "system:demo.seed", action: "platform.demo.seeded", entityType: "organization", entityId: A.orgId, entityNumber: LITE_ORG_NAME, after: { fictional: true, profile: "lite", seedVersion: DEMO_SEED_VERSION } });
   return notes;
@@ -764,6 +767,51 @@ async function seedLiteCustomerProducts(A: Setup) {
   await sales.setChoiceValuePrice(c.sales, calamansi.id, "5.00", "Calamansi oil costs more (demo)");
   await sales.addChoiceGroup(c.planner, calmLotion, { name: "Text on the label", kind: "text", required: false, maxLength: 30 });
   return { massageOil, calmLotion, note: `${LITE_ISLA_OIL} only for Isla Spa; ${LITE_CALM_LOTION} with Scent (Calamansi +₱5) and label text` };
+}
+
+/**
+ * ADR-145 "Ask for a new product", through the services (fictional): Marco Tan (Isla Spa) asked for a lavender bath bar
+ * in the portal; Mara took it and sent a price offer; Marco said yes, so Cora (planner) has a sample to make (Needs me).
+ * Bea Ramos (Luntian) asked for a calamansi hand cream this morning: new, in Mara's Needs me. No email is sent (the
+ * demo addresses are fictional); the checklist is the example list for QA to confirm.
+ */
+async function seedLiteProductRequests(A: Setup): Promise<string> {
+  const c = A.ctx;
+  const sales = await import("../../modules/sales");
+  const portalUser = async (email: string) => (await db.select().from(s.portalUsers).where(and(eq(s.portalUsers.organizationId, A.orgId), eq(s.portalUsers.email, email))).limit(1))[0];
+  const actor = async (email: string, customer: string) => {
+    const u = await portalUser(email);
+    return { kind: "portal" as const, organizationId: A.orgId, portalUserId: u.id, tenantId: u.tenantId, customerId: A.customers[customer], fulfilmentSiteId: A.siteId, displayName: u.displayName, correlationId: null };
+  };
+  const marco = await actor("portal.islaspa@bryels-care.test", "Isla Spa Supplies");
+  const bea = await actor("portal.luntian@bryels-care.test", "Luntian Wellness Stores");
+  const isla = await sales.customerAskForProduct(marco, {
+    productKind: "soap",
+    title: "Lavender bath bar",
+    description: "A gentle soap bar for the rooms of our new spa branch. Guests use it once, so it should be small and smell calm.",
+    sizePackaging: "60 g bar in a paper wrap with our logo",
+    wishes: "Lavender scent (light), light purple colour, no glitter",
+    qtyPieces: "2000",
+    wantedBy: manilaDay(75),
+    targetUnitPrice: "38.00",
+  });
+  await sales.changeProductRequest(c.sales, { requestId: isla.id, to: "being_looked_at" }, { tellCustomer: false });
+  await sales.addProductRequestMessage(c.sales, { requestId: isla.id, body: "Hello Marco, thank you. Is a paper wrap with one colour of print OK for the logo?", toCustomer: true }, { tellCustomer: false });
+  await sales.customerAnswer(marco, isla.id, { action: "message", body: "Yes, one colour is fine. Dark purple please." });
+  await sales.changeProductRequest(c.sales, { requestId: isla.id, to: "price_offer_sent", offer: { unitPrice: "41.50", moq: "1000", leadTimeDays: "35", note: "Includes the one-colour paper wrap. Example price for the demo." } }, { tellCustomer: false });
+  await sales.customerAnswer(marco, isla.id, { action: "yes_make_sample", body: "OK for us. Please send 5 sample bars." });
+  await sales.addProductRequestMessage(c.planner, { requestId: isla.id, body: "We can start from the Acapulco soap base with a lavender scent. QA to look at the colour (demo note).", toCustomer: false });
+  const luntian = await sales.customerAskForProduct(bea, {
+    productKind: "cream",
+    title: "Calamansi hand cream",
+    description: "A light hand cream for our stores, with a fresh calamansi smell. For people who wash their hands often.",
+    sizePackaging: "50 mL tube",
+    wishes: "Calamansi scent, white cream, not greasy",
+    qtyPieces: "1500",
+    wantedBy: manilaDay(90),
+    targetUnitPrice: null,
+  });
+  return `new product requests: Isla Spa ${isla.requestNumber} (lavender bath bar, sample to make for Cora), Luntian ${luntian.requestNumber} (calamansi hand cream, new for Mara)`;
 }
 
 /** The approved-supplier list through the services: procurement proposes, QA approves. */

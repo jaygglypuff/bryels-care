@@ -1044,6 +1044,38 @@ export const SETTINGS = {
   "maintenance.pm.due_soon_days": { scopes: ["organization", "site"], schema: z.number().int().min(0).max(90), default: 7, assumption: "A-W4C-04", group: "Maintenance", label: "PM plan due soon (days before due)" },
   /** Share of a usage-based interval at which the plan shows as due soon (e.g. 90 = at 90 % of the interval). */
   "maintenance.pm.usage_due_soon_pct": { scopes: ["organization", "site"], schema: z.number().int().min(50).max(100), default: 90, assumption: "A-W4C-04", group: "Maintenance", label: "Usage-based PM due soon at (% of interval)" },
+  // ADR-145: "Ask for a new product". The checklist is an EXAMPLE list for QA/regulatory to confirm (A-NPR-05): the
+  // company's qualified reviewers decide which notifications, tests and reviews a new cosmetic needs; nothing here is a rule.
+  "sales.product_request.checklist": {
+    scopes: ["organization"],
+    schema: z
+      .array(z.object({ code: z.string().regex(/^[a-z][a-z0-9_]{0,40}$/), label: z.string().trim().min(3).max(120), required: z.boolean() }).strict())
+      .max(30)
+      .refine((a) => new Set(a.map((i) => i.code)).size === a.length, "Each item needs its own code."),
+    default: [
+      { code: "safety_assessment", label: "Safety check of the formula (QA to confirm)", required: true },
+      { code: "stability_test", label: "Stability test (QA to confirm)", required: true },
+      { code: "label_review", label: "Label review: name, ingredients, warnings (QA to confirm)", required: true },
+      { code: "fda_notification", label: "FDA cosmetic notification (regulatory to confirm)", required: true },
+      { code: "artwork_ok", label: "Customer said OK to the label artwork (QA to confirm)", required: false },
+    ] as { code: string; label: string; required: boolean }[],
+    assumption: "A-NPR-05",
+    group: "Sales",
+    label: "New product requests: QA and regulatory checklist",
+    description: "Copied onto each new product request. EXAMPLE list only: QA and regulatory decide the real items. A required item that is still open stops \"product made ready\" (next setting).",
+    requiresApproval: true,
+    whoChanges: "QA and regulatory (the owner approves the change).",
+  },
+  "sales.product_request.block_ready_on_open_checks": {
+    scopes: ["organization"],
+    schema: z.boolean(),
+    default: true,
+    assumption: "A-NPR-06",
+    group: "Sales",
+    label: "New product requests: required checks must be done before the product is made ready",
+    requiresApproval: true,
+    whoChanges: "QA (the owner approves the change).",
+  },
   // Wave 4 W4E: customer portal (US-8-01, US-8-02; docs/security.md §2.10, §3.4, §4.5; docs/permissions-matrix.md §7)
   "portal.session.idle_minutes": { scopes: ["organization"], schema: z.number().int().min(5).max(24 * 60), default: 30, assumption: "A-W4E-03", group: "Customer portal", label: "Portal session idle timeout (minutes)", restricted: true },
   "portal.session.absolute_hours": { scopes: ["organization"], schema: z.number().int().min(1).max(7 * 24), default: 24, assumption: "A-W4E-03", group: "Customer portal", label: "Portal session absolute lifetime (hours)", restricted: true },
