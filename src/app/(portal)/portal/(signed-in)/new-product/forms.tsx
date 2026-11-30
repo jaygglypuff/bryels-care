@@ -184,7 +184,7 @@ export function FileUpload({ endpoint, kinds }: { endpoint: string; kinds: reado
   }
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3">
         <Field label="What is it?" htmlFor="file-kind">
           <Select id="file-kind" value={kind} onChange={(e) => setKind(e.target.value)}>
             {kinds.map(([v, l]) => (
