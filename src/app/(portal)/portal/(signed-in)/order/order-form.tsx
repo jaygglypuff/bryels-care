@@ -8,6 +8,11 @@ import { Field, Input, Select, Textarea, cx } from "@/ui/core";
 import { FormMessage, SubmitButton, useInPlaceAction } from "@/ui/form";
 import { Panel } from "@/ui/kit";
 import { portalPlaceOrder } from "../../actions";
+import { LineChoices, extraOf, wordsOf } from "@/ui/line-choices";
+
+/** One line of the form: a catalogue product, the pieces and (ADR-144) the customer's choices. */
+type Row = { key: number; productId: string; qty: string; choices: Record<string, string> };
+export type PortalPrefillLine = { productId: string; qty: string; choices?: Record<string, string> };
 
 type Address = { id: string; label: string; text: string; isDefault: boolean };
 
@@ -31,21 +36,38 @@ function priceFor(item: PortalCatalogItem, qty: Decimal): Decimal | null {
  * the order, where it goes and what happens next. The estimate uses decimal arithmetic for the customer's information
  * only — the server prices the order.
  */
-export function OrderForm({ catalogue, addresses, fallbackAddress, today, prefill }: { catalogue: PortalCatalogItem[]; addresses: Address[]; fallbackAddress: string | null; today: string; prefill: Record<string, string> }) {
+export function OrderForm({ catalogue, addresses, fallbackAddress, today, prefill }: { catalogue: PortalCatalogItem[]; addresses: Address[]; fallbackAddress: string | null; today: string; prefill: PortalPrefillLine[] }) {
   const [state, action] = useInPlaceAction(portalPlaceOrder);
-  const [qty, setQty] = useState<Record<string, string>>(prefill);
+  // ADR-144: one row per product, more rows for a product with choices ("Add another … with other choices").
+  const [rows, setRows] = useState<Row[]>(() => {
+    let k = 0;
+    return catalogue.flatMap((item) => {
+      const pre = prefill.filter((l) => l.productId === item.productId);
+      return pre.length ? pre.map((l) => ({ key: ++k, productId: item.productId, qty: l.qty, choices: l.choices ?? {} })) : [{ key: ++k, productId: item.productId, qty: "", choices: {} }];
+    });
+  });
+  const byId = useMemo(() => new Map(catalogue.map((c) => [c.productId, c])), [catalogue]);
+  const setRow = (key: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  const addRow = (productId: string) =>
+    setRows((rs) => {
+      const at = rs.map((r) => r.productId).lastIndexOf(productId);
+      const next = { key: Math.max(0, ...rs.map((r) => r.key)) + 1, productId, qty: "", choices: {} };
+      return [...rs.slice(0, at + 1), next, ...rs.slice(at + 1)];
+    });
   const fe = state?.fieldErrors ?? {};
   const currency = catalogue[0]?.currency ?? "PHP";
   const chosen = useMemo(() => {
-    const out: { item: PortalCatalogItem; q: Decimal; unit: Decimal | null }[] = [];
-    for (const item of catalogue) {
-      const raw = (qty[item.productId] ?? "").trim();
-      if (!/^\d+$/.test(raw) || /^0+$/.test(raw)) continue;
+    const out: { row: Row; item: PortalCatalogItem; q: Decimal; unit: Decimal | null; words: string }[] = [];
+    for (const row of rows) {
+      const item = byId.get(row.productId);
+      const raw = row.qty.trim();
+      if (!item || !/^\d+$/.test(raw) || /^0+$/.test(raw)) continue;
       const q = new Decimal(raw);
-      out.push({ item, q, unit: priceFor(item, q) });
+      const base = priceFor(item, q);
+      out.push({ row, item, q, unit: base ? base.plus(extraOf(item.choiceGroups, row.choices)) : null, words: wordsOf(item.choiceGroups, row.choices) });
     }
     return out;
-  }, [qty, catalogue]);
+  }, [rows, byId]);
   const total = chosen.reduce((t, c) => (c.unit ? t.plus(c.unit.times(c.q)) : t), new Decimal(0));
   const leadDays = chosen.reduce((m, c) => Math.max(m, c.item.leadTimeDays ?? 0), 0);
   const earliest = leadDays > 0 ? addDays(today, leadDays) : today;
@@ -53,11 +75,11 @@ export function OrderForm({ catalogue, addresses, fallbackAddress, today, prefil
   // Controlled, so a refused order keeps what was typed (React resets uncontrolled fields after an action).
   const [head, setHead] = useState({ requestedDeliveryOn: "", shipToAddressId: defaultAddress, customerPoNumber: "", note: "" });
   const bind = (k: keyof typeof head) => ({ name: k, value: head[k], onChange: (e: { target: { value: string } }) => setHead((h) => ({ ...h, [k]: e.target.value })) });
-  const step = (item: PortalCatalogItem, dir: 1 | -1) => {
+  const step = (row: Row, item: PortalCatalogItem, dir: 1 | -1) => {
     const box = Math.max(1, item.unitsPerBox || 1);
-    const now = Number((qty[item.productId] ?? "").trim() || "0");
+    const now = Number(row.qty.trim() || "0");
     const next = dir > 0 ? (Math.floor(now / box) + 1) * box : Math.max(0, (Math.ceil(now / box) - 1) * box);
-    setQty((s) => ({ ...s, [item.productId]: next ? String(next) : "" }));
+    setRow(row.key, { qty: next ? String(next) : "" });
   };
   const early = head.requestedDeliveryOn && head.requestedDeliveryOn < earliest;
 
@@ -65,18 +87,27 @@ export function OrderForm({ catalogue, addresses, fallbackAddress, today, prefil
     <form action={action} className="grid grid-cols-1 gap-4 lg:grid-cols-[1.6fr_1fr]">
       <Panel title="1. How many pieces?" flush>
         <ul className="flex flex-col divide-y divide-line">
-          {catalogue.map((item, i) => {
-            const raw = (qty[item.productId] ?? "").trim();
+          {rows.map((row, i) => {
+            const item = byId.get(row.productId)!;
+            const raw = row.qty.trim();
             const q = /^\d+$/.test(raw) ? new Decimal(raw) : null;
-            const unit = q && q.gt(0) ? priceFor(item, q) : null;
+            const base = q && q.gt(0) ? priceFor(item, q) : null;
+            const unit = base ? base.plus(extraOf(item.choiceGroups, row.choices)) : null;
+            const again = rows.filter((r) => r.productId === row.productId);
+            const isLastOfItem = again[again.length - 1]?.key === row.key;
+            const nth = again.findIndex((r) => r.key === row.key);
             const belowMoq = q && q.gt(0) && item.moq && q.lt(item.moq);
             const err = fe[`lines.${i}.qty`] ?? fe[`lines.${i}.productId`];
             const box = item.unitsPerBox || 0;
             return (
-              <li key={item.productId} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start sm:justify-between" data-testid="portal-product">
+              <li key={row.key} className="flex flex-col gap-3 px-4 py-3" data-testid="portal-product">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <input type="hidden" name={`lines.${i}.productId`} value={item.productId} />
                 <div className="min-w-0">
-                  <p className="text-[15px] font-medium text-fg">{item.name}</p>
+                  <p className="text-[15px] font-medium text-fg">
+                    {item.name}
+                    {nth > 0 ? <span className="ml-1 text-[13px] font-normal text-fg-2">(another one with other choices)</span> : null}
+                  </p>
                   <p className="text-[12.5px] text-fg-2">
                     Code {item.sku}
                     {item.customerItemCode ? ` · your code ${item.customerItemCode}` : ""}
@@ -103,7 +134,7 @@ export function OrderForm({ catalogue, addresses, fallbackAddress, today, prefil
                     Pieces of {item.name}
                   </label>
                   <div className="flex items-stretch gap-1">
-                    <button type="button" onClick={() => step(item, -1)} aria-label={`Fewer ${item.name}${box ? ` (one box less)` : ""}`} className="flex min-h-[44px] w-11 shrink-0 items-center justify-center rounded-[6px] border border-line-strong bg-surface text-fg hover:bg-surface-2">
+                    <button type="button" onClick={() => step(row, item, -1)} aria-label={`Fewer ${item.name}${box ? ` (one box less)` : ""}`} className="flex min-h-[44px] w-11 shrink-0 items-center justify-center rounded-[6px] border border-line-strong bg-surface text-fg hover:bg-surface-2">
                       <Minus size={16} aria-hidden />
                     </button>
                     <Input
@@ -113,12 +144,12 @@ export function OrderForm({ catalogue, addresses, fallbackAddress, today, prefil
                       pattern="[0-9]*"
                       placeholder="0"
                       className="min-w-0 text-center tabular"
-                      value={qty[item.productId] ?? ""}
-                      onChange={(e) => setQty((s) => ({ ...s, [item.productId]: e.target.value.replace(/[^0-9]/g, "").slice(0, 7) }))}
+                      value={row.qty}
+                      onChange={(e) => setRow(row.key, { qty: e.target.value.replace(/[^0-9]/g, "").slice(0, 7) })}
                       aria-invalid={err ? true : undefined}
                       aria-describedby={err ? `qty-${i}-err` : belowMoq ? `qty-${i}-moq` : undefined}
                     />
-                    <button type="button" onClick={() => step(item, 1)} aria-label={`More ${item.name}${box ? ` (one box more)` : ""}`} className="flex min-h-[44px] w-11 shrink-0 items-center justify-center rounded-[6px] border border-line-strong bg-surface text-fg hover:bg-surface-2">
+                    <button type="button" onClick={() => step(row, item, 1)} aria-label={`More ${item.name}${box ? ` (one box more)` : ""}`} className="flex min-h-[44px] w-11 shrink-0 items-center justify-center rounded-[6px] border border-line-strong bg-surface text-fg hover:bg-surface-2">
                       <Plus size={16} aria-hidden />
                     </button>
                   </div>
@@ -138,6 +169,24 @@ export function OrderForm({ catalogue, addresses, fallbackAddress, today, prefil
                     </p>
                   )}
                 </div>
+                </div>
+                {item.choiceGroups.length > 0 && (
+                  <>
+                    <LineChoices groups={item.choiceGroups} value={row.choices} onChange={(choices) => setRow(row.key, { choices })} errors={fe} errorPrefix={`lines.${i}.choices.`} idPrefix={`ch-${row.key}`} namePrefix={`lines.${i}.choice.`} />
+                    <div className="flex flex-wrap gap-3">
+                      {isLastOfItem && (
+                        <button type="button" onClick={() => addRow(item.productId)} className="min-h-[44px] text-left text-[14px] font-medium text-primary-text hover:underline">
+                          + Another {item.name} with other choices
+                        </button>
+                      )}
+                      {nth > 0 && (
+                        <button type="button" onClick={() => setRows((rs) => rs.filter((r) => r.key !== row.key))} className="min-h-[44px] text-left text-[14px] text-fg-2 hover:underline">
+                          Remove this one
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
               </li>
             );
           })}
@@ -183,9 +232,10 @@ export function OrderForm({ catalogue, addresses, fallbackAddress, today, prefil
           ) : (
             <ul className="mb-2 flex flex-col gap-1 text-[13px]">
               {chosen.map((c) => (
-                <li key={c.item.productId} className="flex justify-between gap-2">
+                <li key={c.row.key} className="flex justify-between gap-2">
                   <span className="min-w-0">
                     {c.q.toString()} × {c.item.name}
+                    {c.words && <span className="block text-[12.5px] text-fg-2">{c.words}</span>}
                   </span>
                   <span className="shrink-0 tabular">{c.unit ? fmt(c.unit.times(c.q), c.item.currency) : "—"}</span>
                 </li>
@@ -204,7 +254,7 @@ export function OrderForm({ catalogue, addresses, fallbackAddress, today, prefil
             </SubmitButton>
           </div>
           <p className="mt-3 text-[12.5px] text-fg-2">
-            <span className="font-semibold text-fg">What happens next:</span> Bryel&apos;s Care checks your order. Most orders are confirmed at once; some wait for a check. You see it under My orders.
+            <span className="font-semibold text-fg">What happens next:</span> Bryel&apos;s Care checks your order. Most orders are confirmed at once; some wait for a check{chosen.some((c) => c.words) ? " (an order with your choices is always checked first)" : ""}. You see it under My orders.
           </p>
         </Panel>
       </div>

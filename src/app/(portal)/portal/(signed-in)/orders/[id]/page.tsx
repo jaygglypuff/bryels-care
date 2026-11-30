@@ -106,6 +106,7 @@ export default async function PortalOrderPage({ params, searchParams }: { params
                 <li key={l.lineNo} className="flex flex-wrap items-start justify-between gap-2 py-2.5">
                   <div className="min-w-0">
                     <p className="font-medium">{l.name}</p>
+                    {l.choicesWords && <p className="text-[13px] text-fg" data-testid="portal-line-choices">{l.choicesWords}</p>}
                     <p className="text-[12.5px] text-fg-2">
                       Code {l.sku}
                       {l.customerItemCode ? ` · your code ${l.customerItemCode}` : ""}

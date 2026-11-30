@@ -69,7 +69,7 @@ export default async function PortalOrderPage({ searchParams }: { searchParams: 
             addresses={delivery.addresses}
             fallbackAddress={delivery.fallbackText}
             today={manilaToday()}
-            prefill={prefill ? Object.fromEntries(prefill.lines.map((l) => [l.productId, l.qty])) : {}}
+            prefill={prefill ? prefill.lines.map((l) => ({ productId: l.productId, qty: l.qty, choices: l.choices })) : []}
           />
         </>
       )}

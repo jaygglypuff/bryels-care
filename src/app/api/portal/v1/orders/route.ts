@@ -5,7 +5,7 @@ import { assertPortalSameOrigin, portalRoute } from "../_portal";
 export const GET = portalRoute((ctx) => listPortalOrders(ctx));
 
 /**
- * POST a new order (portal.order.create). Body: { lines: [{ productId, qty }], requestedDeliveryOn,
+ * POST a new order (portal.order.create). Body: { lines: [{ productId, qty, choices?: { [groupId]: optionId | text } }], requestedDeliveryOn,
  * customerPoNumber?, shipToAddressId?, note? }. Prices come from the approved price lists only (a
  * price in the body is refused); an `Idempotency-Key` header makes a retry return the first result.
  */

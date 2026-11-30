@@ -119,14 +119,18 @@ export async function acceptPortalInvite(_: ActionState, fd: FormData): Promise<
 /** Places an order (lines.N.productId / lines.N.qty); opens the new order page on success. */
 export async function portalPlaceOrder(_: ActionState, fd: FormData): Promise<ActionState> {
   const ctx = await requirePortalContext();
-  const lines: { productId: string; qty: string }[] = [];
+  const lines: { productId: string; qty: string; choices?: Record<string, string> }[] = [];
   const formIndex: number[] = [];
   for (let i = 0; i < 500; i++) {
     const productId = fd.get(`lines.${i}.productId`);
     if (productId === null) break;
     const qty = String(fd.get(`lines.${i}.qty`) ?? "").trim();
     if (qty === "" || qty === "0") continue;
-    lines.push({ productId: String(productId), qty });
+    // ADR-144: lines.N.choice.<group id> = the option id or the typed text (the service checks them).
+    const prefix = `lines.${i}.choice.`;
+    const choices: Record<string, string> = {};
+    for (const [k, v] of fd.entries()) if (k.startsWith(prefix) && typeof v === "string" && v.trim()) choices[k.slice(prefix.length)] = v;
+    lines.push({ productId: String(productId), qty, ...(Object.keys(choices).length ? { choices } : {}) });
     formIndex.push(i);
   }
   let placed: Awaited<ReturnType<typeof placePortalOrder>>;
