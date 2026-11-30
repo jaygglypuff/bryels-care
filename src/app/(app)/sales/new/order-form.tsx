@@ -12,11 +12,13 @@ import { fmtDate, fmtMoney, fmtQty } from "@/lib/qty";
 import type { ActionState } from "@/lib/errors";
 import { createOrderAction } from "../actions";
 import { useActionForm } from "../use-action-form";
+import type { OrderEntryProductExtras } from "@/modules/sales";
+import { LineChoices, choicesExtra, choicesSummary, offeredFor } from "./line-choices";
 
 type CustomerOpt = { id: string; code: string; name: string; status?: string; shipToAddress: string; minShelfLifeDays: number; addresses?: { id: string; label: string; text: string; isDefaultShipTo: boolean; isDefaultBillTo: boolean }[] };
 /** Per customer id, per product id: price breaks in force today (only for users who may see prices). */
 export type PriceBooks = Record<string, Record<string, { minQtyUnits: string; unitAmount: string; code: string; kind: string }[]>>;
-export type OrderFormInitial = { orderId: string; customerId: string; customerPoNumber: string; requestedDeliveryOn: string; notes: string; shipToAddressId: string; billToAddressId: string; lines: { productId: string; qtyUnits: string; unitPrice: string }[] };
+export type OrderFormInitial = { orderId: string; customerId: string; customerPoNumber: string; requestedDeliveryOn: string; notes: string; shipToAddressId: string; billToAddressId: string; lines: { productId: string; qtyUnits: string; unitPrice: string; choices?: Record<string, string> }[] };
 
 function listPrice(book: PriceBooks[string] | undefined, productId: string, qty: string): string | null {
   const breaks = book?.[productId];
@@ -27,7 +29,7 @@ function listPrice(book: PriceBooks[string] | undefined, productId: string, qty:
   return (hit ?? breaks[0]).unitAmount;
 }
 type ProductOpt = { id: string; skuCode: string; name: string; available: string };
-type Line = { key: number; productId: string; qtyUnits: string; unitPrice: string };
+type Line = { key: number; productId: string; qtyUnits: string; unitPrice: string; choices: Record<string, string> };
 
 const safeD = (v: string) => {
   try {
@@ -67,6 +69,7 @@ export function NewOrderForm({
   pricesVisible = true,
   initial,
   action,
+  extras = {},
 }: {
   customers: CustomerOpt[];
   products: ProductOpt[];
@@ -77,6 +80,8 @@ export function NewOrderForm({
   pricesVisible?: boolean;
   initial?: OrderFormInitial;
   action?: (prev: ActionState, fd: FormData) => Promise<ActionState>;
+  /** ADR-144: per product, who may buy it and the choices on the line. */
+  extras?: Record<string, OrderEntryProductExtras>;
 }) {
   const { state, pending, onSubmit } = useActionForm(action ?? createOrderAction);
   // A new order is a three-step wizard (1 Customer · 2 Products · 3 Check & send); editing a draft keeps
@@ -85,7 +90,7 @@ export function NewOrderForm({
   const [step, setStep] = useState<Step>(1);
   const [stepErrors, setStepErrors] = useState<Record<string, string>>({});
   const [customerId, setCustomerId] = useState(initial?.customerId ?? initialCustomerId ?? "");
-  const [lines, setLines] = useState<Line[]>(initial ? initial.lines.map((l, i) => ({ key: i + 1, ...l })) : [{ key: 1, productId: "", qtyUnits: "", unitPrice: "" }]);
+  const [lines, setLines] = useState<Line[]>(initial ? initial.lines.map((l, i) => ({ key: i + 1, ...l, choices: l.choices ?? {} })) : [{ key: 1, productId: "", qtyUnits: "", unitPrice: "", choices: {} }]);
   const [nextKey, setNextKey] = useState((initial?.lines.length ?? 1) + 1);
   // Controlled fields so values survive a failed submit (React resets uncontrolled forms after an action).
   const [po, setPo] = useState(initial?.customerPoNumber ?? "");
@@ -99,12 +104,16 @@ export function NewOrderForm({
   const addresses = customer?.addresses ?? [];
   const shipTo = addresses.find((a) => a.id === shipToId) ?? addresses.find((a) => a.isDefaultShipTo);
   const sortedProducts = useMemo(() => [...products].sort((a, b) => a.name.localeCompare(b.name)), [products]);
-  /** Price shown: what the user typed, else the list price (the server resolves it again). */
-  const effectivePrice = (l: Line) => (l.unitPrice.trim() ? l.unitPrice : (listPrice(book, l.productId, l.qtyUnits) ?? ""));
+  /** Price shown: what the user typed, else the list price plus the chosen options (the server resolves it again). */
+  const effectivePrice = (l: Line) => {
+    if (l.unitPrice.trim()) return l.unitPrice;
+    const lp = listPrice(book, l.productId, l.qtyUnits);
+    return lp ? safeD(lp).plus(choicesExtra(extras[l.productId], l.choices, customerId)).toFixed(2) : "";
+  };
 
   const total = useMemo(() => lines.reduce((s, l) => s.plus(safeD(l.qtyUnits).times(safeD(effectivePrice(l)))), new Decimal(0)), [lines, book]); // eslint-disable-line react-hooks/exhaustive-deps
   const update = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  const payload = JSON.stringify(lines.map(({ productId, qtyUnits, unitPrice }) => ({ productId, qtyUnits, unitPrice })));
+  const payload = JSON.stringify(lines.map(({ productId, qtyUnits, unitPrice, choices }) => ({ productId, qtyUnits, unitPrice, choices: Object.fromEntries(Object.entries(choices).filter(([, v]) => v.trim())) })));
 
   // The server rejected something: open the step that holds the first field in error.
   useEffect(() => {
@@ -124,6 +133,10 @@ export function NewOrderForm({
     if (s === 2) {
       lines.forEach((l, i) => {
         if (!l.productId) e[`lines.${i}.productId`] = "Choose a product.";
+        // ADR-144: "Only for Isla Spa Supplies" and required choices (the server checks both again).
+        const x = extras[l.productId];
+        if (x?.onlyFor && customerId && !x.onlyFor.customerIds.includes(customerId)) e[`lines.${i}.productId`] = `${x.onlyFor.words}: not for ${customer?.name ?? "this customer"}.`;
+        for (const g of offeredFor(x, customerId)) if (g.required && !(l.choices[g.id] ?? "").trim()) e[`lines.${i}.choices.${g.id}`] = g.kind === "text" ? `Type the ${g.name.toLowerCase()}.` : `Choose the ${g.name.toLowerCase()}.`;
         if (!/^[1-9]\d*$/.test(l.qtyUnits.trim())) e[`lines.${i}.qtyUnits`] = "Enter how many pieces (a whole number).";
         // ADR-131 (bug C-B21): a line with no usual price and no typed price would make a ₱0.00 order; stop here.
         if (pricesVisible && l.productId && !(safeD(effectivePrice(l)).gt(0))) e[`lines.${i}.unitPrice`] = "Type the price agreed with the customer (there is no usual price yet).";
@@ -273,7 +286,7 @@ export function NewOrderForm({
                 variant="secondary"
                 size="sm"
                 onClick={() => {
-                  setLines((ls) => [...ls, { key: nextKey, productId: "", qtyUnits: "", unitPrice: "" }]);
+                  setLines((ls) => [...ls, { key: nextKey, productId: "", qtyUnits: "", unitPrice: "", choices: {} }]);
                   setNextKey((k) => k + 1);
                 }}
               >
@@ -299,8 +312,10 @@ export function NewOrderForm({
                           required
                           placeholder="Choose a product…"
                           searchLabel="Type part of the product name"
-                          options={sortedProducts.map((x) => ({ value: x.id, label: productOptionLabel(x), also: x.skuCode }))}
-                          onChange={(v) => update(l.key, { productId: v })}
+                          options={sortedProducts
+                            .filter((x) => !extras[x.id]?.onlyFor || !customerId || extras[x.id]!.onlyFor!.customerIds.includes(customerId) || x.id === l.productId)
+                            .map((x) => ({ value: x.id, label: extras[x.id]?.onlyFor ? `${productOptionLabel(x)} · ${extras[x.id]!.onlyFor!.words}` : productOptionLabel(x), also: x.skuCode }))}
+                          onChange={(v) => update(l.key, { productId: v, choices: {} })}
                         />
                       </Field>
                       {p && (
@@ -333,6 +348,7 @@ export function NewOrderForm({
                       )}
                     </div>
                   </div>
+                  <LineChoices extras={extras[l.productId]} customerId={customerId} value={l.choices} errors={fe} errorPrefix={`lines.${i}.choices.`} idPrefix={`c-${l.key}`} pricesVisible={pricesVisible} onChange={(choices) => update(l.key, { choices })} />
                   {over && (
                     <p className="mt-2 text-[12px] text-[var(--warn-fg)]">
                       More than is free on the shelf now. You can still save the order; when the stock is set aside you will see what is missing, and you can have it made for this order.
@@ -377,6 +393,7 @@ export function NewOrderForm({
                 <li key={l.key} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2 text-[14px]">
                   <span className="min-w-0">
                     <span className="font-medium text-fg">{p?.name ?? "—"}</span> × {fmtQty(safeD(l.qtyUnits), "pcs", 0)}
+                    {choicesSummary(extras[l.productId], l.choices) && <span className="block text-[13px] text-fg-2">{choicesSummary(extras[l.productId], l.choices)}</span>}
                   </span>
                   {pricesVisible && <span className="tabular">{fmtMoney(safeD(l.qtyUnits).times(safeD(effectivePrice(l))))}</span>}
                 </li>
@@ -390,6 +407,7 @@ export function NewOrderForm({
             </p>
           )}
           <p className="mt-3 text-[13px] text-fg-2">Saving keeps the order as a draft. On the next screen you send it; it may need approval (for example when the customer has unpaid bills).</p>
+          {lines.some((l) => choicesSummary(extras[l.productId], l.choices)) && <p className="mt-1 text-[13px] text-fg-2">This order has customer choices, so a sales check comes before it is confirmed.</p>}
         </Card>
       )}
 

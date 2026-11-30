@@ -21,6 +21,7 @@ import { PlainItemChip, SELLABLE_ITEM_TEXT, WhatIs, NEXT_WRAP } from "../../_eng
 import { ProductFields } from "../product-fields";
 import { labellingText, shelfText } from "../words";
 import { SkuFields } from "./sku-fields";
+import { ChoicesCard, WhoCanBuyCard } from "./custprod-cards";
 
 export const metadata = { title: "Product" };
 
@@ -142,6 +143,10 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           </details>
         )}
       </Card>
+
+      {/* ADR-144: who may buy it and what customers choose on an order line. */}
+      <WhoCanBuyCard ctx={ctx} productId={p.id} productName={p.name} />
+      <ChoicesCard ctx={ctx} productId={p.id} productName={p.name} />
 
       {canEdit ? (
         // ADR-123: folded so the next step keeps the one green button; same form, same action.

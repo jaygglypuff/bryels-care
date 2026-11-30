@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { NextApprover } from "@/ui/next-approver";
-import { salesNextActors } from "@/modules/sales";
+import { customerOnlyProducts, salesNextActors } from "@/modules/sales";
 import { notFound } from "next/navigation";
 import { requireContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
@@ -54,6 +54,8 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
   }
   const c = d.customer;
   const samples = await customerSamples(ctx, c.id);
+  // ADR-144: the products that are only for this customer (needs product view too).
+  const ownProducts = ctx.can("masterdata.product.view") ? await customerOnlyProducts(ctx, c.id) : null;
   const [segLabels, segOptions] = await Promise.all([customerSegmentLabels(ctx), customerSegmentOptions(ctx, { keep: c.segment })]);
   const canEdit = ctx.can("masterdata.customer.edit");
   const canReq = ctx.can("masterdata.customer_requirement.create");
@@ -291,6 +293,28 @@ export default async function CustomerDetailPage({ params, searchParams }: { par
             )}
             {canEdit && opts && <ItemCodeForm customerId={c.id} products={opts.products} />}
           </Card>
+
+          {ownProducts && (
+            <Card>
+              <CardTitle>Products only for {c.name}</CardTitle>
+              {ownProducts.length === 0 ? (
+                <p className="text-[13px] text-muted" data-testid="own-products-none">
+                  None. To keep a product for this customer only, open the product and use &quot;Who can buy it&quot;.
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-1 text-[14px]" data-testid="own-products">
+                  {ownProducts.map((p) => (
+                    <li key={p.id}>
+                      <Link href={`/masterdata/products/${p.id}`} className="font-medium text-primary-text hover:underline">
+                        {p.name}
+                      </Link>
+                      {p.alsoFor.length ? <span className="text-[13px] text-fg-2"> · also for {p.alsoFor.join(", ")}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          )}
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">

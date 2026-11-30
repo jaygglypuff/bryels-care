@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { requireContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
 import { D } from "@/lib/qty";
-import { canSeePrices, customerOptions, getOrder, manilaToday, priceBook, productAvailability } from "@/modules/sales";
+import { canSeePrices, customerOptions, orderEntryProductExtras, getOrder, manilaToday, priceBook, productAvailability } from "@/modules/sales";
 import { Banner } from "@/ui/status";
 import { LinkButton, PageHeader } from "@/ui/core";
 import { PageIntro } from "@/ui/guide";
@@ -36,6 +36,7 @@ export default async function EditOrderPage({ params }: { params: Promise<{ orde
     );
   }
   const [customers, products] = await Promise.all([customerOptions(ctx), productAvailability(ctx)]);
+  const extras = await orderEntryProductExtras(ctx, products.map((p) => p.id)); // ADR-144
   const prices = canSeePrices(ctx);
   const books: PriceBooks = prices ? { [order.customerId]: await priceBook(ctx, order.customerId) } : {};
   return (
@@ -53,6 +54,7 @@ export default async function EditOrderPage({ params }: { params: Promise<{ orde
         siteName={ctx.currentSite.name}
         priceBooks={books}
         pricesVisible={prices}
+        extras={extras}
         action={editOrderAction}
         initial={{
           orderId: order.id,
@@ -62,7 +64,7 @@ export default async function EditOrderPage({ params }: { params: Promise<{ orde
           notes: order.notes ?? "",
           shipToAddressId: order.shipToAddressId ?? "",
           billToAddressId: order.billToAddressId ?? "",
-          lines: lines.map((l) => ({ productId: l.productId, qtyUnits: D(l.qtyUnits).toString(), unitPrice: l.priceSource === "manual" && l.unitPrice ? D(l.unitPrice).toFixed(2) : "" })),
+          lines: lines.map((l) => ({ productId: l.productId, qtyUnits: D(l.qtyUnits).toString(), unitPrice: l.priceSource === "manual" && l.unitPrice ? D(l.unitPrice).toFixed(2) : "", choices: Object.fromEntries((l.choices ?? []).map((c) => [c.groupId, c.valueId ?? c.value])) })),
         }}
       />
     </>

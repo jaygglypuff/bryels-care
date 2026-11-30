@@ -60,6 +60,11 @@ export function ProductionOrderForm({ formulas, lines, today, prefill, initialPr
           {prefill && (
             <p className="rounded-[8px] border border-line bg-surface-2/60 px-3.5 py-3 text-[14px]">
               For customer order <span className="font-semibold">{prefill.salesOrderNumber}</span>, line {prefill.lineNo}: {prefill.missing} pieces are missing.
+              {prefill.choicesWords ? (
+                <span className="mt-1 block" data-testid="make-for-choices">
+                  The customer chose: <span className="font-semibold">{prefill.choicesWords}</span>. The floor sees this on the production order.
+                </span>
+              ) : null}
             </p>
           )}
           <Field label="What to make" htmlFor="productId" error={fe.productId}>

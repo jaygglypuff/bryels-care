@@ -8,7 +8,7 @@ import { audit } from "@/lib/audit";
 import { DomainError } from "@/lib/errors";
 import { choicesWords } from "@/lib/choices-words";
 import { canSeePrices, isUuid, money } from "./crm-support";
-import { onlyForWords } from "./product-customers";
+import { onlyForWords, productCustomerRules } from "./product-customers";
 
 /**
  * ADR-144 §2 products with choices (owner 2026-11-30: "customers may have products that are customizable").
@@ -408,4 +408,55 @@ export async function setChoiceValueCustomers(ctx: AuthContext, valueId: string,
       after: { onlyForListedCustomers: ids !== null, customerIds: ids ?? [] },
     });
   });
+}
+
+/* ------------------------------------------------------------------ staff order entry */
+
+export type OrderEntryProductExtras = {
+  /** "Only for these customers": the customers it is for (null = every customer) and the words. */
+  onlyFor: { customerIds: string[]; words: string } | null;
+  groups: (Omit<OfferedChoiceGroup, "values"> & { values: { id: string; label: string; extraAmount: string; customerIds: string[] | null }[] })[];
+};
+
+/**
+ * What the staff order form needs per product (sales.sales_order.create): who may buy it and the choices with the
+ * customers each limited option is for, so the form shows only what the chosen customer may pick. The server checks
+ * everything again on save (assertProductsForCustomer, resolveLineChoices).
+ */
+export async function orderEntryProductExtras(ctx: AuthContext, productIds: string[]): Promise<Record<string, OrderEntryProductExtras>> {
+  ctx.require("sales.sales_order.create");
+  const ids = [...new Set(productIds.filter(isUuid))];
+  const out: Record<string, OrderEntryProductExtras> = {};
+  if (!ids.length) return out;
+  const rules = await productCustomerRules(db, ctx.organizationId, ids);
+  const groups = await db
+    .select()
+    .from(productChoiceGroups)
+    .where(and(eq(productChoiceGroups.organizationId, ctx.organizationId), inArray(productChoiceGroups.productId, ids), eq(productChoiceGroups.status, "active")))
+    .orderBy(asc(productChoiceGroups.sortOrder), asc(productChoiceGroups.createdAt));
+  const values = groups.length
+    ? await db.select().from(productChoiceValues).where(and(inArray(productChoiceValues.groupId, groups.map((g) => g.id)), eq(productChoiceValues.status, "active"))).orderBy(asc(productChoiceValues.sortOrder), asc(productChoiceValues.createdAt))
+    : [];
+  const limited = values.filter((v) => v.onlyForListedCustomers).map((v) => v.id);
+  const limits = limited.length ? await db.select().from(productChoiceValueCustomers).where(inArray(productChoiceValueCustomers.valueId, limited)) : [];
+  const prices = canSeePrices(ctx);
+  for (const id of ids) {
+    const rule = rules.get(id);
+    const gs = groups.filter((g) => g.productId === id);
+    if (!rule && !gs.length) continue;
+    out[id] = {
+      onlyFor: rule ? { customerIds: [...rule.customerIds], words: onlyForWords(rule.customerNames) } : null,
+      groups: gs.map((g) => ({
+        id: g.id,
+        name: g.name,
+        kind: g.kind as ChoiceKind,
+        required: g.required,
+        maxLength: g.maxLength,
+        values: values
+          .filter((v) => v.groupId === g.id)
+          .map((v) => ({ id: v.id, label: v.label, extraAmount: prices ? money(v.extraAmount) : "0.00", customerIds: v.onlyForListedCustomers ? limits.filter((l) => l.valueId === v.id).map((l) => l.customerId) : null })),
+      })),
+    };
+  }
+  return out;
 }

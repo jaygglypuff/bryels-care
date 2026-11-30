@@ -261,3 +261,9 @@ export async function productCustomerOptions(ctx: AuthContext, productId: string
     .where(and(eq(customers.organizationId, ctx.organizationId), ne(customers.status, "inactive"), sql`not exists (select 1 from ${productCustomers} pc where pc.product_id = ${p.id} and pc.customer_id = ${customers.id})`))
     .orderBy(asc(customers.name));
 }
+
+/** Every customer that is not inactive (for "only for these customers" on a choice option; sales.product_customer.admin). */
+export async function productCustomerChoices(ctx: AuthContext) {
+  ctx.require("sales.product_customer.admin");
+  return db.select({ id: customers.id, name: customers.name }).from(customers).where(and(eq(customers.organizationId, ctx.organizationId), ne(customers.status, "inactive"))).orderBy(asc(customers.name));
+}

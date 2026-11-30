@@ -5,6 +5,7 @@ import { requireContext } from "@/lib/auth/context";
 import { fmtQty } from "@/lib/qty";
 import { db } from "@/db/client";
 import { PRODUCT_STATUSES, listProducts, productFamilies } from "@/modules/masterdata";
+import { onlyForWordsOf, productsWithChoices } from "@/modules/sales";
 import { Card, EmptyState, Input, LinkButton, PageHeader, Select } from "@/ui/core";
 import { MoreDetails, NextStep, PageIntro } from "@/ui/guide";
 import { MoreMenu } from "@/ui/more-menu";
@@ -24,6 +25,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   if (!ctx.can("masterdata.product.view")) return <Forbidden what="products" permission="masterdata.product.view" />;
   const sp = await searchParams;
   const rows = await listProducts(ctx, { q: sp.q, status: sp.status, family: sp.family });
+  // ADR-144: "Only for: …" and "Has choices" on each row.
+  const [onlyFor, withChoices] = await Promise.all([onlyForWordsOf(ctx, rows.map((r) => r.id)), productsWithChoices(ctx, rows.map((r) => r.id))]);
   const families = await productFamilies(db, ctx.organizationId);
   const familyLabel = new Map(families.map((f) => [f.value, f.label]));
   const filtered = !!(sp.q || sp.status || sp.family);
@@ -100,7 +103,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
               title={p.name}
               code={p.code}
               status={p.status !== "active" ? <PlainItemChip status={p.status} /> : undefined}
-              facts={`${familyLabel.get(p.family) ?? p.family} · ${pieceSizeWords(p)} · ${shelfText(p.shelfLifeDays)} · ${p.skuCount} way${p.skuCount === 1 ? "" : "s"} to sell`}
+              facts={[`${familyLabel.get(p.family) ?? p.family} · ${pieceSizeWords(p)} · ${shelfText(p.shelfLifeDays)} · ${p.skuCount} way${p.skuCount === 1 ? "" : "s"} to sell`, onlyFor.get(p.id), withChoices.has(p.id) ? "Customers choose options" : null].filter(Boolean).join(" · ")}
               aside={<span className="tabular">{fmtQty(p.onHand, "pcs", 0)}<span className="block text-[11px] text-muted">in stock</span></span>}
             />
           ))}

@@ -49,6 +49,8 @@ export const OrderLineSchema = z.object({
     .optional()
     .transform((v) => (v ? v : null))
     .pipe(PRICE.nullable()),
+  /** ADR-144: choice group id → option id or typed text (checked by the order service). */
+  choices: z.record(z.string().uuid(), z.string().max(400)).optional(),
 });
 
 export const NewOrderSchema = z.object({

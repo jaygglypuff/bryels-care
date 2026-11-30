@@ -317,6 +317,12 @@ export default async function OrderDetailPage({ params, searchParams }: { params
                       <tr key={l.id} className="align-top">
                         <td className="px-4 py-2.5">
                           <p className={gone ? "font-medium text-muted line-through" : "font-medium"}>{l.productName}</p>
+                          {l.choicesWords && (
+                            // ADR-144: the customer's choices, as written on the line when it was ordered.
+                            <p className="text-[13px] text-fg" data-testid="line-choices-words">
+                              {l.choicesWords}
+                            </p>
+                          )}
                           {gone && <p className="text-[13px] text-fg-2" data-testid="line-cancelled">Taken off the order (see What happened).</p>}
                           <p className="font-mono text-[12px] text-muted">
                             {l.sku}
@@ -366,6 +372,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
                     <li key={l.salesOrderLineId} className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-line p-3">
                       <div className="min-w-0 text-[14px]">
                         <p className="font-medium">{l.productName}</p>
+                        {l.choicesWords && <p className="text-[13px] text-fg">{l.choicesWords}</p>}
                         <p className="text-fg-2">
                           {fmtQty(l.missing, "pcs", 0)} missing · ordered {fmtQty(l.ordered, "", 0)}, free on the shelf {fmtQty(l.freeStock, "", 0)}
                           {l.comingText ? `, ${l.comingText}` : ""}

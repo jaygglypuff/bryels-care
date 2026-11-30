@@ -1,5 +1,5 @@
 import { requireContext } from "@/lib/auth/context";
-import { canSeePrices, customerOptions, manilaToday, priceBook, productAvailability } from "@/modules/sales";
+import { canSeePrices, customerOptions, orderEntryProductExtras, manilaToday, priceBook, productAvailability } from "@/modules/sales";
 import { EmptyState, LinkButton, PageHeader } from "@/ui/core";
 import { PageIntro } from "@/ui/guide";
 import { Forbidden } from "../../forbidden";
@@ -13,6 +13,7 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
   if (!ctx.can("sales.sales_order.create")) return <Forbidden what="entering customer orders" permission="sales.sales_order.create" />;
   const { customer } = await searchParams;
   const [customers, products] = await Promise.all([customerOptions(ctx), productAvailability(ctx)]);
+  const extras = await orderEntryProductExtras(ctx, products.map((p) => p.id)); // ADR-144
   const prices = canSeePrices(ctx);
   const books: PriceBooks = {};
   if (prices) for (const c of customers) books[c.id] = await priceBook(ctx, c.id);
@@ -35,6 +36,7 @@ export default async function NewOrderPage({ searchParams }: { searchParams: Pro
           siteName={ctx.currentSite.name}
           priceBooks={books}
           pricesVisible={prices}
+          extras={extras}
         />
       )}
     </>
