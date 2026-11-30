@@ -466,7 +466,8 @@ async function applyMove(
 }
 
 /** One staff command for every move of the state machine (the page offers only the moves this person may make). */
-export async function changeProductRequest(ctx: AuthContext, input: ProductRequestChangeInput, opts: { now?: Date } = {}) {
+/** `opts.tellCustomer: false` only for the demo seed (no email to the fictional demo addresses through a real provider). */
+export async function changeProductRequest(ctx: AuthContext, input: ProductRequestChangeInput, opts: { now?: Date; tellCustomer?: boolean } = {}) {
   ctx.require(VIEW);
   const to = input.to;
   if (!(PRODUCT_REQUEST_STATUSES as readonly string[]).includes(to)) throw new DomainError("validation", "Choose the next step.");
@@ -498,7 +499,7 @@ export async function changeProductRequest(ctx: AuthContext, input: ProductReque
     await applyMove(tx, { kind: "staff", ctx }, r, to, { reason, onBehalf: role.onBehalf, offer, now });
     return { id: r.id, requestNumber: r.requestNumber, status: to };
   });
-  if (TELL_CUSTOMER.includes(to)) await tellCustomer(ctx.organizationId, result.id, { kind: "status", status: to });
+  if (TELL_CUSTOMER.includes(to) && opts.tellCustomer !== false) await tellCustomer(ctx.organizationId, result.id, { kind: "status", status: to });
   return result;
 }
 
@@ -560,7 +561,7 @@ export async function customerAnswer(a: PortalRequestActor, requestId: string, i
 /* ------------------------------------------------------------------ messages, checks, product, recipe */
 
 /** Staff write on a request: a message to the customer (sales) or an internal note (anyone working on it). */
-export async function addProductRequestMessage(ctx: AuthContext, input: { requestId: string; body: string; toCustomer: boolean }) {
+export async function addProductRequestMessage(ctx: AuthContext, input: { requestId: string; body: string; toCustomer: boolean }, opts: { tellCustomer?: boolean } = {}) {
   ctx.require(VIEW);
   const body = (input.body ?? "").trim();
   if (body.length < 1 || body.length > 2000) throw new DomainError("validation", "Type the message (at most 2,000 letters).", { fieldErrors: { body: "Type the message (at most 2,000 letters)." } });
@@ -577,7 +578,7 @@ export async function addProductRequestMessage(ctx: AuthContext, input: { reques
     await audit(tx, ctx, { action: "sales.product_request.message_added", entityType: "product_request", entityId: r.id, entityNumber: r.requestNumber, siteId: r.siteId, after: { toCustomer: input.toCustomer, length: body.length } });
     return { id: r.id };
   });
-  if (input.toCustomer) await tellCustomer(ctx.organizationId, out.id, { kind: "message" });
+  if (input.toCustomer && opts.tellCustomer !== false) await tellCustomer(ctx.organizationId, out.id, { kind: "message" });
   return out;
 }
 
