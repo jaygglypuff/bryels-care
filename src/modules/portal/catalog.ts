@@ -3,7 +3,7 @@ import { and, asc, eq, gt, isNull, lte, or } from "drizzle-orm";
 import Decimal from "decimal.js";
 import { db, type DbOrTx } from "@/db/client";
 import { customerPortalTenants, portalCatalogItems, priceListLines, priceLists, products } from "@/db/schema";
-import { effectiveRequirements, itemCodeMap } from "@/modules/sales";
+import { effectiveRequirements, itemCodeMap, productsNotForCustomer } from "@/modules/sales";
 import type { PortalAuthContext } from "./context";
 import { manilaDate } from "./support";
 
@@ -15,7 +15,8 @@ import { manilaDate } from "./support";
  *   2. an approved, effective W3D price list prices it for this customer: the customer's own list, or
  *      (catalogue mode `all_priced` / `curated`) the general list where the customer's list does not
  *      price the product — the same rule `resolvePrice` applies to orders;
- *   3. in mode `curated`, Bryel's Care staff added it to the tenant's allow-list (portal_catalog_items).
+ *   3. in mode `curated`, Bryel's Care staff added it to the tenant's allow-list (portal_catalog_items);
+ *   4. ADR-144: it is not "only for" other customers (products.only_for_listed_customers / product_customers).
  *
  * The approved customer requirements in force (MOQ, lead time) are shown with each item and applied
  * again at submission by the W3D order service. Stock quantities, locations, costs and supplier data
@@ -58,6 +59,8 @@ export async function catalogueFor(q: DbOrTx, t: TenantRef, on = manilaDate()): 
       ),
     )
     .orderBy(asc(products.skuCode));
+  // ADR-144: a product "only for these customers" is never in another customer's catalogue, in any mode.
+  const notForThem = await productsNotForCustomer(q, t.organizationId, t.customerId);
   const own = new Set(rows.filter((r) => r.kind === "customer" && r.customerId === t.customerId).map((r) => r.product.id));
   let curated: Set<string> | null = null;
   if (t.catalogMode === "curated") {
@@ -70,6 +73,7 @@ export async function catalogueFor(q: DbOrTx, t: TenantRef, on = manilaDate()): 
     // The customer's own list replaces the general list for a product it prices (resolvePrice rule).
     if (!isOwn && own.has(r.product.id)) continue;
     if (curated && !curated.has(r.product.id)) continue;
+    if (notForThem.has(r.product.id)) continue;
     const e = byProduct.get(r.product.id) ?? { product: r.product, currency: r.currency, breaks: new Map<string, string>() };
     const key = new Decimal(r.minQty).toString();
     // Two approved overlapping versions cannot exist (W3D); keep the lowest amount defensively.

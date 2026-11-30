@@ -438,6 +438,8 @@ export const PERMISSIONS = [
   "inventory.takeout.approve",
   "inventory.takeout.void",
   "inventory.takeout.export",
+  // ADR-144: which customers may buy a product ("Only for these customers") and a choice value
+  "sales.product_customer.admin",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -1583,6 +1585,17 @@ const TAKEOUT_GRANTS: Record<string, readonly Permission[]> = {
   auditor: ["inventory.takeout.export"],
 };
 for (const [role, grants] of Object.entries(TAKEOUT_GRANTS)) {
+  if (ROLE_BUNDLES[role]) ROLE_BUNDLES[role].permissions = [...new Set([...ROLE_BUNDLES[role].permissions, ...grants])];
+}
+
+// ADR-144: "Only for these customers" on a product or a choice value is a sales decision (S: it decides what a customer
+// may see and buy). sales_cs at the assignment's sites (products and customers are organization records, so the grant
+// works organization-wide like masterdata.customer.edit); owner_director holds every string. Choice groups themselves
+// need masterdata.product.edit and their extra prices sales.price_list.edit (no new string).
+const CUSTPROD_GRANTS: Record<string, readonly Permission[]> = {
+  sales_cs: ["sales.product_customer.admin"],
+};
+for (const [role, grants] of Object.entries(CUSTPROD_GRANTS)) {
   if (ROLE_BUNDLES[role]) ROLE_BUNDLES[role].permissions = [...new Set([...ROLE_BUNDLES[role].permissions, ...grants])];
 }
 

@@ -36,6 +36,7 @@ import { approvalProgress, canDecide, recordDecision, stepRoles } from "./crm-ap
 import { addDaysIso, businessDate, canSeePrices, discountPct, formatAddress, idempotent, isUuid, money, salesTaxRatePct, totals } from "./crm-support";
 import { evaluateCredit } from "./credit";
 import { resolvePrice } from "./price-lists";
+import { assertProductsForCustomer } from "./product-customers";
 import { itemCodeMap, requirementSnapshot, type RequirementSnapshot } from "./requirements";
 import { invoiceStageHidden, shownOrderStatus, shownTransitions } from "./invoice-stage";
 
@@ -438,6 +439,8 @@ async function priceLines(tx: Tx, ctx: AuthContext, customerId: string, lines: N
   // W2G (US-1-22): only active products are sold; draft and discontinued ones are refused.
   const notSold = prods.filter((p) => p.status !== "active");
   if (notSold.length) throw new DomainError("validation", `Not available for sale: ${notSold.map((p) => `${p.name} (${p.status})`).join(", ")}.`, { field: "lines" });
+  // ADR-144: a product that is only for other customers is refused with the customers' names.
+  await assertProductsForCustomer(tx, ctx.organizationId, customerId, lines);
   const allowManual = await getSetting(tx, ctx.organizationId, "sales.order.allow_manual_price");
   const codes = await itemCodeMap(tx, customerId, productIds);
   const out: PricedLine[] = [];

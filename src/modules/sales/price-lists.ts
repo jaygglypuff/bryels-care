@@ -10,6 +10,7 @@ import { assertMayDeleteDraft, assertNeverSubmittedDraft, hardDeleteDraft } from
 import { notifyRoles } from "@/modules/platform";
 import { approvalProgress, canDecide, decisionsOf, recordDecision, stepRoles } from "./crm-approvals";
 import { businessDate, isUuid, money } from "./crm-support";
+import { assertProductsForCustomer } from "./product-customers";
 
 /**
  * Price lists with approval and masking (US-4-03; docs/data-model.md §3.7, §4; permissions-matrix §6).
@@ -182,6 +183,7 @@ export async function createPriceList(ctx: AuthContext, input: PriceListInput) {
       (party ? `PL-${party.code}`.toUpperCase().replace(/[^A-Z0-9-]/g, "-").slice(0, 30) : "PL-GENERAL");
     const name = typedName ?? (party ? `Prices for ${party.name}`.slice(0, 120) : "General prices");
     await assertProducts(tx, ctx, lines.map((l) => l.productId));
+    if (party) await assertProductsForCustomer(tx, ctx.organizationId, input.customerId!, lines); // ADR-144
     const existing = await tx.select().from(priceLists).where(and(eq(priceLists.organizationId, ctx.organizationId), eq(priceLists.code, code))).orderBy(desc(priceLists.versionNo)).for("update");
     if (existing.some((v) => v.status === "draft" || v.status === "pending_approval")) throw new DomainError("conflict", `Price list ${code} already has a draft or pending version.`, { field: "code" });
     if (existing[0] && (existing[0].partyKind !== input.partyKind || existing[0].customerId !== (input.customerId || null))) {
@@ -237,6 +239,7 @@ export async function updatePriceListDraft(ctx: AuthContext, id: string, input: 
     const pl = await loadList(tx, ctx, id, true);
     if (pl.status !== "draft") throw new DomainError("state", `Price list ${pl.code} v${pl.versionNo} is ${pl.status.replace(/_/g, " ")}. Only a draft can be changed; start a new version to change approved prices.`);
     await assertProducts(tx, ctx, lines.map((l) => l.productId));
+    if (pl.customerId) await assertProductsForCustomer(tx, ctx.organizationId, pl.customerId, lines); // ADR-144
     const beforeLines = await tx.select().from(priceListLines).where(eq(priceListLines.priceListId, id));
     await tx.delete(priceListLines).where(eq(priceListLines.priceListId, id));
     await insertLines(tx, id, pl.currency, lines);

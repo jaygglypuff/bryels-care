@@ -17,6 +17,7 @@ import { approvalProgress, canDecide, decisionsOf, recordDecision, stepRoles } f
 import { addDaysIso, businessDate, canSeePrices, discountPct, formatAddress, idempotent, isUuid, money, salesTaxRatePct, totals } from "./crm-support";
 import { createOrderInTx } from "./orders";
 import { resolvePrice } from "./price-lists";
+import { assertProductsForCustomer } from "./product-customers";
 
 /**
  * Quotations convertible to orders (US-4-04, W09-01; docs/data-model.md §3.7, numbering QT).
@@ -194,6 +195,7 @@ async function priceQuoteLines(tx: DbOrTx, ctx: AuthContext, customerId: string,
   if (prods.length !== ids.length) throw new DomainError("validation", "One of the products was not found.", { field: "lines" });
   const notSold = prods.filter((p) => p.status !== "active");
   if (notSold.length) throw new DomainError("validation", `Not available for sale: ${notSold.map((p) => p.name).join(", ")}.`, { field: "lines" });
+  await assertProductsForCustomer(tx, ctx.organizationId, customerId, lines); // ADR-144
   const allowManual = await getSetting(tx, ctx.organizationId, "sales.order.allow_manual_price");
   const fieldErrors: Record<string, string> = {};
   const out: { productId: string; qtyUnits: string; unitAmount: string; listUnitAmount: string | null; discountPct: string; priceListLineId: string | null; priceListId: string | null }[] = [];
