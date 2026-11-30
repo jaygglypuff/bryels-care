@@ -17,6 +17,9 @@ export const PORTAL_CAPABILITIES = [
   "portal.account.edit",
   "portal.user.admin",
   "portal.payment.create",
+  // ADR-145: "Ask for a new product": see the company's requests (both roles); ask, answer and withdraw (Buyer).
+  "portal.product_request.view",
+  "portal.product_request.create",
 ] as const;
 export type PortalCapability = (typeof PORTAL_CAPABILITIES)[number];
 
@@ -26,12 +29,12 @@ export const PORTAL_ROLE_BUNDLES: Record<PortalRole, { name: string; description
   portal_buyer: {
     name: "Buyer",
     description: "Sees the approved catalogue, places and reorders orders, follows deliveries and downloads the company's documents.",
-    capabilities: ["portal.catalog.view", "portal.order.create", "portal.order.view", "portal.quote.view", "portal.document.view", "portal.account.edit"],
+    capabilities: ["portal.catalog.view", "portal.order.create", "portal.order.view", "portal.quote.view", "portal.document.view", "portal.account.edit", "portal.product_request.view", "portal.product_request.create"],
   },
   portal_viewer: {
     name: "Viewer",
     description: "Sees the catalogue, orders and documents; cannot place orders.",
-    capabilities: ["portal.catalog.view", "portal.order.view", "portal.quote.view", "portal.document.view", "portal.account.edit"],
+    capabilities: ["portal.catalog.view", "portal.order.view", "portal.quote.view", "portal.document.view", "portal.account.edit", "portal.product_request.view"],
   },
 };
 

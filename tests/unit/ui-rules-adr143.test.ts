@@ -69,6 +69,8 @@ describe("R1 one status table", () => {
     ["src/modules/quality/complaints-rules.ts", "COMPLAINT_STATUS_LABEL", "complaint"],
     ["src/modules/maintenance/rules.ts", "MWO_STATUS_LABEL", "maintenance"],
     ["src/modules/inventory/takeout-rules.ts", "STATUS_WORDS", "takeout"],
+    ["src/modules/sales/product-request-rules.ts", "PRODUCT_REQUEST_STATUS_LABEL", "product_request"],
+    ["src/modules/sales/product-request-rules.ts", "PRODUCT_REQUEST_CUSTOMER_LABEL", "product_request_customer"],
   ];
   it.each(MODULE_MAPS)("every state of %s %s has a word in the table (%s)", (file, name, kind) => {
     const keys = keysOf(file, name);

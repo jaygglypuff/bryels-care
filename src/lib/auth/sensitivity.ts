@@ -83,7 +83,7 @@ const SENSITIVE: ReadonlySet<string> = new Set([
   "quality.test_result.approve", "quality.test_result.export", "quality.test_result.void",
   "sales.customer_return.approve", "sales.customer_return.post", "sales.portal_catalog.admin",
   "sales.portal_catalog.view", "sales.portal_user.view", "sales.price_list.approve", "sales.price_list.edit",
-  "sales.price_list.view", "sales.quote.approve", "sales.quote.export", "sales.sales_order.approve",
+  "sales.price_list.view", "sales.product_request.approve", "sales.product_request.void", "sales.quote.approve", "sales.quote.export", "sales.sales_order.approve",
   "sales.sales_order.export", "sales.sales_order.void", "sales.shipment.post", "sales.shipment.void",
 ]);
 
