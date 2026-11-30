@@ -79,7 +79,7 @@ const shot = (page, name, full = true) => page.screenshot({ path: path.join(SHOT
     await calm.locator('input[inputmode="numeric"]').fill('24');
     await marco.page.fill('#requestedDeliveryOn', inDays(21));
     await marco.page.getByRole('button', { name: 'Place order' }).click();
-    await marco.page.getByText(/Choose the scent/).first().waitFor({ timeout: 60000 });
+    await calm.locator("[data-field-error]").filter({ hasText: /Choose the scent\./ }).first().waitFor({ timeout: 60000 });
     log('a missing scent is refused at the field');
     const scentSelect = calm.locator('select').first();
     const options = await scentSelect.locator('option').allTextContents();

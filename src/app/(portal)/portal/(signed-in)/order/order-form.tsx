@@ -9,6 +9,7 @@ import { FormMessage, SubmitButton, useInPlaceAction } from "@/ui/form";
 import { Panel } from "@/ui/kit";
 import { portalPlaceOrder } from "../../actions";
 import { LineChoices, extraOf, wordsOf } from "@/ui/line-choices";
+import { fmtMoney } from "@/lib/qty";
 
 /** One line of the form: a catalogue product, the pieces and (ADR-144) the customer's choices. */
 type Row = { key: number; productId: string; qty: string; choices: Record<string, string> };
@@ -16,7 +17,8 @@ export type PortalPrefillLine = { productId: string; qty: string; choices?: Reco
 
 type Address = { id: string; label: string; text: string; isDefault: boolean };
 
-const fmt = (d: Decimal, currency: string) => `${currency} ${d.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
+// ADR-143 R6 (one money format): "₱1,234.56", the same as the option prices and the staff screens.
+const fmt = (d: Decimal, currency: string) => fmtMoney(d.toFixed(2), { currency });
 const dateWords = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-PH", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 const addDays = (iso: string, n: number) => {
   const d = new Date(`${iso}T00:00:00Z`);
@@ -174,7 +176,7 @@ export function OrderForm({ catalogue, addresses, fallbackAddress, today, prefil
                 </div>
                 {item.choiceGroups.length > 0 && (
                   <>
-                    <LineChoices groups={item.choiceGroups} value={row.choices} onChange={(choices) => setRow(row.key, { choices })} errors={fe} errorPrefix={`lines.${i}.choices.`} idPrefix={`ch-${row.key}`} namePrefix={`lines.${i}.choice.`} />
+                    <LineChoices groups={item.choiceGroups} value={row.choices} onChange={(choices) => setRow(row.key, { choices })} errors={fe} errorPrefix={`lines.${i}.choices.`} idPrefix={`ch-${row.key}`} namePrefix={`lines.${i}.choice.`} legend="Your choices" />
                     <div className="flex flex-wrap gap-3">
                       {isLastOfItem && (
                         <button type="button" onClick={() => addRow(item.productId)} className="min-h-[44px] text-left text-[14px] font-medium text-primary-text hover:underline">

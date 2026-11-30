@@ -53,6 +53,7 @@ export function LineChoices({
   idPrefix,
   pricesVisible = true,
   namePrefix,
+  legend = "Customer's choices",
 }: {
   groups: readonly ChoiceGroupOption[];
   value: Record<string, string>;
@@ -64,15 +65,20 @@ export function LineChoices({
   pricesVisible?: boolean;
   /** When set, each choice is also a named form field `${namePrefix}${groupId}` (the portal form posts them). */
   namePrefix?: string;
+  /** The box title: "Customer's choices" for staff, "Your choices" in the portal. */
+  legend?: string;
 }) {
   if (!groups.length) return null;
   return (
     <fieldset className="mt-3 rounded-[8px] border border-line bg-surface-2 px-3 py-2" data-testid="line-choices">
-      <legend className="px-1 text-[12.5px] font-semibold text-fg-2">Customer&apos;s choices</legend>
+      <legend className="px-1 text-[12.5px] font-semibold text-fg-2">{legend}</legend>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {groups.map((g) => {
           const id = `${idPrefix}-${g.id}`;
-          const err = errors[`${errorPrefix}${g.id}`];
+          // A "choose / type it" error from the last try goes away once the person has filled the choice in.
+          const raw = errors[`${errorPrefix}${g.id}`];
+          const filled = (value[g.id] ?? "").trim() !== "";
+          const err = raw && filled && /^(.*: )?(Choose|Type) the /.test(raw) ? undefined : raw;
           const label = g.required ? g.name : `${g.name} (if wanted)`;
           if (g.kind === "text") {
             const v = value[g.id] ?? "";
