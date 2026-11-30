@@ -3,7 +3,7 @@ import { and, asc, eq, gt, isNull, lte, or } from "drizzle-orm";
 import Decimal from "decimal.js";
 import { db, type DbOrTx } from "@/db/client";
 import { customerPortalTenants, portalCatalogItems, priceListLines, priceLists, products } from "@/db/schema";
-import { effectiveRequirements, itemCodeMap, productsNotForCustomer } from "@/modules/sales";
+import { effectiveRequirements, itemCodeMap, offeredChoices, productsNotForCustomer, type OfferedChoiceGroup } from "@/modules/sales";
 import type { PortalAuthContext } from "./context";
 import { manilaDate } from "./support";
 
@@ -34,6 +34,8 @@ export type PortalCatalogItem = {
   priceBreaks: { minQty: string; unitAmount: string }[];
   moq: string | null;
   leadTimeDays: number | null;
+  /** ADR-144: what the customer chooses on the line (only options offered to this customer; extra price per piece). */
+  choiceGroups: OfferedChoiceGroup[];
 };
 
 type TenantRef = { organizationId: string; customerId: string; tenantId: string; catalogMode: string };
@@ -83,6 +85,7 @@ export async function catalogueFor(q: DbOrTx, t: TenantRef, on = manilaDate()): 
   }
   const ids = [...byProduct.keys()];
   const codes = ids.length ? await itemCodeMap(q, t.customerId, ids) : new Map<string, string>();
+  const choices = await offeredChoices(q, t.organizationId, ids, t.customerId);
   const out: PortalCatalogItem[] = [];
   for (const [productId, e] of byProduct) {
     const req = await effectiveRequirements(q, t.organizationId, t.customerId, productId, on);
@@ -97,6 +100,7 @@ export async function catalogueFor(q: DbOrTx, t: TenantRef, on = manilaDate()): 
       priceBreaks: [...e.breaks.entries()].map(([minQty, unitAmount]) => ({ minQty, unitAmount })).sort((a, b) => new Decimal(a.minQty).cmp(b.minQty)),
       moq: req.moq?.valueNumeric != null ? new Decimal(req.moq.valueNumeric).toString() : null,
       leadTimeDays: req.lead_time?.valueNumeric != null ? Number(req.lead_time.valueNumeric) : null,
+      choiceGroups: choices.get(productId) ?? [],
     });
   }
   return out;

@@ -4,7 +4,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import Decimal from "decimal.js";
 import { z } from "zod";
 import { db, type Tx } from "@/db/client";
-import { type BatchPlanStored, batches, formulaRevisions, formulas, productionLines, productionPlanLines, products, salesOrders, users, workOrderStateTransitions, workOrders } from "@/db/schema";
+import { type BatchPlanStored, batches, formulaRevisions, formulas, productionLines, productionPlanLines, products, salesOrderLines, salesOrders, users, workOrderStateTransitions, workOrders } from "@/db/schema";
 import { uuidv7 } from "uuidv7";
 import { audit } from "@/lib/audit";
 import type { AuthContext } from "@/lib/auth/context";
@@ -65,6 +65,8 @@ export const workOrderInputSchema = z
       .or(z.literal("").transform(() => null)),
     notes: optText(1000),
     salesOrderId: optUuid,
+    /** ADR-144: the line of the customer order it makes (its choices reach the floor; set-aside gives it these pieces). */
+    salesOrderLineId: optUuid,
     /** ADR-138: what an order with no customer order is made for (stock | online_shop | samples | other). */
     madeFor: z.enum(MADE_FOR, { message: "Choose what it is made for." }).nullish().or(z.literal("").transform(() => null)),
     madeForNote: optText(200),
@@ -141,6 +143,10 @@ async function resolveFields(tx: Tx, ctx: AuthContext, siteId: string, input: Re
   if (input.salesOrderId) {
     const [so] = await tx.select().from(salesOrders).where(eq(salesOrders.id, input.salesOrderId)).limit(1);
     if (!so || so.organizationId !== ctx.organizationId || so.siteId !== siteId) throw new DomainError("validation", "Choose a sales order of this site.", { field: "salesOrderId" });
+    if (input.salesOrderLineId) {
+      const [sl] = await tx.select({ salesOrderId: salesOrderLines.salesOrderId, productId: salesOrderLines.productId }).from(salesOrderLines).where(eq(salesOrderLines.id, input.salesOrderLineId)).limit(1);
+      if (!sl || sl.salesOrderId !== so.id || sl.productId !== product.id) throw new DomainError("validation", "Choose a line of that customer order with this product.", { field: "salesOrderLineId" });
+    }
   }
   return { product, formula, sizeG };
 }
@@ -174,6 +180,7 @@ export async function insertWorkOrder(tx: Tx, ctx: AuthContext, raw: unknown, li
       productionLineId: input.productionLineId ?? null,
       productionPlanLineId: links.productionPlanLineId ?? null,
       salesOrderId: input.salesOrderId ?? null,
+      salesOrderLineId: input.salesOrderId ? (input.salesOrderLineId ?? null) : null,
       madeFor: input.salesOrderId ? null : (input.madeFor ?? null),
       madeForNote: !input.salesOrderId && input.madeFor === "other" ? input.madeForNote : null,
       qtyPlannedBase: totalG.toString(),
@@ -212,6 +219,7 @@ export async function insertWorkOrder(tx: Tx, ctx: AuthContext, raw: unknown, li
       plannedEnd: input.plannedEnd,
       neededBy: input.neededBy ?? null,
       salesOrderId: input.salesOrderId ?? null,
+      salesOrderLineId: input.salesOrderId ? (input.salesOrderLineId ?? null) : null,
       madeFor: input.salesOrderId ? null : (input.madeFor ?? null),
       madeForNote: !input.salesOrderId && input.madeFor === "other" ? input.madeForNote : null,
       targetUnits: input.targetUnits ?? null,

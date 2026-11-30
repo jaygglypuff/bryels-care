@@ -34,3 +34,4 @@ export { salesOrderApprovalVerdicts, quoteApprovalVerdicts, priceListApprovalVer
 export { salesNextActors, packCheckNext, type SalesHandoff } from "./next-approver"; // ADR-109
 // ADR-144: customer-only products and products with choices
 export * from "./product-customers";
+export * from "./product-choices";

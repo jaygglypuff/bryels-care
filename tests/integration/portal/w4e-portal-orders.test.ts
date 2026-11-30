@@ -61,7 +61,7 @@ describe("approved catalogue", () => {
       { minQty: "0", unitAmount: "72.50" },
       { minQty: "960", unitAmount: "70.00" },
     ]);
-    expect(Object.keys(a).sort()).toEqual(["currency", "customerItemCode", "leadTimeDays", "moq", "name", "priceBreaks", "productId", "sku", "unitsPerBox", "uom"].sort());
+    expect(Object.keys(a).sort()).toEqual(["choiceGroups", "currency", "customerItemCode", "leadTimeDays", "moq", "name", "priceBreaks", "productId", "sku", "unitsPerBox", "uom"].sort());
     expect(cat.map((i) => i.sku).sort()).toEqual(["ACS-135", "AHL-250", "GBS-135"]);
   });
 

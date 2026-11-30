@@ -24,6 +24,12 @@ export type StockCandidate = {
   onHand: string;
   reserved: string;
   available: string;
+  /**
+   * ADR-144: the customer order line with choices (Scent, label text …) this lot was made for (lot → batch → production
+   * order → `work_orders.sales_order_line_id`), else null. Such pieces are only for that line: set-aside gives them to it
+   * and to nothing else, and counts nothing else for it.
+   */
+  madeForLineId: string | null;
 };
 
 /**
@@ -71,6 +77,8 @@ export async function freeFinishedStock(q: DbOrTx, siteId: string, productIds?: 
       locationCode: locations.code,
       onHand: inventoryBalances.qtyBase,
       reserved: sql<string>`coalesce(${reserved.qty}, 0)::text`,
+      madeForLineId: sql<string | null>`(select w.sales_order_line_id from batches b join work_orders w on w.id = b.work_order_id join sales_order_lines sl on sl.id = w.sales_order_line_id
+                                         where b.id = ${inventoryLots.sourceBatchId} and sl.choices is not null limit 1)`,
     })
     .from(inventoryBalances)
     .innerJoin(inventoryLots, eq(inventoryLots.id, inventoryBalances.lotId))

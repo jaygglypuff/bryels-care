@@ -1,5 +1,6 @@
 import "server-only";
 import { madeForText } from "./made-for";
+import { choicesWords } from "@/lib/choices-words";
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import Decimal from "decimal.js";
 import { db } from "@/db/client";
@@ -67,6 +68,8 @@ export type ProductionOrderInput = {
   neededBy?: string | null;
   /** "Make for this order": the customer order this production order is for (work_orders.sales_order_id). */
   salesOrderId?: string | null;
+  /** ADR-144: the line of that order it makes (needed for a line with customer choices; the floor reads them). */
+  salesOrderLineId?: string | null;
   productionLineId?: string | null;
   notes?: string | null;
   idempotencyKey?: string | null;
@@ -124,6 +127,14 @@ export async function createProductionOrder(ctx: AuthContext, input: ProductionO
     if (!(MAKE_FOR_SALES_STATUSES as readonly string[]).includes(so.status)) throw new DomainError("state", `Customer order ${so.orderNumber} is ${so.status.replace(/_/g, " ")}; products are made only for open customer orders.`, { field: "salesOrderId" });
     neededBy ??= so.requestedDeliveryOn ?? null;
   }
+  // ADR-144: the order line (with its customer choices) this production order makes; it must be a line of that order and of the same product.
+  const salesOrderLineId = input.salesOrderLineId?.trim() || null;
+  if (salesOrderLineId) {
+    if (!salesOrderId) throw new DomainError("validation", "Choose the customer order first.", { field: "salesOrderId" });
+    const [sl] = UUID.test(salesOrderLineId) ? await db.select({ salesOrderId: salesOrderLines.salesOrderId, productId: salesOrderLines.productId }).from(salesOrderLines).where(eq(salesOrderLines.id, salesOrderLineId)).limit(1) : [];
+    if (!sl || sl.salesOrderId !== salesOrderId) throw new DomainError("not_found", "Customer order line not found in your sites.");
+    if (sl.productId !== input.productId) throw new DomainError("validation", "This production order makes another product than the customer order line.", { field: "productId" });
+  }
   // ADR-116 (owner bug report 2026-11-06): only a product whose recipe AND steps are approved and in use on the planned
   // start can be ordered; otherwise the same plain sentence the New order screen shows (who approves next).
   if (UUID.test(input.productId ?? "") && DATE.test(input.plannedStart ?? "")) {
@@ -165,6 +176,7 @@ export async function createProductionOrder(ctx: AuthContext, input: ProductionO
     plannedEnd: input.plannedEnd || input.plannedStart,
     neededBy,
     salesOrderId,
+    salesOrderLineId,
     targetUnits: units,
     productionLineId: input.productionLineId || null,
     notes: input.notes || null,
@@ -684,6 +696,8 @@ export type MakeForLine = {
   batchCount: number | null;
   unitsPerBatch: string | null;
   neededBy: string | null;
+  /** ADR-144: the customer's choices on this line ("Scent: Lavender · Label: 'For Isla Spa'"), empty when none. */
+  choicesWords: string;
   /** ADR-131 (C-office bug B11): the planner was already asked to make this shortage (the message exists). */
   asked?: boolean;
   /** When the planner was asked (the message time), for "Asked the planner on …". */
@@ -721,6 +735,10 @@ async function shortfallsFrom(ctx: AuthContext, cover: SiteOrderCover, orderIds:
   const wanted = orderIds.map((id) => cover.orders.find((o) => o.orderId === id)).filter((o): o is SiteOrderCover["orders"][number] => !!o);
   const productIds = [...new Set(wanted.flatMap((o) => o.lines.map((l) => l.productId)))];
   const prods = productIds.length ? await db.select().from(products).where(inArray(products.id, productIds)) : [];
+  const lineIds = wanted.flatMap((o) => o.lines.map((l) => l.lineId));
+  const lineChoices = new Map(
+    (lineIds.length ? await db.select({ id: salesOrderLines.id, choices: salesOrderLines.choices }).from(salesOrderLines).where(inArray(salesOrderLines.id, lineIds)) : []).map((r) => [r.id, choicesWords(r.choices)]),
+  );
   const effs = new Map<string, Awaited<ReturnType<typeof getEffectiveFormulaRevision>> | null>();
   const out: MakeForLine[] = [];
   for (const o of wanted) {
@@ -746,6 +764,7 @@ async function shortfallsFrom(ctx: AuthContext, cover: SiteOrderCover, orderIds:
         batchCount: eff && l.missing.gt(0) ? batchesFor(l.missing, eff.rev.referenceBatchSizeG, eff.rev.theoreticalYieldPct, product.unitNetMassG) : null,
         unitsPerBatch: per?.toString() ?? null,
         neededBy: o.requestedDeliveryOn ?? null,
+        choicesWords: lineChoices.get(l.lineId) ?? "",
       });
     }
   }

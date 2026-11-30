@@ -41,6 +41,13 @@ export function currentCycle(decisions: { cycle: number; decision: string }[]): 
   return closed.length ? Math.max(...closed) + 1 : 1;
 }
 
+/** ADR-144: the built-in step of an order with customer choices (see approvalProgress). */
+export const SALES_CHECK_LABEL = "Sales check of the customer's choices";
+export function salesCheckStep(step: number): EvaluatedStep {
+  // A-CUSTPROD-04 (owner to confirm): the site manager checks that the floor can make the choices; the owner as the top role.
+  return { step, label: SALES_CHECK_LABEL, ruleIds: [], roleCodes: ["site_manager", "owner_director"], permission: "sales.sales_order.approve", requiredCount: 1, posterMayEqualApprover: false, escalation: null };
+}
+
 export type ApprovalProgress = {
   steps: (EvaluatedStep & { approvals: { by: string; name: string; at: Date }[]; done: boolean })[];
   next: EvaluatedStep | null;
@@ -54,6 +61,12 @@ export async function approvalProgress(
   args: { recordType: RecordType; recordId: string; siteId: string | null; basis: ApprovalBasis; on?: Date; requesterIds?: (string | null | undefined)[] },
 ): Promise<ApprovalProgress> {
   const ev = await evaluateApprovalRules(q, organizationId, { documentType: args.recordType as ApprovalDocumentType, siteId: args.siteId, basis: args.basis, on: args.on });
+  // ADR-144: a customer order with customer choices (Scent, label text …) always waits for a sales check, after the
+  // configured steps, whatever the approval rules say (the owner cannot switch it off by deleting a rule). Any holder of
+  // sales.sales_order.approve at the order's site in the step's roles decides it (not the creator or submitter while SoD is on).
+  if (args.recordType === "sales_order" && (args.basis as Record<string, unknown>).has_choices === true) {
+    ev.steps.push(salesCheckStep(ev.steps.reduce((m, s) => Math.max(m, s.step), 0) + 1));
+  }
   const decisions = await decisionsOf(q, organizationId, args.recordType, args.recordId);
   const cycle = currentCycle(decisions);
   const open = decisions.filter((d) => d.cycle === cycle && d.decision === "approved");

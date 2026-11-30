@@ -58,7 +58,7 @@ export async function productAvailability(ctx: AuthContext) {
     .from(products)
     .where(and(eq(products.organizationId, ctx.organizationId), eq(products.status, "active"))) // W2G: only active products are sold
     .orderBy(products.skuCode);
-  const stock = await availableStock(db, ctx.currentSiteId);
+  const stock = (await availableStock(db, ctx.currentSiteId)).filter((s) => s.madeForLineId === null); // ADR-144: pieces made for a line with choices are not free
   return prods.map((p) => ({
     ...p,
     available: stock.filter((s) => s.productId === p.id).reduce((sum, s) => sum.plus(s.available), new Decimal(0)).toString(),
@@ -189,7 +189,7 @@ export async function allocateOrder(ctx: AuthContext, orderId: string, opts: { /
     if (!ALLOCATABLE_STATUSES.includes(o.status)) throw new DomainError("state", `Order ${o.orderNumber} is ${o.status.replace(/_/g, " ")}; only confirmed orders (or the remainder of a partial shipment) can be allocated.`);
 
     const lines = await tx
-      .select({ id: salesOrderLines.id, productId: salesOrderLines.productId, qty: salesOrderLines.qtyUnits, sku: products.skuCode, productName: products.name, minRemainingShelfLifeDays: salesOrderLines.minRemainingShelfLifeDays, requirementSnapshot: salesOrderLines.requirementSnapshot })
+      .select({ id: salesOrderLines.id, productId: salesOrderLines.productId, qty: salesOrderLines.qtyUnits, sku: products.skuCode, productName: products.name, minRemainingShelfLifeDays: salesOrderLines.minRemainingShelfLifeDays, requirementSnapshot: salesOrderLines.requirementSnapshot, hasChoices: sql<boolean>`${salesOrderLines.choices} is not null` })
       .from(salesOrderLines)
       .innerJoin(products, eq(products.id, salesOrderLines.productId))
       .where(eq(salesOrderLines.salesOrderId, o.id))
@@ -242,7 +242,9 @@ export async function allocateOrder(ctx: AuthContext, orderId: string, opts: { /
       const rule = await resolveAllocationStrategy(tx, o.organizationId, { productId: line.productId, customerId: o.customerId });
       const lineMin = Math.max(req.minRemainingShelfLifeDays, rule.minShelfLifeDays ?? 0);
       result.minShelfLifeDays = Math.max(result.minShelfLifeDays, lineMin);
-      for (const c of sortCandidates(candidates.filter((x) => x.productId === line.productId), rule.strategy)) {
+      // ADR-144: a line with choices takes only the pieces made for it; other lines never take those pieces.
+      const forLine = (x: (typeof candidates)[number]) => x.productId === line.productId && (line.hasChoices ? x.madeForLineId === line.id : x.madeForLineId === null);
+      for (const c of sortCandidates(candidates.filter(forLine), rule.strategy)) {
         if (need.lte(0)) break;
         const left = daysUntil(c.expiresOn);
         if (left !== null && left < lineMin) {

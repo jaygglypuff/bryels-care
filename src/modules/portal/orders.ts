@@ -21,7 +21,7 @@ import { systemContext } from "@/lib/auth/system";
 import { DomainError } from "@/lib/errors";
 import { READ_ONLY_MESSAGE, getMaintenanceState, isReadOnlyFor } from "@/lib/maintenance";
 import { getSetting } from "@/lib/settings";
-import { createOrderInTx, formatAddress, submitOrderInTx } from "@/modules/sales";
+import { choicesWords, createOrderInTx, formatAddress, submitOrderInTx } from "@/modules/sales";
 import { portalCatalogueInTx, unitPriceFor, type PortalCatalogItem } from "./catalog";
 import type { PortalAuthContext } from "./context";
 import { portalDocumentHref } from "./documents";
@@ -69,7 +69,14 @@ export function portalStatusTone(s: string): "ok" | "info" | "warn" | "neu" | "b
   return "warn";
 }
 
-const Line = z.object({ productId: z.string().regex(UUID_RE, "Choose a product from your catalogue."), qty: z.string().trim().min(1, "Enter a quantity.") }).strict();
+const Line = z
+  .object({
+    productId: z.string().regex(UUID_RE, "Choose a product from your catalogue."),
+    qty: z.string().trim().min(1, "Enter a quantity."),
+    /** ADR-144: choice group id → chosen option id or the typed text (checked by the sales order service). */
+    choices: z.record(z.string().regex(UUID_RE), z.string().max(400)).optional().nullable(),
+  })
+  .strict();
 const PlaceSchema = z
   .object({
     lines: z.array(Line).min(1, "Add at least one product."),
@@ -96,15 +103,17 @@ function parseInput(raw: PortalOrderInput) {
 }
 
 /** Checks quantities and the catalogue; returns the lines W3D will price (no browser price ever travels). */
-async function checkLines(ctx: PortalAuthContext, lines: { productId: string; qty: string }[], catalogue: PortalCatalogItem[]) {
+async function checkLines(ctx: PortalAuthContext, lines: { productId: string; qty: string; choices?: Record<string, string> | null }[], catalogue: PortalCatalogItem[]) {
   const [maxLines, maxQty] = await Promise.all([getSetting(db, ctx.organizationId, "portal.order.max_lines"), getSetting(db, ctx.organizationId, "portal.order.max_qty_per_line")]);
   if (lines.length > maxLines) throw new DomainError("validation", `An order from the portal can have at most ${maxLines} lines. Split it, or ask your Bryel's Care sales contact.`, { field: "lines" });
   const byId = new Map(catalogue.map((c) => [c.productId, c]));
   const seen = new Set<string>();
   const fieldErrors: Record<string, string> = {};
   for (const [i, l] of lines.entries()) {
-    if (seen.has(l.productId)) fieldErrors[`lines.${i}.productId`] = "This product is already in the order; change that line's quantity instead.";
-    seen.add(l.productId);
+    // ADR-144: the same product may come twice with different choices (the sales service compares the chosen options).
+    const key = `${l.productId}|${JSON.stringify(Object.entries(l.choices ?? {}).filter(([, v]) => String(v).trim()).sort())}`;
+    if (seen.has(key)) fieldErrors[`lines.${i}.productId`] = "This product is already in the order; change that line's quantity instead.";
+    seen.add(key);
     if (!byId.has(l.productId)) fieldErrors[`lines.${i}.productId`] = "This product is not in your approved catalogue.";
     let q: Decimal | null = null;
     try {
@@ -116,7 +125,7 @@ async function checkLines(ctx: PortalAuthContext, lines: { productId: string; qt
     else if (q.gt(maxQty)) fieldErrors[`lines.${i}.qty`] = `At most ${maxQty.toLocaleString("en-PH")} pieces per line from the portal.`;
   }
   if (Object.keys(fieldErrors).length) throw new DomainError("validation", Object.values(fieldErrors)[0], { fieldErrors });
-  return lines.map((l) => ({ productId: l.productId, qtyUnits: new Decimal(l.qty).toString(), unitPrice: null }));
+  return lines.map((l) => ({ productId: l.productId, qtyUnits: new Decimal(l.qty).toString(), unitPrice: null, choices: l.choices ?? null }));
 }
 
 /**
@@ -257,7 +266,7 @@ export async function getPortalOrder(ctx: PortalAuthContext, orderId: string) {
   const [o] = await db.select().from(salesOrders).where(and(eq(salesOrders.id, orderId), visibleToCustomer(ctx.customerId, ctx.organizationId))).limit(1);
   if (!o) throw new DomainError("not_found", "Order not found.");
   const lines = await db
-    .select({ lineNo: salesOrderLines.lineNo, productId: salesOrderLines.productId, sku: products.skuCode, name: products.name, qty: salesOrderLines.qtyUnits, unitPrice: salesOrderLines.unitPrice, customerItemCode: salesOrderLines.customerItemCode, uom: products.baseUom })
+    .select({ lineNo: salesOrderLines.lineNo, productId: salesOrderLines.productId, sku: products.skuCode, name: products.name, qty: salesOrderLines.qtyUnits, unitPrice: salesOrderLines.unitPrice, customerItemCode: salesOrderLines.customerItemCode, uom: products.baseUom, choices: salesOrderLines.choices })
     .from(salesOrderLines)
     .innerJoin(products, eq(products.id, salesOrderLines.productId))
     .where(eq(salesOrderLines.salesOrderId, o.id))
@@ -314,6 +323,9 @@ export async function getPortalOrder(ctx: PortalAuthContext, orderId: string) {
       qty: new Decimal(l.qty).toString(),
       unitPrice: new Decimal(l.unitPrice).toFixed(2),
       lineTotal: new Decimal(l.qty).times(l.unitPrice).toFixed(2),
+      /** ADR-144: "Scent: Lavender · Label: 'For Isla Spa'" (the line's snapshot; no ids). */
+      choicesWords: choicesWords(l.choices),
+      choices: (l.choices ?? []).map((c) => ({ groupId: c.groupId, valueId: c.valueId, value: c.value })),
     })),
     timeline,
     shipments: ships.map((r) => ({
@@ -343,12 +355,12 @@ export async function reorderCart(ctx: PortalAuthContext, orderId: string, on = 
   const o = await getPortalOrder(ctx, orderId);
   const catalogue = await portalCatalogueInTx(db, ctx, on);
   const byId = new Map(catalogue.map((c) => [c.productId, c]));
-  const lines: { productId: string; sku: string; name: string; qty: string; unitPrice: string | null }[] = [];
+  const lines: { productId: string; sku: string; name: string; qty: string; unitPrice: string | null; choices: Record<string, string> }[] = [];
   const unavailable: { sku: string; name: string }[] = [];
   for (const l of o.lines) {
     const item = byId.get(l.productId);
     if (!item) unavailable.push({ sku: l.sku, name: l.name });
-    else lines.push({ productId: l.productId, sku: l.sku, name: l.name, qty: l.qty, unitPrice: unitPriceFor(item, l.qty) });
+    else lines.push({ productId: l.productId, sku: l.sku, name: l.name, qty: l.qty, unitPrice: unitPriceFor(item, l.qty), choices: Object.fromEntries(l.choices.map((c) => [c.groupId, c.valueId ?? c.value])) });
   }
   return { fromOrderNumber: o.orderNumber, customerPoNumber: null as string | null, lines, unavailable };
 }

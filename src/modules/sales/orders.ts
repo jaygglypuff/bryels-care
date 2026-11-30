@@ -7,6 +7,7 @@ import { uuidv7 } from "uuidv7";
 import { db, type Tx } from "@/db/client";
 import {
   SALES_ORDER_STATUSES,
+  type OrderLineChoice,
   auditEvents,
   customerAddresses,
   customers,
@@ -37,6 +38,7 @@ import { addDaysIso, businessDate, canSeePrices, discountPct, formatAddress, ide
 import { evaluateCredit } from "./credit";
 import { resolvePrice } from "./price-lists";
 import { assertProductsForCustomer } from "./product-customers";
+import { choicesWords, offeredChoices, resolveLineChoices, type ChoiceInput } from "./product-choices";
 import { itemCodeMap, requirementSnapshot, type RequirementSnapshot } from "./requirements";
 import { invoiceStageHidden, shownOrderStatus, shownTransitions } from "./invoice-stage";
 
@@ -336,6 +338,9 @@ export async function getOrder(ctx: AuthContext, orderId: string) {
       customerItemCode: line.customerItemCode,
       minRemainingShelfLifeDays: line.minRemainingShelfLifeDays,
       requirementSnapshot: line.requirementSnapshot as RequirementSnapshot | null,
+      /** ADR-144: the customer's choices as written on the line (snapshot) and in words. */
+      choices: (line.choices ?? null) as OrderLineChoice[] | null,
+      choicesWords: choicesWords(line.choices),
       allocated: allocated.toString(),
       shortfall: Decimal.max(D(line.qtyUnits).minus(allocated), 0).toString(),
       /** ADR-131: pieces of this line already sent out (a change never goes below it). */
@@ -409,8 +414,12 @@ export type NewOrderInput = {
   notes?: string | null;
   shipToAddressId?: string | null;
   billToAddressId?: string | null;
-  /** unitPrice empty/omitted → the approved price list price; a given price is a manual price (needs sales.price_list.view). */
-  lines: { productId: string; qtyUnits: string; unitPrice?: string | null }[];
+  /**
+   * unitPrice empty/omitted → the approved price list price; a given price is a manual price (needs sales.price_list.view).
+   * ADR-144 `choices`: group id → chosen option id, or the typed text; checked by resolveLineChoices. The price per piece
+   * is the resolved (list or quote) price plus the options' extra prices; a manual price is the whole price per piece.
+   */
+  lines: { productId: string; qtyUnits: string; unitPrice?: string | null; choices?: ChoiceInput | null }[];
   idempotencyKey?: string | null;
 };
 
@@ -424,13 +433,15 @@ type PricedLine = {
   priceSource: "price_list" | "manual" | "quote";
   discountPct: string;
   customerItemCode: string | null;
+  choices: OrderLineChoice[] | null;
+  choicesExtraAmount: string;
+  choicesKey: string | null;
 };
 
 /** Resolves every line's price (list, or manual where allowed) and checks the products. */
 async function priceLines(tx: Tx, ctx: AuthContext, customerId: string, lines: NewOrderInput["lines"], opts: { quotePrices?: Map<string, string> } = {}): Promise<PricedLine[]> {
   if (lines.length === 0) throw new DomainError("validation", "Add at least one line.", { field: "lines" });
   const productIds = [...new Set(lines.map((l) => l.productId))];
-  if (productIds.length !== lines.length) throw new DomainError("validation", "Each product may appear only once; combine the quantities into one line.", { field: "lines" });
   const prods = await tx
     .select({ id: products.id, name: products.name, status: products.status })
     .from(products)
@@ -443,16 +454,34 @@ async function priceLines(tx: Tx, ctx: AuthContext, customerId: string, lines: N
   await assertProductsForCustomer(tx, ctx.organizationId, customerId, lines);
   const allowManual = await getSetting(tx, ctx.organizationId, "sales.order.allow_manual_price");
   const codes = await itemCodeMap(tx, customerId, productIds);
+  // ADR-144: the choices offered to this customer; required ones are enforced here for every caller (staff, portal, quote).
+  const offered = await offeredChoices(tx, ctx.organizationId, productIds, customerId);
   const out: PricedLine[] = [];
   const fieldErrors: Record<string, string> = {};
+  const seen = new Set<string>();
   for (const [i, l] of lines.entries()) {
     const qty = D(l.qtyUnits);
+    const resolved = resolveLineChoices(offered.get(l.productId), l.choices);
+    if (!resolved.ok) {
+      for (const [k, v] of Object.entries(resolved.errors)) fieldErrors[`lines.${i}.${k}`] = `${prods.find((p) => p.id === l.productId)?.name ?? "This product"}: ${v}`;
+      continue;
+    }
+    const lineKey = `${l.productId}|${resolved.value.key ?? ""}`;
+    if (seen.has(lineKey)) {
+      fieldErrors[`lines.${i}.productId`] = resolved.value.key ? "This product with the same choices is already on the order; change that line's quantity instead." : "Each product may appear only once; combine the quantities into one line.";
+      continue;
+    }
+    seen.add(lineKey);
     if (!qty.isInteger() || qty.lte(0)) {
       fieldErrors[`lines.${i}.qtyUnits`] = "Whole pieces, at least 1.";
       continue;
     }
-    const list = await resolvePrice(tx, ctx.organizationId, customerId, l.productId, qty);
-    const fromQuote = opts.quotePrices?.get(l.productId);
+    const extra = resolved.value.extra;
+    const listBase = await resolvePrice(tx, ctx.organizationId, customerId, l.productId, qty);
+    // The price of this line as listed: the list price plus the chosen options (what a discount is measured against).
+    const list = listBase ? { ...listBase, unitAmount: money(D(listBase.unitAmount).plus(extra)) } : null;
+    const quoted = opts.quotePrices?.get(l.productId);
+    const fromQuote = quoted === undefined ? undefined : money(D(quoted).plus(extra));
     const manual = l.unitPrice !== undefined && l.unitPrice !== null && String(l.unitPrice).trim() !== "" ? String(l.unitPrice).trim() : null;
     let unitPrice: string;
     let source: PricedLine["priceSource"];
@@ -488,6 +517,9 @@ async function priceLines(tx: Tx, ctx: AuthContext, customerId: string, lines: N
       priceSource: source,
       discountPct: discountPct(list?.unitAmount ?? null, unitPrice),
       customerItemCode: codes.get(l.productId) ?? null,
+      choices: resolved.value.choices,
+      choicesExtraAmount: money(extra),
+      choicesKey: resolved.value.key,
     });
   }
   if (Object.keys(fieldErrors).length) throw new DomainError("validation", Object.values(fieldErrors)[0], { fieldErrors });
@@ -525,6 +557,9 @@ async function insertOrderLines(tx: Tx, orderId: string, lines: PricedLine[]) {
         priceSource: l.priceSource,
         discountPct: l.discountPct,
         customerItemCode: l.customerItemCode,
+        choices: l.choices,
+        choicesExtraAmount: l.choicesExtraAmount,
+        choicesKey: l.choicesKey,
       })),
     )
     .returning();
@@ -696,7 +731,9 @@ export async function submitOrderInTx(tx: Tx, ctx: AuthContext, orderId: string,
       const t = totals(lines.map((l) => ({ qty: l.line.qtyUnits, price: l.line.unitPrice })), rate);
       const credit = await evaluateCredit(tx, ctx.organizationId, c, t.total, o.id);
       const maxDiscount = lines.reduce((m, l) => Decimal.max(m, l.line.discountPct), new Decimal(0));
-      const basis = { amount: t.total, credit_check_failed: credit.failed, discount_pct: maxDiscount.toString() };
+      // ADR-144: an order with customer choices always waits for a sales check (crm-approvals adds the step).
+      const hasChoices = lines.some((l) => Array.isArray(l.line.choices) && l.line.choices.length > 0);
+      const basis: Record<string, string | boolean> = { amount: t.total, credit_check_failed: credit.failed, discount_pct: maxDiscount.toString(), ...(hasChoices ? { has_choices: true } : {}) };
       const now = new Date();
       await transitionOrder(tx, ctx, o, "submitted", { set: { submittedBy: ctx.userId, submittedAt: now, subtotalAmount: t.subtotal, taxAmount: t.tax, totalAmount: t.total } });
       await audit(tx, ctx, {
@@ -717,6 +754,7 @@ export async function submitOrderInTx(tx: Tx, ctx: AuthContext, orderId: string,
         const only = async (b: Record<string, string | boolean>) => (await evaluateApprovalRules(tx, ctx.organizationId, { documentType: "sales_order", siteId: o.siteId, basis: b })).steps.length > 0;
         if (await only({ amount: t.total })) reasons.push({ code: "amount", message: "Order value above the approval threshold" });
         if (maxDiscount.gt(0) && (await only({ discount_pct: maxDiscount.toString() }))) reasons.push({ code: "discount", message: `Price ${maxDiscount.toDecimalPlaces(1).toString()} % below the price list` });
+        if (hasChoices) reasons.push({ code: "choices", message: `Customer choices to check: ${lines.filter((l) => l.line.choices?.length).map((l) => `${l.sku} (${choicesWords(l.line.choices as OrderLineChoice[])})`).join("; ")}` });
       }
       if (progress.steps.length === 0) {
         await transitionOrder(tx, ctx, o, "confirmed", { set: { confirmedBy: ctx.userId, creditCheckStatus: credit.status, approvalReasons: null, approvalBasis: basis, warnings: warnings.length ? warnings : null } });

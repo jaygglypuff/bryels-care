@@ -15,7 +15,7 @@ import { addDailyLogAction, approveProductionOrderAction, assignProductionOrderA
 
 type FormulaOption = { formulaId: string; productId: string; productName: string; productSku: string; referenceBatchSizeG: string | null; theoreticalYieldPct?: string | null; unitNetMassG?: string | null; largestG?: string | null; largestFrom?: string | null; family?: string | null };
 
-export type MakeForPrefill = { salesOrderId: string; salesOrderNumber: string; lineNo: number; productId: string; missing: string; neededBy: string | null };
+export type MakeForPrefill = { salesOrderId: string; salesOrderLineId?: string; salesOrderNumber: string; lineNo: number; productId: string; missing: string; neededBy: string | null; choicesWords?: string };
 
 function MoreDetails({ children }: { children: ReactNode }) {
   return (
@@ -54,7 +54,7 @@ export function ProductionOrderForm({ formulas, lines, today, prefill, initialPr
   const [madeFor, setMadeFor] = useState("");
   const word = (current?.family ?? "").toLowerCase().includes("soap") ? "bars" : "pieces";
   return (
-    <ActionForm action={createProductionOrderAction} hidden={prefill ? { salesOrderId: prefill.salesOrderId } : undefined} submit="Create order" pending="Creating…" variant="cta" size="lg" className="flex flex-col gap-5">
+    <ActionForm action={createProductionOrderAction} hidden={prefill ? { salesOrderId: prefill.salesOrderId, salesOrderLineId: prefill.salesOrderLineId ?? "" } : undefined} submit="Create order" pending="Creating…" variant="cta" size="lg" className="flex flex-col gap-5">
       {(fe) => (
         <>
           {prefill && (

@@ -30,6 +30,7 @@ export async function createProductionOrderAction(_: ActionState, fd: FormData):
       quantityUnits: str(fd, "quantityUnits") || null,
       neededBy: str(fd, "neededBy") || null,
       salesOrderId: str(fd, "salesOrderId") || null,
+      salesOrderLineId: str(fd, "salesOrderLineId") || null,
       plannedStart: str(fd, "plannedStart") ?? "",
       plannedEnd: str(fd, "plannedEnd") || null,
       productionLineId: str(fd, "productionLineId") || null,

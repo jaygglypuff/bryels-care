@@ -67,7 +67,7 @@ export default async function NewProductionOrderPage({ searchParams }: { searchP
             formulas={formulas.map((f) => ({ ...f, largestG: largest[f.productId]?.grams ?? null, largestFrom: largest[f.productId]?.from ?? null, family: f.family ?? null }))}
             lines={opts.lines}
             today={opts.today}
-            prefill={usable ? { salesOrderId: usable.salesOrderId, salesOrderNumber: usable.salesOrderNumber, lineNo: usable.lineNo, productId: usable.productId, missing: usable.missing, neededBy: usable.neededBy } : null}
+            prefill={usable ? { salesOrderId: usable.salesOrderId, salesOrderLineId: usable.salesOrderLineId, salesOrderNumber: usable.salesOrderNumber, lineNo: usable.lineNo, productId: usable.productId, missing: usable.missing, neededBy: usable.neededBy, choicesWords: usable.choicesWords } : null}
             initialProductId={formulas.find((f) => f.productId === sp.product)?.productId ?? null}
           />
         </Card>
