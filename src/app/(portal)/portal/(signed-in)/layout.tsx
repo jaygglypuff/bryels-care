@@ -60,7 +60,7 @@ export default async function PortalLayout({ children }: { children: React.React
           <p className="mb-1.5 truncate text-[12.5px] text-fg-2 md:hidden" data-testid="portal-who">
             <span className="font-medium text-fg">{ctx.displayName}</span> · {ctx.customerName} · {role.name}
           </p>
-          <PortalNav canOrder={ctx.can("portal.order.create") && ctx.can("portal.catalog.view")} />
+          <PortalNav canOrder={ctx.can("portal.order.create") && ctx.can("portal.catalog.view")} canSeeRequests={ctx.can("portal.product_request.view")} />
         </div>
       </header>
       <main id="portal-main" className="mx-auto max-w-[1100px] px-4 py-5 sm:px-6 sm:py-6">

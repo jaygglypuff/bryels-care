@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, Home, Package, ShoppingBag } from "lucide-react";
+import { FileText, Home, Lightbulb, Package, ShoppingBag } from "lucide-react";
 import { cx } from "@/ui/core";
 
 const ITEMS = [
@@ -9,6 +9,8 @@ const ITEMS = [
   { href: "/portal/order", label: "Order", icon: ShoppingBag, needs: "order" as const },
   { href: "/portal/orders", label: "My orders", icon: Package },
   { href: "/portal/documents", label: "Documents", icon: FileText },
+  // ADR-145: ask for a product Bryel's Care does not make for you yet (both roles see the requests; buyers ask).
+  { href: "/portal/new-product", label: "New product", icon: Lightbulb, needs: "requests" as const },
 ];
 
 /**
@@ -16,12 +18,12 @@ const ITEMS = [
  * equal buttons with an icon (no sideways scroll at 390 px). The open page: green underline and dark text (phone:
  * tinted background), never a filled pill. "Order" is shown only to people who may order (Buyer).
  */
-export function PortalNav({ canOrder }: { canOrder: boolean }) {
+export function PortalNav({ canOrder, canSeeRequests = true }: { canOrder: boolean; canSeeRequests?: boolean }) {
   const path = usePathname();
-  const items = ITEMS.filter((i) => i.needs !== "order" || canOrder);
+  const items = ITEMS.filter((i) => (i.needs !== "order" || canOrder) && (i.needs !== "requests" || canSeeRequests));
   return (
     <nav aria-label="Customer portal">
-      <ul className={cx("grid gap-1 sm:flex sm:gap-6 sm:border-b sm:border-line", items.length === 4 ? "grid-cols-4" : "grid-cols-3")}>
+      <ul className={cx("grid gap-1 sm:flex sm:gap-6 sm:border-b sm:border-line", items.length === 5 ? "grid-cols-5" : items.length === 4 ? "grid-cols-4" : "grid-cols-3")}>
         {items.map((i) => {
           const active = i.exact ? path === i.href : path === i.href || path.startsWith(`${i.href}/`);
           const Icon = i.icon;
@@ -37,7 +39,8 @@ export function PortalNav({ canOrder }: { canOrder: boolean }) {
                 )}
               >
                 <Icon size={18} aria-hidden="true" className="sm:size-4" />
-                <span className="truncate">{i.label}</span>
+                {/* ADR-145: five doors on a 390 px phone; a two-word label may take two short lines there. */}
+                <span className="line-clamp-2 text-center leading-tight sm:truncate sm:leading-normal">{i.label}</span>
               </Link>
             </li>
           );
