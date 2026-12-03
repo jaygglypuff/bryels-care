@@ -6,8 +6,8 @@ import { renderForDisplay } from "@/modules/documents";
 import { currentDeliveryReceiptDocument } from "@/modules/sales";
 import { LinkButton } from "@/ui/core";
 import { Banner } from "@/ui/status";
-import { PrintButton } from "./print-button";
-import { RecordedDocument } from "../../recorded-document";
+import { PrintButton } from "@/ui/print-button";
+import { NotPrintableSheet, RecordedDocument } from "../../recorded-document";
 
 export const metadata = { title: "Delivery receipt" };
 export const dynamic = "force-dynamic";
@@ -56,6 +56,7 @@ export default async function DeliveryReceiptPage({ params }: { params: Promise<
       {ok && render?.css && render.body && (
         <RecordedDocument css={render.css} body={render.body} />
       )}
+      {!ok && <NotPrintableSheet title="Delivery receipt" reason={render ? "This copy cannot be reproduced exactly. Do not use it; ask an administrator." : "The delivery receipt is not recorded yet. Record it on the screen, then print."} />}
     </main>
   );
 }

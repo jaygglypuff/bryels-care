@@ -67,7 +67,7 @@ async function findRecords() {
   r.boxingNote = await one(sql`select id, document_number as no from generated_documents where document_kind = 'boxing_note' and status = 'ready' order by generated_at limit 1`);
   r.labelJob = await one(sql`select j.id from label_jobs j where j.status in ('ready','printed') order by j.requested_at desc limit 1`);
   r.lot = await one(sql`select id, lot_number as no from inventory_lots order by lot_number desc limit 1`);
-  r.gr = await one(sql`select id from goods_receipts where status = 'posted' order by created_at limit 1`);
+  r.gr = await one(sql`select gr.id, string_agg(j.id::text, ',') as jobs from goods_receipts gr join goods_receipt_lines l on l.goods_receipt_id = gr.id join label_jobs j on j.entity_type = 'inventory_lot' and j.entity_id = l.lot_id and j.voided_at is null and j.status in ('ready','printed') where gr.status = 'posted' group by gr.id, gr.created_at order by gr.created_at limit 1`);
   r.customer = r.invoice ? { id: r.invoice.customer_id } : await one(sql`select id from customers order by name limit 1`);
   r.ret = await one(sql`select id from customer_returns order by created_at limit 1`);
   r.complaint = await one(sql`select id from complaints order by created_at limit 1`);
@@ -99,9 +99,9 @@ function manifest(r) {
     ['complaint-ack', 'Complaint acknowledgement', who('sales'), r.complaint && `/print/complaint-acknowledgement/${r.complaint.id}`, ['COMPLAINT'], 'a4'],
     ['count-sheet', 'Stock count sheet', who('warehouse.nfd'), r.count && `/print/count-sheet/${r.count.id}`, ['COUNT'], 'a4'],
     ['report', 'Report (stock on hand)', who('owner'), '/print/reports/RPT-INV-STOCK', ['STOCK'], 'a4l'],
-    ['lot-label', 'Lot label', who('warehouse.nfd'), r.lot && `/print/lot-label/${r.lot.id}`, [], 'label'],
+    // The lot page's "Print label" (/print/lot-label/[lotId]) opens the label request form; the label it makes is a label job (below).
     ['label-job', 'Label print job (box / piece labels)', who('warehouse.nfd'), r.labelJob && `/print/labels/${r.labelJob.id}`, [], 'label'],
-    ['receipt-labels', 'Receiving labels', who('warehouse.nfd'), r.gr && `/print/labels/receipt/${r.gr.id}`, [], 'label'],
+    ['receipt-labels', 'Receiving labels', who('warehouse.nfd'), r.gr && `/print/labels/receipt/${r.gr.id}?jobs=${r.gr.jobs}`, [], 'label'],
     ['portal-invoice', 'Portal copy: invoice', 'portal.islaspa@bryels-care.test', r.portalInvoice && `/portal/documents/invoice/${r.portalInvoice.id}`, ['COPY'], 'a4'],
     ['portal-dr', 'Portal copy: delivery receipt', 'portal.islaspa@bryels-care.test', r.portalDr && `/portal/documents/delivery_receipt/${r.portalDr.id}`, ['COPY'], 'a4'],
   ];

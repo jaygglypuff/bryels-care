@@ -8,8 +8,8 @@ import { getGeneratedDocument, renderForDisplay, type GeneratedDocumentDetail } 
 import { batchSheets, canSeeStaging, type BatchSheetKind } from "@/modules/production";
 import { LinkButton } from "@/ui/core";
 import { Banner } from "@/ui/status";
-import { PrintButton } from "../lot-label/print-button";
-import { RecordedDocument } from "../recorded-document";
+import { PrintButton } from "@/ui/print-button";
+import { NotPrintableSheet, RecordedDocument } from "../recorded-document";
 
 /**
  * Print page of a batch's dispensing sheet or traveler (US-3-08): shows the chosen (or latest)
@@ -55,6 +55,7 @@ export async function SheetPrint({ batchId, kind, docId }: { batchId: string; ki
       {ok && render?.css && render.body && (
         <RecordedDocument css={render.css} body={render.body} />
       )}
+      {!ok && <NotPrintableSheet title="Batch sheet" reason={render ? "This copy cannot be reproduced exactly. Do not use it; ask an administrator." : "The sheet is not generated yet. Generate it on the screen, then print."} />}
     </main>
   );
 }

@@ -24,3 +24,20 @@ export function RecordedDocument({ css, body, className }: { css: string; body: 
     </div>
   );
 }
+
+/**
+ * ADR-147 (audit D-03, D-08, D-09): what the printer gets when there is no recorded document to print (not recorded yet,
+ * not reproducible, void). Before, the page printed a blank sheet because everything on it was screen-only. Hidden on
+ * screen, where the banners above already say the same.
+ */
+export function NotPrintableSheet({ title, reason }: { title: string; reason: string }) {
+  return (
+    <div className="recorded-doc-none" data-testid="not-printable">
+      <style>{`.recorded-doc-none { display: none; }
+@media print { .recorded-doc-none { display: block; font: 400 11pt/1.4 Inter, Arial, sans-serif; color: #111; padding: 20mm 0; text-align: center; }
+  .recorded-doc-none p:first-of-type { font-size: 14pt; font-weight: 700; margin: 0 0 3mm; } }`}</style>
+      <p>{title}</p>
+      <p>{reason}</p>
+    </div>
+  );
+}

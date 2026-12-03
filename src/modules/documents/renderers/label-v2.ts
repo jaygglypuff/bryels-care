@@ -110,17 +110,29 @@ const ROWS: [LabelFieldKey, string, (e: LabelData["entity"]) => string | null | 
   ["customer_marks", "Marks", (e) => e.customerMarks],
 ];
 
-function oneLabel(d: LabelData, f: FrozenDataset["meta"], copyNo: number): SafeHtml {
+/** v3 (ADR-147) reuses this layout with its own geometry and lets storage conditions wrap onto two rows. */
+export type LabelLook = { geometry: (w: number, h: number) => Geometry; wrapStorage: boolean };
+const V2_LOOK: LabelLook = { geometry: labelGeometry, wrapStorage: false };
+
+export function oneLabel(d: LabelData, f: FrozenDataset["meta"], copyNo: number, look: LabelLook = V2_LOOK): SafeHtml {
   const e = d.entity.containerCount ? { ...d.entity, quantityText: sackLine(d.entity.quantityText, d.entity.containerCount, copyNo, d.copies) } : d.entity;
-  const g = labelGeometry(d.label.mediaWidthMm, d.label.mediaHeightMm);
+  const g = look.geometry(d.label.mediaWidthMm, d.label.mediaHeightMm);
   const show = new Set(d.label.fields);
   const { payload, svg } = payloadSymbol(e.payloadType, e.value, d.label.symbology);
   const name = e.payloadType === "LOC" ? (show.has("location_name") ? e.locationName : null) : show.has("item_name") ? e.itemName : null;
   const expiry = show.has("expiry") && e.expiresOn ? e.expiresOn : null;
   const ruler = d.testPage ? (d.label.mediaWidthMm >= 54 ? 50 : 40) : 0;
-  const rows = ROWS.filter(([k, , get]) => show.has(k) && get(e))
-    .slice(0, d.testPage ? testPageRows(g) : g.rows)
-    .map(([, label, get]) => html`<dt>${label}</dt><dd>${get(e)}</dd>`);
+  const budget = d.testPage ? testPageRows(g) : g.rows;
+  const kept = ROWS.filter(([k, , get]) => show.has(k) && get(e));
+  const picked: typeof kept = [];
+  let used = 0;
+  for (const r of kept) {
+    const cost = look.wrapStorage && r[0] === "storage" ? 2 : 1;
+    if (look.wrapStorage ? used + cost > budget : picked.length >= budget) break;
+    picked.push(r);
+    used += cost;
+  }
+  const rows = picked.map(([k, label, get]) => (look.wrapStorage && k === "storage" ? html`<dt>${label}</dt><dd class="wrap">${get(e)}</dd>` : html`<dt>${label}</dt><dd>${get(e)}</dd>`));
   const status = show.has("status_word") && e.statusWord ? e.statusWord : null;
   const kindWord = show.has("location_kind") && e.locationKindWord ? e.locationKindWord : null;
   // Test pages (T-01) show the 50 mm ruler in the status row, so it is measured where the status bar prints.

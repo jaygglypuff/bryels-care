@@ -45,6 +45,7 @@ import { definitionChecksum } from "../../modules/documents/checksum";
 import { dispensingSheetRendererV1 } from "../../modules/documents/renderers/dispensing-sheet-v1";
 import { travelerRendererV1 } from "../../modules/documents/renderers/traveler-v1";
 import { purchaseOrderRendererV1 } from "../../modules/documents/renderers/purchase-order-v1";
+import { checkDefinition, renderersForKind } from "../../modules/documents/renderers/registry";
 import { DEFAULT_APPROVAL_RULES } from "../../modules/governance/default-rules";
 import { installReferenceData } from "../../modules/masterdata/org-reference";
 import { seedW1e } from "./w1e";
@@ -582,6 +583,8 @@ async function setup(dbx: Db) {
     await db.insert(s.documentTemplateVersions).values({ documentTemplateId: t.id, versionNo: 1, status: "approved", definition, definitionChecksum: definitionChecksum(definition), changeNote: "First version (demo)", createdBy: U["admin@bryels-care.test"], createdAt: approvedAt, submittedBy: U["manager.nfd@bryels-care.test"], submittedAt: approvedAt, approvedBy: U["qa.nfd@bryels-care.test"], approvedAt, effectiveFrom: approvedAt });
   }
 
+  await approveFrameLayouts(dbx, O, U["admin@bryels-care.test"], U["manager.nfd@bryels-care.test"], U["qa.nfd@bryels-care.test"]);
+
   // Equipment: a calibrated scale, the soap mixer and the lotion filler, all clean.
   for (const [code, name, kind, cal] of [
     ["SC-01", "Platform scale 30 kg", "scale", true],
@@ -653,6 +656,44 @@ async function setup(dbx: Db) {
 type Setup = Awaited<ReturnType<typeof setup>>;
 
 /** Finished-product check plans: placeholder specifications for QA to confirm (A-PRD-18), approved by the second QA person. */
+/**
+ * ADR-147 (demo data only): QA approved the print-frame layout of every document template (labels v3, BMR v3, sheets,
+ * pick list, DR v3, PO v2 …) as the next version, which retired the earlier one, the same way ADR-133 moved the DR to
+ * v2. In a real company this happens only through the template approval ("Use newest layout", then QA approves).
+ */
+async function approveFrameLayouts(db: Db, O: string, admin: string, manager: string, qa: string) {
+  const at = new Date(Date.now() - 3 * DAY);
+  const rows = await db
+    .select({ v: s.documentTemplateVersions, kind: s.documentTemplates.templateKind })
+    .from(s.documentTemplateVersions)
+    .innerJoin(s.documentTemplates, eq(s.documentTemplates.id, s.documentTemplateVersions.documentTemplateId))
+    .where(and(eq(s.documentTemplates.organizationId, O), eq(s.documentTemplateVersions.status, "approved")));
+  for (const { v, kind } of rows) {
+    const cur = v.definition as { renderer: { id: string; version: number }; dataset?: string };
+    const newest = renderersForKind(kind).find((r) => r.id === cur.renderer.id && (!cur.dataset || r.datasets.includes(cur.dataset)));
+    if (!newest || newest.version <= cur.renderer.version) continue;
+    const check = checkDefinition({ ...cur, renderer: { id: newest.id, version: newest.version } }, kind);
+    if (!check.ok) throw new Error(`Demo seed: the print-frame layout of ${kind} does not validate: ${check.errors.join("; ")}`);
+    const definition = check.definition;
+    await db.update(s.documentTemplateVersions).set({ status: "retired", effectiveTo: at, retiredBy: qa, retiredAt: at, retireReason: "Superseded by the print-frame layout (ADR-147)" }).where(eq(s.documentTemplateVersions.id, v.id));
+    await db.insert(s.documentTemplateVersions).values({
+      documentTemplateId: v.documentTemplateId,
+      versionNo: v.versionNo + 1,
+      status: "approved",
+      definition,
+      definitionChecksum: definitionChecksum(definition),
+      changeNote: "Print-frame layout: company block, page x of y, signatures (demo, ADR-147)",
+      createdBy: admin,
+      createdAt: at,
+      submittedBy: manager,
+      submittedAt: at,
+      approvedBy: qa,
+      approvedAt: at,
+      effectiveFrom: at,
+    });
+  }
+}
+
 async function addCheckPlans(A: Setup, soapId: string, lotionId: string) {
   const U = A.users;
   const plans: [string, string, string, { testCode: string; name: string; method: string; valueKind: string; uom?: string; specMin?: string; specMax?: string; specText?: string }[]][] = [

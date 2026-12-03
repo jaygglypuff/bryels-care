@@ -8,8 +8,8 @@ import { renderForDisplay } from "@/modules/documents";
 import { getPick, latestPickListDocument } from "@/modules/sales";
 import { LinkButton } from "@/ui/core";
 import { Banner } from "@/ui/status";
-import { PrintButton } from "../../lot-label/print-button";
-import { RecordedDocument } from "../../recorded-document";
+import { PrintButton } from "@/ui/print-button";
+import { NotPrintableSheet, RecordedDocument } from "../../recorded-document";
 
 export const metadata = { title: "Pick list" };
 export const dynamic = "force-dynamic";
@@ -55,6 +55,7 @@ export default async function PickListPrintPage({ params }: { params: Promise<{ 
       {ok && render?.css && render.body && (
         <RecordedDocument css={render.css} body={render.body} />
       )}
+      {!ok && <NotPrintableSheet title={`Pick list ${v.pick.pickNumber}`} reason={doc ? "This copy cannot be reproduced exactly. Do not use it; ask an administrator." : "The pick list is not recorded yet. Record it on the screen, then print."} />}
     </main>
   );
 }

@@ -111,6 +111,54 @@ export function notes(lines: (string | null | undefined)[]): SafeHtml {
   return l.length ? html`<div class="pf-notes" data-testid="notes">${l.map((x) => html`<p>${x}</p>`)}</div>` : html``;
 }
 
+/* ------------------------------------------------------------------ recorded documents */
+
+export type RecordedFrameOptions = {
+  title: string;
+  number: string;
+  idRows: [string, string | null | undefined][];
+  /** GMP record: form control line on every page and in the footer. */
+  gmp?: boolean;
+  copy?: "customer" | "supplier" | "driver" | "file" | null;
+  draft?: boolean;
+  orientation?: Orientation;
+  /** Extra footer lines (template notice, statutory text …). */
+  notices?: (string | null | undefined)[];
+  /** Running header on the right, default "Title Number". */
+  runningRight?: string;
+};
+
+/** Frame of a recorded document from its frozen meta and template definition: `{ css, body }` for the renderer. */
+export function recordedFrame(def: TemplateDefinition, meta: DocumentMeta, o: RecordedFrameOptions, content: SafeHtml, extraCss = ""): { css: string; body: SafeHtml } {
+  const control = docControlLine(meta.print?.docControl ?? null, !!o.gmp);
+  const f: FrameInput = {
+    title: def.header?.title ?? o.title,
+    number: o.number,
+    idRows: [...o.idRows, ["Document", meta.documentNumber], ["Revision", meta.recordRevisionNo > 1 ? String(meta.recordRevisionNo) : null]],
+    company: companyOf(meta),
+    showLogo: def.header?.show_logo !== false,
+    marking: recordedMarking(meta, def, { copy: o.copy ?? null, draft: o.draft }),
+    qrPayload: def.footer?.show_qr === false ? null : `BC:DOC:${meta.documentNumber}`,
+    bottomLeft: bottomLeftOf(meta, !!o.gmp),
+    footLines: [
+      recordedLine(meta),
+      control,
+      meta.reprintNo > 0 ? `Reprint ${meta.reprintNo} of ${meta.reprintOfNumber ?? meta.documentNumber}` : null,
+      def.footer?.uncontrolled_copy_text ?? null,
+      ...(o.notices ?? []),
+    ],
+    size: sizeOf(meta, def),
+    orientation: o.orientation ?? def.page.orientation,
+    runningRight: o.runningRight,
+  };
+  return { css: frameCss(f, extraCss), body: frameBody(f, content) };
+}
+
+/** A defaultDefinition of an older version moved to `version` (same sections, options and footer). */
+export function definitionAt(def: TemplateDefinition, version: number): TemplateDefinition {
+  return { ...def, renderer: { id: def.renderer.id, version } };
+}
+
 /* ------------------------------------------------------------------ from the frozen meta */
 
 /** The company block frozen when recorded; documents without one fall back to the organisation name. */

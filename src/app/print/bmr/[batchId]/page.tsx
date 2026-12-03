@@ -6,8 +6,8 @@ import { fmtDateTime } from "@/lib/qty";
 import { renderForDisplay } from "@/modules/documents";
 import { type BmrPrintView, bmrPrintTitle, bmrPrintView } from "@/modules/production";
 import { GenerateBmrForm } from "./generate-form";
-import { RecordedDocument } from "../../recorded-document";
-import { PrintButton } from "./print-button";
+import { NotPrintableSheet, RecordedDocument } from "../../recorded-document";
+import { PrintButton } from "@/ui/print-button";
 import { LABELS_MENU_PATH } from "@/lib/menu-paths";
 
 /** The tab title is the PDF file name Chrome proposes in "Save as PDF". */
@@ -196,8 +196,13 @@ export default async function BmrPrintPage({ params, searchParams }: Props) {
             <p className="bmr-preview-print-msg">This is an unrecorded preview. Generate the BMR on the screen before printing.</p>
           </>
         ) : !shown && !view.preview ? (
-          <p className="no-print mx-auto max-w-[210mm] px-3 text-[13px]">Nothing to show yet.</p>
-        ) : null}
+          <>
+            <p className="no-print mx-auto max-w-[210mm] px-3 text-[13px]">Nothing to show yet.</p>
+            <NotPrintableSheet title={`Batch ${view.batch.number}`} reason="No BMR is generated for this batch yet. Generate it on the screen, then print." />
+          </>
+        ) : (
+          <NotPrintableSheet title={`Batch ${view.batch.number}`} reason="This BMR copy cannot be printed (it cannot be reproduced exactly or is not ready). Ask an administrator." />
+        )}
       </div>
 
       {(bmrDocs.length > 0 || paperDocs.length > 0) && (

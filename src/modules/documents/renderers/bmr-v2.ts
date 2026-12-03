@@ -69,7 +69,12 @@ function pageCss(def: TemplateDefinition, meta: DocumentMeta, d: BmrData, waterm
   @bottom-center { content: ${cssString(watermark ?? "")}; font: 700 7.5pt ${FONT_STACK}; color: #333; vertical-align: top; padding-top: 3mm; }
   @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 700 8.5pt ${FONT_STACK}; color: #111; vertical-align: top; padding-top: 3mm; }
 }
-.bmr2 { color: #111; font: 10pt/1.38 ${FONT_STACK}; background: #fff; position: relative; text-align: left; }
+${bmrBodyCss(m, watermark)}`;
+}
+
+/** The body stylesheet of the BMR (everything but the page box); BMR v3 reuses it inside the print frame. */
+export function bmrBodyCss(m: TemplateDefinition["page"]["margin_mm"], watermark: string | null): string {
+  return `.bmr2 { color: #111; font: 10pt/1.38 ${FONT_STACK}; background: #fff; position: relative; text-align: left; }
 .bmr2-screen { width: 210mm; max-width: 100%; margin: 0 auto 24px; padding: ${m.top}mm ${m.right}mm ${m.bottom}mm ${m.left}mm; box-sizing: border-box; box-shadow: 0 2px 12px rgba(0,0,0,.12); overflow: hidden; }
 .bmr2 *, .bmr2 *::before, .bmr2 *::after { box-sizing: border-box; }
 .bmr2 table { width: 100%; border-collapse: collapse; display: table; font-size: 9pt; line-height: 1.32; margin: 0; }
@@ -142,7 +147,7 @@ function notCaptured(what: string): SafeHtml {
 
 /* ------------------------------------------------------------------ 1 identity */
 
-function part1(def: TemplateDefinition, d: BmrData, meta: DocumentMeta): SafeHtml {
+function part1(def: TemplateDefinition, d: BmrData, meta: DocumentMeta, titlebar = true): SafeHtml {
   const b = d.batch;
   const s = d.summary;
   const lot = b.lotNumber ?? d.outputYield.outputLot ?? null;
@@ -150,7 +155,7 @@ function part1(def: TemplateDefinition, d: BmrData, meta: DocumentMeta): SafeHtm
   const showSummary = !!on(def, "batch_summary");
   const cell = (lbl: string, value: SafeHtml | string, extra: SafeHtml | string = "") => html`<td><span class="lbl">${lbl}</span><span class="val">${value}</span>${extra}</td>`;
   return html`<section data-section="header_block">
-<div class="titlebar keep">
+${titlebar ? html`<div class="titlebar keep">
   <div class="logo">${def.header?.show_logo !== false ? logoSvg() : html`<b>${meta.organizationName}</b>`}</div>
   <div class="center">
     <h1>${def.header?.title ?? "BATCH MANUFACTURING RECORD"}</h1>
@@ -159,7 +164,7 @@ function part1(def: TemplateDefinition, d: BmrData, meta: DocumentMeta): SafeHtm
     ${meta.reprintNo > 0 ? html`<div><b>REPRINT ${meta.reprintNo} of ${meta.reprintOfNumber ?? meta.documentNumber}</b></div>` : ""}
   </div>
   <div class="qr">${def.footer?.show_qr !== false ? html`<div data-payload="${payload}">${qrSvg(payload, `QR code ${payload}`)}</div>` : ""}</div>
-</div>
+</div>` : ""}
 <h2><span class="no">1</span>Batch identity and recipe version</h2>
 <table class="facts keep"><tbody>
   <tr>${cell(label(def, "product_name", "Product Name:"), b.productName.toUpperCase(), html`<span class="small">Product code ${b.productCode}</span>`)}${cell(label(def, "batch_number", "Batch Number:"), b.number)}${cell("Lot (finished goods):", lot ?? "Not made yet")}${cell(label(def, "batch_size", "Batch Size:"), b.batchSizeText)}</tr>
@@ -539,6 +544,28 @@ export function defaultBmrDefinitionV2(): TemplateDefinition {
   };
 }
 
+/** The seven parts of the BMR body (shared by v2 and the print-frame v3, which leaves out the title bar). */
+export function bmrParts(def: TemplateDefinition, d: BmrData, meta: DocumentMeta, titlebar: boolean): SafeHtml[] {
+    // Only part 7 may start a new page (2026-11-06); a short part 6 goes with it as one unsplit block.
+    const qaBreak = on(def, "qc")?.break_before === "page" || on(def, "disposition_signatures")?.break_before === "page";
+    const qaOn = !!on(def, "qc") || !!on(def, "disposition_signatures");
+    const sixWithSeven = qaOn && qaBreak && !!on(def, "deviations") && part6IsShort(d);
+    const pageBreak = html`<div class="page-break"></div>`;
+    const parts: SafeHtml[] = [
+      part1(def, d, meta, titlebar),
+      on(def, "materials") ? part2(def, on(def, "materials")!, d) : html``,
+      on(def, "process_steps") || on(def, "checklist") ? part3(def, d) : html``,
+      on(def, "packaging_reconciliation") ? part4(d) : html``,
+      on(def, "output_yield") ? part5(d) : html``,
+      sixWithSeven
+        ? html`<div class="review keep">${part6(def, d)}${part7(def, d)}</div>`
+        : html`${on(def, "deviations") ? part6(def, d) : ""}${qaOn ? html`${qaBreak ? pageBreak : ""}${part7(def, d)}` : ""}`,
+      on(def, "attachments") ? attachments(d) : html``,
+      on(def, "audit_appendix") ? auditAppendix(d) : html``,
+    ];
+    return parts;
+}
+
 export const bmrRendererV2: Renderer = {
   id: "bmr",
   version: 2,
@@ -555,23 +582,7 @@ export const bmrRendererV2: Renderer = {
     const d = bmrDataSchema.parse(input.data);
     const meta = input.meta;
     const watermark = def.options?.watermarks === "none" ? null : meta.watermark;
-    // Only part 7 may start a new page (2026-11-06); a short part 6 goes with it as one unsplit block.
-    const qaBreak = on(def, "qc")?.break_before === "page" || on(def, "disposition_signatures")?.break_before === "page";
-    const qaOn = !!on(def, "qc") || !!on(def, "disposition_signatures");
-    const sixWithSeven = qaOn && qaBreak && !!on(def, "deviations") && part6IsShort(d);
-    const pageBreak = html`<div class="page-break"></div>`;
-    const parts: SafeHtml[] = [
-      part1(def, d, meta),
-      on(def, "materials") ? part2(def, on(def, "materials")!, d) : html``,
-      on(def, "process_steps") || on(def, "checklist") ? part3(def, d) : html``,
-      on(def, "packaging_reconciliation") ? part4(d) : html``,
-      on(def, "output_yield") ? part5(d) : html``,
-      sixWithSeven
-        ? html`<div class="review keep">${part6(def, d)}${part7(def, d)}</div>`
-        : html`${on(def, "deviations") ? part6(def, d) : ""}${qaOn ? html`${qaBreak ? pageBreak : ""}${part7(def, d)}` : ""}`,
-      on(def, "attachments") ? attachments(d) : html``,
-      on(def, "audit_appendix") ? auditAppendix(d) : html``,
-    ];
+    const parts = bmrParts(def, d, meta, true);
     const body = html`<div class="bmr2 bmr2-screen" data-testid="document" data-renderer="bmr-v2" data-document-number="${meta.documentNumber}" aria-label="Batch Manufacturing Record ${d.batch.number}">
   ${watermark ? html`<div class="bmr2-wm" aria-hidden="true">${watermark}</div>` : ""}
   <div class="bmr2-content">${parts}${closing(def, d, meta)}</div>
