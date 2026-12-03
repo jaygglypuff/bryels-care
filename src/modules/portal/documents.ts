@@ -4,7 +4,7 @@ import Decimal from "decimal.js";
 import { db } from "@/db/client";
 import { deliveryReceipts, invoiceLines, invoices, paymentRecords, products, quoteLines, quotes, salesOrders, shipments } from "@/db/schema";
 import { DomainError } from "@/lib/errors";
-import { fmtDate, fmtDateTime } from "@/lib/qty";
+import { fmtDate, fmtDateTime, fmtMoney } from "@/lib/qty";
 import { deliveryReceiptData } from "@/modules/sales";
 import type { PortalCapability } from "./capabilities";
 import type { PortalAuthContext } from "./context";
@@ -90,7 +90,8 @@ export async function getPortalDocument(ctx: PortalAuthContext, kind: string, id
 
 const QUOTE_VISIBLE = ["sent", "accepted", "rejected", "expired", "converted"] as const;
 const QUOTE_LABEL: Record<string, string> = { sent: "Open", accepted: "Accepted", rejected: "Declined", expired: "Expired", converted: "Ordered" };
-const money = (v: Decimal.Value, currency: string) => `${currency} ${new Decimal(v).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
+// ADR-147 (and ADR-143 R6): the one money format, also on the customer copies: "₱8,880.00", another currency keeps its code.
+const money = (v: Decimal.Value, currency: string) => fmtMoney(new Decimal(v).toFixed(2), { currency });
 
 const quotationSource: PortalDocumentSource = {
   kind: "quotation",

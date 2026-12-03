@@ -241,7 +241,7 @@ describe("authz.portal.tenant_isolation", () => {
     const q = docs.find((d) => d.kind === "quotation")!;
     expect(q.href).toBe(portalDocumentHref("quotation", q.id));
     const view = await getPortalDocument(joy, "quotation", q.id);
-    expect(view.rows[0]).toEqual(["ACS-135", expect.any(String), "960 pcs", "PHP 70.00", "PHP 67,200.00"]);
+    expect(view.rows[0]).toEqual(["ACS-135", expect.any(String), "960 pcs", "₱70.00", "₱67,200.00"]);
     expect(JSON.stringify(view)).not.toMatch(/notesInternal|discount/i);
     // Another customer's quotation (Bayanihan, sent) is invisible.
     const [foreignQuote] = await db.select().from(quotes).where(and(eq(quotes.status, "sent"), eq(quotes.customerId, (await db.query.customers.findFirst({ where: (c, { eq }) => eq(c.code, "CUS-004") }))!.id)));

@@ -97,7 +97,7 @@ function manifest(r) {
     ['traveler', 'Batch traveler', who('manager.nfd'), r.batch && `/print/traveler/${r.batch.id}`, [r.batch?.no], 'a4'],
     ['return-receipt', 'Customer return receipt', who('sales'), r.ret && `/print/return-receipt/${r.ret.id}`, ['RETURN'], 'a4'],
     ['complaint-ack', 'Complaint acknowledgement', who('sales'), r.complaint && `/print/complaint-acknowledgement/${r.complaint.id}`, ['COMPLAINT'], 'a4'],
-    ['count-sheet', 'Stock count sheet', who('warehouse.nfd'), r.count && `/inventory/counts/${r.count.id}/sheet`, ['COUNT'], 'a4'],
+    ['count-sheet', 'Stock count sheet', who('warehouse.nfd'), r.count && `/print/count-sheet/${r.count.id}`, ['COUNT'], 'a4'],
     ['report', 'Report (stock on hand)', who('owner'), '/print/reports/RPT-INV-STOCK', ['STOCK'], 'a4l'],
     ['lot-label', 'Lot label', who('warehouse.nfd'), r.lot && `/print/lot-label/${r.lot.id}`, [], 'label'],
     ['label-job', 'Label print job (box / piece labels)', who('warehouse.nfd'), r.labelJob && `/print/labels/${r.labelJob.id}`, [], 'label'],

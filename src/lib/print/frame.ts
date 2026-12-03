@@ -151,6 +151,7 @@ export const GMP_ENTRY_RULES = [
  */
 export const PRINT_FRAME_CSS = `
 .pf-root { background: #e9e7e1; min-height: 100vh; padding: 16px 0 32px; }
+.pf-root.pf-embedded { background: transparent; min-height: 0; padding: 0; }
 .pf-bar { max-width: 210mm; margin: 0 auto 12px; padding: 0 12px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; font: 400 14px/1.4 ${PRINT_FONT}; color: #222; }
 .pf-bar .pf-hint { flex-basis: 100%; font-size: 13px; color: #444; }
 .pf { color: #111; background: #fff; font: 400 9.5pt/1.4 ${PRINT_FONT}; position: relative; box-sizing: border-box; text-align: left; }
@@ -227,6 +228,7 @@ export const PRINT_FRAME_CSS = `
   html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
   .pf-root { background: #fff; padding: 0; min-height: 0; }
   .pf-bar, .no-print { display: none !important; }
+  :has([data-print-frame]) { background: #fff !important; padding-top: 0 !important; margin-top: 0 !important; max-width: none !important; box-shadow: none !important; border: none !important; }
   .pf-sheet { padding: 0; box-shadow: none; width: auto !important; max-width: none; overflow: visible; }
   .pf-wm { position: fixed; top: 50%; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }`;

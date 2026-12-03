@@ -28,6 +28,8 @@ export type PrintDocumentProps = {
   actions?: ReactNode;
   testId?: string;
   showLogo?: boolean;
+  /** Inside another page frame (the customer portal): no grey page behind the sheet. */
+  embedded?: boolean;
   children: ReactNode;
 };
 
@@ -39,7 +41,7 @@ export function PrintDocument(p: PrintDocumentProps) {
   const rows = (p.idRows ?? []).filter(([, v]) => v !== null && v !== undefined && v !== "");
   const w = sheetWidthMm(p.paperSize, p.orientation);
   return (
-    <main className="pf-root">
+    <div className={p.embedded ? "pf-root pf-embedded" : "pf-root"}>
       <style>{css}</style>
       <div className="pf-bar no-print" style={{ maxWidth: `${w}mm` }}>
         <Link href={p.back.href} className="inline-flex min-h-[44px] items-center text-[14px] text-primary-text hover:underline">
@@ -95,7 +97,7 @@ export function PrintDocument(p: PrintDocumentProps) {
           </footer>
         </div>
       </div>
-    </main>
+    </div>
   );
 }
 
