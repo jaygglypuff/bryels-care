@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  AlertTriangle, BarChart3, Bell, Boxes, Building2, CalendarDays, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, ClipboardList, Clock, Cloud, CloudOff, CloudUpload, Database, Factory, FlaskConical, GitBranch, GitMerge,
+  AlertTriangle, BarChart3, Bell, Boxes, Building2, CalendarDays, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, ClipboardList, Clock, Database, Factory, FlaskConical, GitBranch,
   HelpCircle, Home, ListChecks, Menu, PackagePlus, PhilippinePeso, ScanLine, ScrollText, Settings, ShieldCheck, ShoppingCart, SlidersHorizontal, Truck, UserRound, Warehouse, Wrench, X,
 } from "lucide-react";
 import { activeEntry, crumbsFor, groupEntries, groupHref, groupSections, type NavBadges, type NavGroup, type NavItem, type Tab } from "./nav";
@@ -14,10 +14,9 @@ import { NavigationProgress } from "@/ui/navigation-progress";
 import { SavedLanding } from "@/ui/saved-landing";
 import { DemoBanner } from "@/ui/demo-banner";
 import { RowClicks } from "@/ui/kit-client";
-import { SignOutButton, SyncChip, useSync } from "@/ui/sync-status";
+import { ConnectionIndicator, ConnectionLine, ConnectionStrip, SignOutButton } from "@/ui/sync-status";
 import { FrameHelp, type FrameHelpResult } from "@/ui/help/frame-help";
 import { MasterSearchLauncher, type SearchFn } from "@/ui/master-search";
-import type { SyncState } from "@/lib/offline/agent";
 
 const ICONS: Record<string, React.ReactNode> = {
   home: <Home size={16} />, boxes: <Boxes size={16} />, factory: <Factory size={16} />, shield: <ShieldCheck size={16} />,
@@ -98,39 +97,6 @@ function CountBadge({ n, className, tone = "alert" }: { n: number | undefined; c
     <span className={cx("grid h-[18px] min-w-[18px] place-items-center rounded-[9px] px-1 text-[11px] font-semibold tabular", tone === "alert" ? "bg-[var(--bad-fg)] text-white" : "bg-surface-3 text-fg-2", className)} aria-hidden="true">
       {n > 99 ? "99+" : n}
     </span>
-  );
-}
-
-const plural = (n: number) => `${n} ${n === 1 ? "change" : "changes"}`;
-
-/** The drawer's sync line in words (never an empty pill): "All saved", "3 changes waiting to send", … */
-export function syncWords(s: SyncState): { text: string; tone: "ok" | "info" | "warn" | "bad" } {
-  const pending = s.stats.pending + s.stats.syncing;
-  if (!s.supported) return { text: "This browser cannot keep work without signal", tone: "warn" };
-  if (s.stats.conflict) return { text: `${plural(s.stats.conflict)} to check`, tone: "bad" };
-  if (s.stats.failed) return { text: `${plural(s.stats.failed)} could not be sent`, tone: "bad" };
-  if (s.needsSignIn && pending) return { text: `Sign in again to send ${plural(pending)}`, tone: "warn" };
-  if (!s.online) return { text: pending ? `No signal · ${plural(pending)} waiting to send` : "No signal · nothing waiting to send", tone: "warn" };
-  if (pending) return { text: `${plural(pending)} waiting to send`, tone: "info" };
-  return { text: "All saved", tone: "ok" };
-}
-
-const SYNC_TONE: Record<string, string> = {
-  ok: "border-line bg-surface-2 text-fg-2",
-  info: "border-[var(--info-bd)] bg-[var(--info-bg)] text-[var(--info-fg)]",
-  warn: "border-[var(--warn-bd)] bg-[var(--warn-bg)] text-[var(--warn-fg)]",
-  bad: "border-[var(--bad-bd)] bg-[var(--bad-bg)] text-[var(--bad-fg)]",
-};
-
-function DrawerSync({ userId }: { userId: string }) {
-  const s = useSync(userId);
-  const w = syncWords(s);
-  const icon = w.tone === "ok" ? <Cloud size={16} aria-hidden /> : w.tone === "bad" ? (s.stats.conflict ? <GitMerge size={16} aria-hidden /> : <CloudOff size={16} aria-hidden />) : s.online ? <CloudUpload size={16} aria-hidden /> : <CloudOff size={16} aria-hidden />;
-  return (
-    <Link href="/sync" className={cx("flex min-h-[44px] items-center gap-2 rounded-[6px] border px-3 text-[14px] font-medium", SYNC_TONE[w.tone])} data-testid="drawer-sync">
-      {icon}
-      <span>{w.text}</span>
-    </Link>
   );
 }
 
@@ -516,8 +482,8 @@ export function Shell({ nav, tabs, user, sites, currentSiteId, homeHref = "/dash
             </div>
             <div className="flex shrink-0 items-center gap-1">
               {sites.length > 1 && <div className="hidden shrink-0 xl:block">{siteSwitcher(false)}</div>}
-              {/* The sync chip shows only when something waits to be sent or there is no signal (round 5). */}
-              <SyncChip userId={user.id} />
+              {/* ADR-146: the connection line is always there, in words ("Online", "Offline · 3", "2 not saved"). */}
+              <ConnectionIndicator userId={user.id} />
               {/* ADR-075/082: "To approve" for office approvers (owner and manager: it is in "Needs me"). */}
               {showApprovals && !needsMeArea && !floor && (
                 <Link
@@ -575,6 +541,7 @@ export function Shell({ nav, tabs, user, sites, currentSiteId, homeHref = "/dash
             </div>
           </div>
         </header>
+        <ConnectionStrip userId={user.id} />
 
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1440px] px-4 py-5 outline-none sm:px-6 lg:px-8 lg:py-6" data-frame-help={loadHelp && !floor ? "on" : undefined}>
           <DeletedNotice pathname={pathname} />
@@ -617,7 +584,7 @@ export function Shell({ nav, tabs, user, sites, currentSiteId, homeHref = "/dash
             <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3" onKeyDown={arrowKeys}>
               {sites.length > 1 && <div className="mb-3">{siteSwitcher(true)}</div>}
               <div className="mb-3">
-                <DrawerSync userId={user.id} />
+                <ConnectionLine userId={user.id} />
               </div>
               <ul className="flex flex-col">{tree(true)}</ul>
               <div className="mt-3 border-t border-line pt-3">{foot(true)}</div>

@@ -31,9 +31,9 @@ export const BUILT_OFFLINE_WORKFLOWS: readonly OfflineWorkflow[] = ["dispensing"
  * saved." A unit test keeps OFFLINE_COMMANDS inside this list and keeps QA decisions, approvals and money out of it.
  */
 export const OFFLINE_TASKS = [
-  { key: "weigh", label: "Weigh an ingredient", command: "production.dispense_record.create", where: "the Weigh page of the batch, or the No internet page" },
-  { key: "count", label: "Count stock", command: "inventory.stock_count.record", where: "the shelf of an open count, or the No internet page" },
-  { key: "paper", label: "Print the paper batch record", command: null, where: "the batch page, or the No internet page" },
+  { key: "weigh", label: "Weigh an ingredient", command: "production.dispense_record.create", where: "the Weigh page of the batch, or the Offline page" },
+  { key: "count", label: "Count stock", command: "inventory.stock_count.record", where: "the shelf of an open count, or the Offline page" },
+  { key: "paper", label: "Print the paper batch record", command: null, where: "the batch page, or the Offline page" },
 ] as const;
 
 export const SYNC_CONFLICT_REASONS = [

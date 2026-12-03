@@ -9,7 +9,8 @@ import { fmtDateTime } from "@/lib/qty";
 import { Logo } from "@/ui/brand";
 import { Card, CardTitle, EmptyState, Field, LinkButton, Select, cx } from "@/ui/core";
 import { Banner } from "@/ui/status";
-import { FreshnessBadge, OutboxChip, SyncNowButton, syncLabel, useSync } from "@/ui/sync-status";
+import { PAGE_NO_INTERNET, PAGE_WAITING } from "@/lib/offline/words";
+import { FreshnessBadge, OutboxChip, SyncNowButton, indicatorOf, useSync } from "@/ui/sync-status";
 import { CountCapture } from "./count-capture";
 import { WeighCapture } from "./weigh-capture";
 import { PaperRecords } from "./paper-records";
@@ -17,19 +18,20 @@ import { PaperRecords } from "./paper-records";
 export type Ref = { materials: ReferenceMaterial[]; locations: ReferenceLocation[]; lots: ReferenceLot[]; counts: ReferenceCount[]; batches: ReferenceBatch[] };
 const EMPTY: Ref = { materials: [], locations: [], lots: [], counts: [], batches: [] };
 
-type Tab = "count" | "weigh" | "queue" | "paper";
+type Tab = "weigh" | "count" | "queue" | "paper";
 
 /**
- * Counting and weighing without signal (US-7-04). Only the approved offline workflows appear;
- * each shows why it is unavailable ("Needs a connection: …") instead of disappearing. Captures go
- * to the device outbox and sync when the connection is back.
+ * The Offline page (ADR-146 §2; audit O-03, O-05): what a phone shows when a page cannot load. Only the floor tasks of
+ * the allow-list (weigh, count, print the paper record) and the person's Waiting to send list; everything else says
+ * "Needs internet". It opens the store of the person who signed in last on this phone (no registration needed unless
+ * the site turned it on); what is saved here is sent when Wi-Fi is back, as that person only.
  */
 export function OfflineWorkspace() {
   const s = useSync();
   const [ref, setRef] = useState<Ref>(EMPTY);
   const [queue, setQueue] = useState<OutboxEntry[]>([]);
   const [siteId, setSiteId] = useState<string>("");
-  const [tab, setTab] = useState<Tab>("count");
+  const [tab, setTab] = useState<Tab>("weigh");
   const [now, setNow] = useState<Date | null>(null);
 
   const reload = useCallback(async () => {
@@ -49,7 +51,7 @@ export function OfflineWorkspace() {
 
   const snap = s.snapshot;
   useEffect(() => {
-    if (snap && !siteId) setSiteId(snap.device?.status === "active" ? snap.device.siteId : snap.currentSiteId);
+    if (snap && !siteId) setSiteId(snap.currentSiteId);
   }, [snap, siteId]);
 
   const site = snap?.sites.find((x) => x.id === siteId) ?? null;
@@ -66,31 +68,30 @@ export function OfflineWorkspace() {
     }),
     [ref, siteId],
   );
-  const label = syncLabel(s);
+  const i = indicatorOf(s);
 
   return (
     <div className="min-h-dvh bg-bg pb-10">
       <header className="sticky top-0 z-30 border-b border-line/70 bg-bg/90 backdrop-blur">
         <div className="mx-auto flex h-[64px] max-w-[960px] items-center gap-3 px-4">
           <Logo className="h-8 w-auto shrink-0" />
-          <span className="hidden font-display text-[15px] font-semibold sm:inline">Offline workspace</span>
-          <span className={cx("ml-auto flex h-9 items-center gap-1.5 rounded-[6px] bg-surface px-3 text-[12.5px] font-medium shadow-[var(--shadow-card)]", label.tone === "bad" ? "text-[var(--bad-fg)]" : label.tone === "warn" ? "text-[var(--warn-fg)]" : "text-fg-2")} data-testid="offline-status">
-            {label.icon}
-            {label.text}
+          <h1 className="font-display text-[16px] font-semibold">{PAGE_NO_INTERNET}</h1>
+          <span className={cx("ml-auto flex h-11 items-center gap-1.5 rounded-[6px] bg-surface px-3 text-[13px] font-medium shadow-[var(--shadow-card)]", i.tone === "bad" ? "text-[var(--bad-fg)]" : i.tone === "warn" ? "text-[var(--warn-fg)]" : "text-fg-2")} data-testid="connection" suppressHydrationWarning>
+            {i.text}
           </span>
         </div>
       </header>
       <main className="mx-auto max-w-[960px] space-y-4 px-4 py-5">
         {!s.ready ? (
           <p className="text-[13px] text-muted" role="status">
-            Opening this device&apos;s offline data…
+            Opening what is saved on this phone…
           </p>
         ) : !s.supported ? (
-          <Banner tone="warn" title="This browser cannot store offline data">Use a current Chrome, Safari or Edge.</Banner>
+          <Banner tone="warn" title="This browser cannot keep work for later">Use Chrome, Safari or Edge, not a private window.</Banner>
         ) : !snap ? (
           <Card>
-            <EmptyState title="No offline data on this device" action={<LinkButton href="/sync">Open Sync (needs a connection)</LinkButton>}>
-              Connect to the network, sign in and open Sync once: register the device and download the offline data for your site. Then counting and weighing work here without signal.
+            <EmptyState title="Nothing saved on this phone yet" action={<LinkButton href="/sign-in">Sign in (needs internet)</LinkButton>}>
+              Connect to Wi-Fi and sign in once. The app then saves what you need, and weighing and counting work here without internet.
             </EmptyState>
           </Card>
         ) : (
@@ -111,23 +112,23 @@ export function OfflineWorkspace() {
                 </Field>
               )}
               <FreshnessBadge at={s.referenceAt[siteId]} staleAfterHours={snap.policy.fullRefreshAfterHours} />
-              <span className="ml-auto">{s.online && <SyncNowButton siteId={siteId} />}</span>
+              <span className="ml-auto">{s.online && <SyncNowButton siteId={siteId} userId={snap.userId} />}</span>
             </div>
             {now && new Date(snap.expiresAt) < now && (
-              <Banner tone="warn" title="Offline sign-in expired">
-                This device last reached the server {fmtDateTime(snap.issuedAt)}. New offline work is blocked until you connect; queued work is kept.
+              <Banner tone="warn" title="Connect to Wi-Fi to go on">
+                This phone last reached the server {fmtDateTime(snap.issuedAt)}. New work cannot be saved until it connects. What is saved stays.
               </Banner>
             )}
-            {s.needsSignIn && <Banner tone="warn" title="Sign in again to sync">Your queued changes stay on this device until you sign in.</Banner>}
-            {!s.referenceAt[siteId] && tab !== "paper" && <Banner tone="info" title={`No offline data for ${site?.code ?? "this site"} yet`}>Open Sync while connected and download the offline data for this site.</Banner>}
+            {s.needsSignIn && <Banner tone="warn" title="Sign in again to send">What you saved stays on this phone until you sign in.</Banner>}
+            {!s.referenceAt[siteId] && tab !== "paper" && <Banner tone="info" title={`Nothing saved for ${site?.code ?? "this site"} yet`}>Open the app with Wi-Fi once at this site; it saves what you need by itself.</Banner>}
 
             <nav aria-label="Offline tasks" className="flex flex-wrap gap-2">
               {(
                 [
+                  ["weigh", "Weigh"],
                   ["count", "Count"],
-                  ["weigh", "Weighing"],
-                  ["queue", `Queue · ${s.stats.pending + s.stats.syncing + s.stats.failed + s.stats.conflict}`],
-                  ["paper", "Paper records"],
+                  ["queue", `${PAGE_WAITING} · ${s.stats.pending + s.stats.syncing + s.stats.failed}`],
+                  ["paper", "Paper batch record"],
                 ] as const
               ).map(([k, l]) => (
                 <button key={k} type="button" onClick={() => setTab(k)} aria-current={tab === k ? "page" : undefined} className={cx("min-h-[44px] rounded-[6px] border px-4 text-[14px]", tab === k ? "border-transparent bg-cta font-medium text-white" : "border-line bg-surface")}>
@@ -138,22 +139,22 @@ export function OfflineWorkspace() {
 
             {tab === "count" &&
               (countDecision && !countDecision.ok ? (
-                <Banner tone="warn" title="Counting is not available offline here">{countDecision.message}</Banner>
+                <Banner tone="warn" title="Counting needs internet here">{countDecision.message}</Banner>
               ) : (
                 <CountCapture siteId={siteId} data={siteRef} queue={queue} onQueued={reload} />
               ))}
             {tab === "weigh" &&
               (weighDecision && !weighDecision.ok ? (
-                <Banner tone="warn" title="Weighing is not available offline here">{weighDecision.message}</Banner>
+                <Banner tone="warn" title="Weighing needs internet here">{weighDecision.message}</Banner>
               ) : (
                 <WeighCapture siteId={siteId} data={siteRef} queue={queue} onQueued={reload} />
               ))}
             {tab === "paper" && <PaperRecords userId={snap.userId} siteId={siteId} />}
             {tab === "queue" && (
               <Card>
-                <CardTitle>Queued on this device</CardTitle>
+                <CardTitle>{PAGE_WAITING}</CardTitle>
                 {queue.length === 0 ? (
-                  <EmptyState title="Nothing queued" />
+                  <EmptyState title="Nothing waiting">What you weigh or count here shows in this list until it is sent.</EmptyState>
                 ) : (
                   <ul className="divide-y divide-line" data-testid="offline-queue">
                     {queue.map((e) => (
@@ -173,7 +174,7 @@ export function OfflineWorkspace() {
               </Card>
             )}
             <p className="text-[12px] text-muted">
-              Everything else needs a connection: QA release, holds, approvals, posting and dispatch are online-only. <Link href="/dashboard" className="text-primary-text underline">Back to the app</Link>
+              Everything else needs internet: QA release, holds, approvals, moving stock, money and dispatch. <Link href="/dashboard" className="text-primary-text underline">Back to the app</Link>
             </p>
           </>
         )}

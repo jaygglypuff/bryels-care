@@ -95,7 +95,7 @@ export const NAV: NavGroup[] = [
       { label: "Home", href: "/dashboard" },
       { label: "Help", href: "/help" },
       { label: "My account", href: "/account" },
-      { label: "Working without signal", href: "/sync" },
+      { label: "Waiting to send", href: "/sync" },
     ],
   },
   {

@@ -1,6 +1,6 @@
 /**
  * ADR-146: every word a person reads about working with no internet, in one place (grade-5 words, ADR-088). Isomorphic
- * and pure: the top-bar indicator, the strip, the Waiting to send page, the No internet page, the Weigh and Count saves
+ * and pure: the top-bar indicator, the strip, the Waiting to send page, the Offline page, the Weigh and Count saves
  * and the forms that cannot work offline all read from here. `tests/unit/offline/offline-words.test.ts` bans the old
  * technical words ("sync", "conflict", "queue", "snapshot", "workflow", …) from these strings.
  */

@@ -37,6 +37,9 @@ const REFRESH_ALLOWED = new Set([
   // ADR-145: photos and label artwork on a new product request are uploaded through the REST routes.
   "src/app/(app)/sales/product-requests/forms.tsx",
   "src/app/(portal)/portal/(signed-in)/new-product/forms.tsx",
+  // ADR-146: a weighing saved on the phone is sent later in the background (no action response); the page reloads its
+  // data once the phone's list says it was sent.
+  "src/app/(app)/production/orders/[workOrderId]/weigh/weigh-flow.tsx",
 ]);
 
 describe("in-place actions (ADR-043)", () => {

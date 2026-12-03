@@ -35,7 +35,7 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
       <PageHeader
         title="Phones and tablets"
       />
-      <PageIntro>This screen is for the IT person or the site manager: phones and tablets allowed to keep working without signal. Someone asks from the phone itself (on “Working without signal”); you say OK here and pick what it may do offline.</PageIntro>
+      <PageIntro>This screen is for the IT person or the site manager: phones and tablets known to the system. Registering is not needed to work without internet unless the setting “Only registered phones may work without internet” is on. Someone asks from the phone itself (Waiting to send › For IT); you say OK here, or stop a lost phone.</PageIntro>
       <nav aria-label="Device status" className="mb-4 flex flex-wrap gap-2">
         {TABS.map((t) => (
           <Link key={t.key} href={t.key ? `/admin/devices?status=${t.key}` : "/admin/devices"} aria-current={status === t.key ? "page" : undefined} className={cx("inline-flex min-h-[44px] items-center rounded-[6px] border px-4 text-[14px]", status === t.key ? "border-primary bg-primary-soft font-semibold" : "border-line")}>
@@ -45,7 +45,7 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
       </nav>
       <Card>
         {rows.length === 0 ? (
-          <EmptyState title="No phones or tablets here">A person asks from the phone itself, on “Working without signal”. The request then waits here for your OK.</EmptyState>
+          <EmptyState title="No phones or tablets here">A person asks from the phone itself, on Waiting to send › For IT. The request then waits here for your OK.</EmptyState>
         ) : (
           <ul className="divide-y divide-line" data-testid="device-list">
             {rows.map((d) => {

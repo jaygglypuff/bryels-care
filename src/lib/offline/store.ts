@@ -6,7 +6,7 @@
  *   A person's screens only open their own database, so one person's saved work is never shown to, or sent as,
  *   another person. Sign-out deletes the offline data and keeps the unsent commands (A-OFF-12).
  * - One small database per device, `bc-offline-device` (`DeviceDb`): the device key, the device-wide command sequence
- *   and who signed in last (for the static No internet page and the service worker). No business data.
+ *   and who signed in last (for the static Offline page and the service worker). No business data.
  * - The W4D database `bryels-care-offline` is moved once by `migrateLegacyStore` and deleted.
  *
  * No prices, costs, payroll or personal data are ever stored.

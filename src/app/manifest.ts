@@ -21,8 +21,8 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
     ],
     shortcuts: [
-      { name: "Offline workspace", short_name: "Offline", url: "/offline", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
-      { name: "Sync status", short_name: "Sync", url: "/sync", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Offline", short_name: "Offline", url: "/offline", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Waiting to send", short_name: "Waiting", url: "/sync", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
     ],
   };
 }

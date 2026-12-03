@@ -1,9 +1,10 @@
 "use client";
 import Decimal from "decimal.js";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { syncAgent } from "@/lib/offline/agent";
 import type { ReferenceLot } from "@/lib/offline/protocol";
 import type { OutboxEntry } from "@/lib/offline/store";
+import { savedOnPhone } from "@/lib/offline/words";
 import { parseScan } from "@/lib/scan/payload";
 import { Button, Card, CardTitle, EmptyState, Field, Input, Select } from "@/ui/core";
 import { ScanOrPick, type PickVia } from "@/ui/scan-or-pick";
@@ -28,7 +29,7 @@ function lotProblem(lot: ReferenceLot, materialId: string, materialName: string,
 }
 
 /**
- * Weighing capture offline (US-7-04, A-OFF-04): only on a registered device, for a batch in
+ * Weighing on the Offline page (US-7-04, ADR-146): for a batch in
  * weighing as cached. Local checks: right material, reserved lot, released and in date as cached,
  * line total within tolerance. Out-of-tolerance weights are not queued (an exception needs QA
  * online); the server re-checks lot status, tolerance and the scale on replay and parks anything
@@ -47,6 +48,8 @@ export function WeighCapture({ siteId, data, queue, onQueued }: { siteId: string
   const [scale, setScale] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // ADR-146: one key per weighing; a second tap returns the first saved entry instead of a second one.
+  const key = useRef<string>(crypto.randomUUID());
 
   const batch = batches.find((b) => b.id === batchId) ?? (batches.length === 1 ? batches[0] : null);
   const queuedFor = (id: string) => queue.filter((e) => e.type === "production.dispense_record.create" && e.payload.batchMaterialId === id && e.status !== "synced" && e.status !== "conflict");
@@ -93,7 +96,7 @@ export function WeighCapture({ siteId, data, queue, onQueued }: { siteId: string
     }
     if (p.kind === "typed" && p.type !== "LOT") return setMsg({ ok: false, text: "Scan the lot label of the container you weigh from." });
     const found = data.lots.find((l) => l.lotNumber === p.value);
-    if (!found) return setMsg({ ok: false, text: `Lot ${p.value} is not in this device's data for this site.` });
+    if (!found) return setMsg({ ok: false, text: `Lot ${p.value} is not saved on this phone for this site.` });
     setLotId(found.id);
     setLotVia(via);
     setLocationId("");
@@ -110,7 +113,7 @@ export function WeighCapture({ siteId, data, queue, onQueued }: { siteId: string
     if (!net || !check || check.tone !== "ok") return setMsg({ ok: false, text: check?.text ?? "Enter the weight." });
     const needScale = batch.weighing?.requiresEquipment;
     if (needScale && !scale) return setMsg({ ok: false, text: "Choose or scan the scale." });
-    if (!partial && queuedFor(line.id).length) return setMsg({ ok: false, text: `${line.materialName} already has a weighing waiting to sync on this device.` });
+    if (!partial && queuedFor(line.id).length) return setMsg({ ok: false, text: `${line.materialName} already has a weighing waiting to send on this phone.` });
     setBusy(true);
     setMsg(null);
     try {
@@ -119,8 +122,10 @@ export function WeighCapture({ siteId, data, queue, onQueued }: { siteId: string
         siteId,
         payload: { batchId: batch.id, batchMaterialId: line.id, lotRef: `BC:LOT:${lot.lotNumber}`, lotVia: lotVia ?? "scan", locationRef: `BC:LOC:${locCode(place.locationId)}`, qty: net.toString(), uom: line.baseUom, equipmentRef: scale || null, partial },
         summary: `Weigh ${batch.batchNumber} · ${line.materialName} · ${net.toString()} ${line.baseUom} from ${lot.lotNumber}`,
+        idempotencyKey: key.current,
       });
-      setMsg({ ok: true, text: navigator.onLine ? "Saved. Sending now… The checker signs it online after it syncs." : "Saved on this device. It syncs when you are back online; the checker signs it then." });
+      key.current = crypto.randomUUID();
+      setMsg({ ok: true, text: `${savedOnPhone(line.materialName)} The checker signs it after it is sent.` });
       setQty("");
       setLotId(null);
       setLotVia(null);
@@ -128,7 +133,7 @@ export function WeighCapture({ siteId, data, queue, onQueued }: { siteId: string
       setLineId("");
       await onQueued();
     } catch (e) {
-      setMsg({ ok: false, text: e instanceof Error ? e.message : "Could not save." });
+      setMsg({ ok: false, text: e instanceof Error ? e.message : "Could not save. Try again." });
     } finally {
       setBusy(false);
     }
@@ -137,7 +142,7 @@ export function WeighCapture({ siteId, data, queue, onQueued }: { siteId: string
   if (!batches.length) {
     return (
       <Card>
-        <EmptyState title="No batch in weighing on this device">Batches in process at this site are downloaded with the offline data. Refresh it when connected after the line clearance is signed.</EmptyState>
+        <EmptyState title="No batch to weigh on this phone">Batches being made at this site are saved on the phone while there is internet. Open the app with Wi-Fi after the line clearance is signed.</EmptyState>
       </Card>
     );
   }
@@ -162,7 +167,7 @@ export function WeighCapture({ siteId, data, queue, onQueued }: { siteId: string
             {lines.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.lineNo}. {l.materialName} · target {new Decimal(l.theoreticalQtyG).toDecimalPlaces(3).toString()} {l.baseUom}
-                {queuedFor(l.id).length ? " · queued" : ""}
+                {queuedFor(l.id).length ? " · waiting to send" : ""}
               </option>
             ))}
           </Select>
@@ -244,7 +249,7 @@ export function WeighCapture({ siteId, data, queue, onQueued }: { siteId: string
       )}
       <div className="sticky bottom-3 mt-4">
         <Button size="lg" className="w-full sm:w-auto" onClick={() => void save()} disabled={busy || !line}>
-          {busy ? "Saving…" : "Save weighing on this device"}
+          {busy ? "Saving…" : "Save weighing"}
         </Button>
       </div>
     </Card>

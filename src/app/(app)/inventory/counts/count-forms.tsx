@@ -1,6 +1,11 @@
 "use client";
 import { DateInput } from "@/ui/date-input";
 import { useEffect, useState } from "react";
+import type { ActionState } from "@/lib/errors";
+import { OfflineRefused, syncAgent } from "@/lib/offline/agent";
+import type { OutboxEntry } from "@/lib/offline/store";
+import { NO_INTERNET_SAVE, browserOnline, isNoConnection, savedOnPhone } from "@/lib/offline/words";
+import { OutboxChip, useSync } from "@/ui/sync-status";
 import { fmtFriendly } from "@/lib/units";
 import { Button, Field, Input, Select, Textarea } from "@/ui/core";
 import { FormMessage } from "@/ui/form";
@@ -77,10 +82,50 @@ export type ShelfLine ={ lotNumber: string | null; itemName: string | null; base
  * expected on the shelf are listed (without amounts when counting without seeing the expected amount);
  * the amount box has a unit picker (kg/g, L/mL, pcs) and the server converts to the lot's base unit.
  * Every option is at least 44 px tall.
+ *
+ * ADR-146 (audit O-06): with no internet the amount is saved on this phone (the offline command
+ * `inventory.stock_count.record`, same label and unit as typed) and sent when Wi-Fi is back; the server
+ * checks it again exactly like this form. What waits for this shelf is listed under the form.
  */
-export function ShelfCountForm({ countId, location, lines }: { countId: string; location: { id: string; code: string }; lines: ShelfLine[] }) {
+export function ShelfCountForm({ countId, siteId, userId, location, lines }: { countId: string; siteId: string; userId: string; location: { id: string; code: string }; lines: ShelfLine[] }) {
   const [key, renewKey] = useRenewableClientKey();
-  const { state, pending, onSubmit } = useActionForm(recordCountAction.bind(null, countId));
+  const s = useSync(userId);
+  const [waiting, setWaiting] = useState<OutboxEntry[]>([]);
+  const recordKey = `count:${countId}:${location.id}`;
+  useEffect(() => {
+    if (s.ready) void syncAgent().waiting(recordKey).then(setWaiting);
+  }, [s.ready, s.stats, recordKey]);
+  const saveForLater = async (fd: FormData): Promise<ActionState> => {
+    const lotCode = String(fd.get("lotCode") ?? "").trim();
+    const unlabelled = String(fd.get("unlabelled") ?? "").trim();
+    const qtyText = String(fd.get("qty") ?? "").trim();
+    const uom = String(fd.get("qtyUom") ?? "").trim();
+    const via = String(fd.get("lotVia") ?? "").trim();
+    if (!/^\d{1,12}(\.\d{1,6})?$/.test(qtyText)) return { ok: false, message: "Type how much there is (a number).", fieldErrors: { qty: "Type a number." } };
+    if (!lotCode && unlabelled.length < 3) return { ok: false, message: "Scan the lot label, or describe the item with no label.", fieldErrors: { lotCode: "Scan or type the lot." } };
+    try {
+      await syncAgent().enqueue({
+        type: "inventory.stock_count.record",
+        siteId,
+        payload: { countId, locationId: location.id, lotId: null, lotRef: lotCode || null, qtyUom: uom && uom !== "*" ? uom : null, unlabelledDescription: lotCode ? null : unlabelled, qty: qtyText, note: null, lotVia: lotCode && (via === "scan" || via === "typed" || via === "tap") ? via : null },
+        summary: `Count ${location.code} · ${lotCode ? lotCode.replace(/^BC:LOT:/i, "") : `no label: ${unlabelled}`} · ${qtyText}${uom && uom !== "*" ? ` ${uom}` : ""}`,
+        idempotencyKey: String(fd.get("idempotencyKey") ?? "") || null,
+      });
+      return { ok: true, message: savedOnPhone(`Count of ${location.code}`) };
+    } catch (e) {
+      if (e instanceof OfflineRefused) return { ok: false, tone: "warn", message: `Not saved. ${e.message} What you typed is still here.` };
+      return { ok: false, tone: "warn", message: NO_INTERNET_SAVE };
+    }
+  };
+  const { state, pending, onSubmit } = useActionForm(async (prev, fd) => {
+    if (!browserOnline()) return saveForLater(fd);
+    try {
+      return await recordCountAction(countId, prev, fd);
+    } catch (e) {
+      if (isNoConnection(e, browserOnline())) return saveForLater(fd);
+      throw e;
+    }
+  });
   const [mode, setMode] = useState<"lot" | "unlabelled">("lot");
   const [lotCode, setLotCode] = useState("");
   const [qty, setQty] = useState("");
@@ -154,6 +199,16 @@ export function ShelfCountForm({ countId, location, lines }: { countId: string; 
       <Button type="submit" variant="cta" size="lg" disabled={pending}>
         {pending ? "Saving…" : `Save this amount for ${location.code}`}
       </Button>
+      {waiting.length > 0 && (
+        <ul className="divide-y divide-line rounded-[8px] border border-[var(--warn-bd)] bg-[var(--warn-bg)] text-[14px]" aria-label={`Saved on this phone for ${location.code}`} data-testid={`shelf-waiting-${location.code}`}>
+          {waiting.map((e) => (
+            <li key={e.id} className="flex min-h-[44px] flex-wrap items-center justify-between gap-2 px-3 py-2">
+              <span className="min-w-0 break-words">{e.summary}</span>
+              <OutboxChip entry={e} />
+            </li>
+          ))}
+        </ul>
+      )}
     </form>
   );
 }

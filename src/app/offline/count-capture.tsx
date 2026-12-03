@@ -1,7 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { syncAgent } from "@/lib/offline/agent";
 import type { OutboxEntry } from "@/lib/offline/store";
+import { savedOnPhone } from "@/lib/offline/words";
 import { parseScan } from "@/lib/scan/payload";
 import { Button, Card, CardTitle, EmptyState, Field, Input, Select, Textarea } from "@/ui/core";
 import { ScanOrPick, type PickVia } from "@/ui/scan-or-pick";
@@ -29,6 +30,8 @@ export function CountCapture({ siteId, data, queue, onQueued }: { siteId: string
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  // ADR-146: one key per count line; a second tap returns the first saved entry.
+  const key = useRef<string>(crypto.randomUUID());
 
   const count = data.counts.find((c) => c.id === countId) ?? (data.counts.length === 1 ? data.counts[0] : null);
   const scope = data.locations.filter((l) => count?.locationIds.includes(l.id));
@@ -47,7 +50,7 @@ export function CountCapture({ siteId, data, queue, onQueued }: { siteId: string
     if (p.kind === "typed" && p.type !== "LOT") return setMsg({ ok: false, text: "Scan a lot label (BC:LOT:…) or a location label." });
     const lotNo = p.kind === "typed" ? p.value : p.value;
     const found = data.lots.find((l) => l.lotNumber === lotNo);
-    if (!found) return setMsg({ ok: false, text: `Lot ${lotNo} is not in this device's data for this site. Count it as unlabelled, or refresh offline data when connected.` });
+    if (!found) return setMsg({ ok: false, text: `Lot ${lotNo} is not saved on this phone. Count it as “No label”, or open the app with Wi-Fi to get the newest list.` });
     setUnlabelled(false);
     setLotId(found.id);
     setLotVia(via);
@@ -71,8 +74,10 @@ export function CountCapture({ siteId, data, queue, onQueued }: { siteId: string
         siteId,
         payload: { countId: count!.id, locationId: location!.id, lotId: unlabelled ? null : lot!.id, unlabelledDescription: unlabelled ? description.trim() : null, qty: qty.trim(), note: note.trim() || null, lotVia: unlabelled ? null : lotVia },
         summary: `Count ${count!.countNumber} · ${location!.code} · ${unlabelled ? `unlabelled: ${description.trim()}` : lot!.lotNumber} · ${qty.trim()} ${lot?.baseUom ?? ""}`.trim(),
+        idempotencyKey: key.current,
       });
-      setMsg({ ok: true, text: navigator.onLine ? "Saved. Sending now…" : "Saved on this device. It will sync when you are back online." });
+      key.current = crypto.randomUUID();
+      setMsg({ ok: true, text: savedOnPhone(`Count of ${location!.code}`) });
       setLotId(null);
       setLotVia(null);
       setQty("");
@@ -80,7 +85,7 @@ export function CountCapture({ siteId, data, queue, onQueued }: { siteId: string
       setDescription("");
       await onQueued();
     } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : "Could not save." });
+      setMsg({ ok: false, text: err instanceof Error ? err.message : "Could not save. Try again." });
     } finally {
       setBusy(false);
     }
@@ -89,7 +94,7 @@ export function CountCapture({ siteId, data, queue, onQueued }: { siteId: string
   if (data.counts.length === 0) {
     return (
       <Card>
-        <EmptyState title="No open count for you on this device">Open counts where you are a counter are downloaded with the offline data. Refresh it when connected after the count is released.</EmptyState>
+        <EmptyState title="No open count on this phone">Open counts are saved on the phone while there is internet. Open the app with Wi-Fi after the count is started.</EmptyState>
       </Card>
     );
   }
@@ -158,7 +163,7 @@ export function CountCapture({ siteId, data, queue, onQueued }: { siteId: string
       </div>
       {already.length > 0 && (
         <p className="mt-2 text-[13px] text-[var(--warn-fg)]">
-          <Chip tone="warn">Already counted on this device</Chip> Saving again records a correction; the first entry is kept.
+          <Chip tone="warn">Already counted on this phone</Chip> Saving again adds a correction; the first one is kept.
         </p>
       )}
       {msg && (
@@ -168,7 +173,7 @@ export function CountCapture({ siteId, data, queue, onQueued }: { siteId: string
       )}
       <div className="sticky bottom-3 mt-4">
         <Button size="lg" className="w-full sm:w-auto" onClick={() => void save()} disabled={busy}>
-          {busy ? "Saving…" : "Save count on this device"}
+          {busy ? "Saving…" : "Save count"}
         </Button>
       </div>
     </Card>

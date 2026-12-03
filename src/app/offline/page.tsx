@@ -8,7 +8,7 @@ import { OfflineWorkspace } from "./workspace";
  * device's IndexedDB, which belongs to the person signed in and is wiped at sign-out.
  */
 export const dynamic = "force-static";
-export const metadata: Metadata = { title: "Offline workspace", robots: { index: false } };
+export const metadata: Metadata = { title: "Offline", robots: { index: false } };
 
 export default function OfflinePage() {
   return <OfflineWorkspace />;

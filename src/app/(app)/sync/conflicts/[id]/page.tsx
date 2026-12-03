@@ -4,7 +4,8 @@ import { db } from "@/db/client";
 import { requireContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
 import { getConflict } from "@/lib/offline/server/conflicts";
-import { REASON_LABEL, commandLabel, type SyncConflictReason } from "@/lib/offline/protocol";
+import { commandLabel, type SyncConflictReason } from "@/lib/offline/protocol";
+import { CHECK_STATUS_WORD, REASON_WORD, explain } from "@/lib/offline/words";
 import { fmtDateTime } from "@/lib/qty";
 import { reasonCodeOptions } from "@/modules/masterdata";
 import { Card, CardTitle, Dl, LinkButton } from "@/ui/core";
@@ -83,9 +84,9 @@ export default async function ConflictPage({ params }: { params: Promise<{ id: s
         siteCode={c.siteCode}
         reference={c.relatedEntityNumber}
         title={c.relatedEntityNumber ? undefined : commandLabel(c.commandType)}
-        meta={[`Made without signal by ${c.userName}${c.deviceLabel ? ` on ${c.deviceLabel}` : ""} at ${fmtDateTime(c.command.clientCreatedAt)}`, `arrived ${fmtDateTime(c.command.receivedAt)}`]}
+        meta={[`Made without internet by ${c.userName}${c.deviceLabel ? ` on ${c.deviceLabel}` : ""} at ${fmtDateTime(c.command.clientCreatedAt)}`, `arrived ${fmtDateTime(c.command.receivedAt)}`]}
       />
-      <PageIntro>This screen is for the supervisor: one change made on a phone without signal that the system could not save. Compare “on the phone” with “in the system now”, then choose what to do at the bottom.</PageIntro>
+      <PageIntro>This screen is for the supervisor: one change made on a phone without internet that the system could not save. Compare “on the phone” with “in the system now”, then choose what to do at the bottom.</PageIntro>
       {c.status === "open" && (
         c.canResolve ? (
           <NextStep text="Choose what happens to this change: save it again, save it with a fix, throw it away, or pass it up." action={{ label: "Choose now", href: "#resolve" }} />
@@ -94,8 +95,16 @@ export default async function ConflictPage({ params }: { params: Promise<{ id: s
         )
       )}
       <div className="space-y-5">
-        <Banner tone={c.status === "open" ? "warn" : "info"} title={`${REASON_LABEL[c.reasonCode as SyncConflictReason] ?? c.reasonCode}${c.status === "open" ? " · waiting for review" : ` · ${c.status.replace(/_/g, " ")}`}`}>
-          {c.reasonMessage} Nothing from this change was applied{c.status === "resolved_applied" || c.status === "resolved_amended" ? " until a reviewer re-applied it as a new change" : ""}.
+        <Banner tone={c.status === "open" ? "warn" : "info"} title={`${REASON_WORD[c.reasonCode as SyncConflictReason] ?? REASON_WORD.other} · ${CHECK_STATUS_WORD[c.status] ?? c.status}`}>
+          <span className="block">
+            <span className="font-semibold">Why: </span>
+            {explain(c.reasonCode, c.command.errorCode).why} {c.reasonMessage}
+          </span>
+          <span className="block">
+            <span className="font-semibold">What to do: </span>
+            {explain(c.reasonCode, c.command.errorCode).todo}
+          </span>
+          <span className="block">Nothing from this change was saved{c.status === "resolved_applied" || c.status === "resolved_amended" ? " until a supervisor saved it again as a new change" : ""}.</span>
         </Banner>
 
         <div className="grid gap-5 lg:grid-cols-2">

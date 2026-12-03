@@ -2,13 +2,16 @@
 import { gramsInKgHint } from "@/modules/production/qa6-words";
 import Decimal from "decimal.js";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Circle, CloudOff, UserCheck } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fmtDate, fmtQty } from "@/lib/qty";
 import type { WeighView } from "@/modules/production";
 import { plainNumber } from "@/modules/production/floor-words";
-import { syncAgent } from "@/lib/offline/agent";
+import { OfflineRefused, syncAgent } from "@/lib/offline/agent";
 import { queuedWeighCommand } from "@/lib/offline/weigh-queue";
+import { NO_INTERNET_SAVE, browserOnline, isNoConnection, savedOnPhone } from "@/lib/offline/words";
+import { useSync } from "@/ui/sync-status";
 import { Button, cx, Input, Select } from "@/ui/core";
 import { FormMessage, SubmitButton, useInPlaceAction, type FormAction } from "@/ui/form";
 import { Keypad, KeypadField } from "@/ui/keypad";
@@ -102,8 +105,32 @@ export function WeighFlow(p: {
   /** Who can check a weighing of each weigher (docs/NEXT_APPROVER.md), by weigher's user id. */
   nextByOperator?: Record<string, NextActors | null>;
 }) {
-  // Lines saved on this phone while there was no signal (B6): shown as "waiting for signal", not weighed again.
+  // Lines saved on this phone while there was no internet (B6, ADR-146 audit O-04): read from the phone's own list, so
+  // they stay "waiting to send" after a reload and are never weighed twice. When one is sent, the page reloads its data.
   const [queued, setQueued] = useState<Record<string, string>>({});
+  const s = useSync(p.viewer.userId);
+  const router = useRouter();
+  const had = useRef<Set<string>>(new Set());
+  const ids = p.cards.map((c) => c.batchMaterialId).join(",");
+  useEffect(() => {
+    if (!s.ready) return;
+    let live = true;
+    void (async () => {
+      const next: Record<string, string> = {};
+      for (const id of ids ? ids.split(",") : []) {
+        const w = await syncAgent().waiting(`batch_material:${id}`);
+        if (w.length) next[id] = savedOnPhone(w[w.length - 1].summary);
+      }
+      if (!live) return;
+      const gone = [...had.current].some((id) => !next[id]);
+      had.current = new Set(Object.keys(next));
+      setQueued(next);
+      if (gone) router.refresh();
+    })();
+    return () => {
+      live = false;
+    };
+  }, [s.ready, s.stats, ids, router]);
   const [saved, setSaved] = useState<string | null>(null);
   const open = (c: Card) => !c.done && !queued[c.batchMaterialId];
   const firstOpen = Math.max(0, p.cards.findIndex(open));
@@ -138,7 +165,7 @@ export function WeighFlow(p: {
               )}
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium text-fg">{c.materialName}</span>
-                <span className="block text-[13px] tabular text-muted">{c.method.noneNeeded ? "none was needed" : c.done ? doneText(c) : q ? "waiting for signal" : c.method.addMethod === "weigh" ? `weigh ${show(c, c.target)}` : c.method.sentence.charAt(0).toLowerCase() + c.method.sentence.slice(1)}</span>
+                <span className="block text-[13px] tabular text-muted">{c.method.noneNeeded ? "none was needed" : c.done ? doneText(c) : q ? "waiting to send" : c.method.addMethod === "weigh" ? `weigh ${show(c, c.target)}` : c.method.sentence.charAt(0).toLowerCase() + c.method.sentence.slice(1)}</span>
               </span>
             </button>
           );
@@ -183,11 +210,6 @@ export function WeighFlow(p: {
   );
 }
 
-/** True when the Save failed because the phone has no signal (the server action could not be reached). */
-function noSignal(e: unknown) {
-  return (typeof navigator !== "undefined" && !navigator.onLine) || e instanceof TypeError || (e instanceof Error && /fetch|network|load failed/i.test(e.message));
-}
-
 function WeighCard(p: Parameters<typeof WeighFlow>[0] & { card: Card; onSaved: (msg: string) => void; onQueued: (msg: string) => void }) {
   const { card } = p;
   const [lotIdx, setLotIdx] = useState(0);
@@ -224,6 +246,8 @@ function WeighCard(p: Parameters<typeof WeighFlow>[0] & { card: Card; onSaved: (
     }
   };
   const [scale, setScale] = useState(p.scales.find((s) => s.usable)?.code ?? "");
+  // ADR-146: one key per weighing, so a second tap while saving for later returns the first saved entry.
+  const clientKey = useClientKey();
   const lot = pickable[lotIdx];
   const offPlan = !!lot?.offPlan;
   const reasonOk = !offPlan || (!!reason && (reason !== "other" || reasonNote.trim().length >= 3));
@@ -285,19 +309,22 @@ function WeighCard(p: Parameters<typeof WeighFlow>[0] & { card: Card; onSaved: (
             : needsScale && !scale
               ? "No scale can be used now. See why above."
               : null;
-  // B6: no signal → queue on this phone (when it may work offline), never a full-page error; typed values stay.
+  // B6, ADR-146: no internet → save on this phone (when this weighing may be saved for later), never a full-page error;
+  // typed values stay. When the phone may not save it, the real reason is shown (never a vague "no signal").
   const offlineAware: FormAction<FlowActionState> = async (prev, fd) => {
     const queue = async (): Promise<FlowActionState> => {
-      if (offPlan || whole || asNeeded) return { ok: false, message: "No signal. What you typed is kept here. Tap Save again when you have signal, or write it on the paper batch record." };
+      if (offPlan || whole || asNeeded) return { ok: false, message: NO_INTERNET_SAVE };
       try {
-        await syncAgent().enqueue(
-          queuedWeighCommand({ siteId: p.siteId, batchId: p.batchId, batchMaterialId: card.batchMaterialId, materialName: card.materialName, qty, unit: inUnits ? (M.unit ?? card.unit) : card.unit, lotCode, lotNumber: lot?.lotNumber ?? null, lotVia, locationId: lot?.locationId ?? null, requiresScale: !!p.requiresScale, scale }),
-        );
-        const msg = `${card.materialName}: saved on this phone. It will send when you have signal.`;
+        await syncAgent().enqueue({
+          ...queuedWeighCommand({ siteId: p.siteId, batchId: p.batchId, batchMaterialId: card.batchMaterialId, materialName: card.materialName, qty, unit: inUnits ? (M.unit ?? card.unit) : card.unit, lotCode, lotNumber: lot?.lotNumber ?? null, lotVia, locationId: lot?.locationId ?? null, requiresScale: !!p.requiresScale, scale }),
+          idempotencyKey: clientKey || null,
+        });
+        const msg = savedOnPhone(card.materialName);
         p.onQueued(msg);
         return { ok: true, message: msg };
-      } catch {
-        return { ok: false, message: "No signal. What you typed is kept here. Tap Save again when you have signal. If it keeps happening, call your supervisor." };
+      } catch (e) {
+        if (e instanceof OfflineRefused) return { ok: false, message: `Not saved. ${e.message} What you typed is still here. Making a batch? Write it on the paper batch record and type it in later.` };
+        return { ok: false, message: NO_INTERNET_SAVE };
       }
     };
     if (typeof navigator !== "undefined" && !navigator.onLine) return queue();
@@ -306,7 +333,7 @@ function WeighCard(p: Parameters<typeof WeighFlow>[0] & { card: Card; onSaved: (
       if (r?.ok) p.onSaved(`Saved: ${card.materialName} ${whole ? `the whole ${M.unit ?? "container"}` : inUnits ? unitsText(qty, M.unit) : `${qty} ${card.unit}`}.${card.needsCheck ? " It waits for the second check." : ""}`);
       return r;
     } catch (e) {
-      if (noSignal(e)) return queue();
+      if (isNoConnection(e, browserOnline())) return queue();
       throw e;
     }
   };
@@ -737,7 +764,7 @@ function WeighSummary(p: Parameters<typeof WeighFlow>[0] & { queuedCount: number
       <p className="mt-1 text-[16px] tabular text-muted">
         Total {fmtQty(new Decimal(p.totalWeighed).div(1000), "kg", 2)} of {fmtQty(new Decimal(p.totalTarget).div(1000), "kg", 2)}
       </p>
-      {p.queuedCount > 0 && <p className="mt-2 text-[16px] text-[var(--warn-fg)]">{p.queuedCount === 1 ? "1 weighing is" : `${p.queuedCount} weighings are`} saved on this phone and will send when you have signal.</p>}
+      {p.queuedCount > 0 && <p className="mt-2 text-[16px] text-[var(--warn-fg)]">{p.queuedCount === 1 ? "1 weighing is" : `${p.queuedCount} weighings are`} saved on this phone and will be sent when Wi-Fi is back.</p>}
       {p.waitingCount > 0 && (
         <p className="mt-2 text-[16px] text-fg" data-testid="weigh-waiting-checks">
           <UserCheck size={18} className="mr-1 inline" aria-hidden />

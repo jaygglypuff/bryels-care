@@ -214,6 +214,8 @@ export default async function CountPage({ params }: { params: Promise<{ id: stri
                   <div className="mt-3">
                     <ShelfCountForm
                       countId={c.id}
+                      siteId={c.siteId}
+                      userId={ctx.userId}
                       location={{ id: s.id, code: s.code }}
                       lines={lines.map((l) => ({
                         lotNumber: l.lotNumber,

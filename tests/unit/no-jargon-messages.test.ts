@@ -273,7 +273,7 @@ describe("no \"(s)\" plurals in what people read", () => {
 
   it("the pattern finds text plurals and skips code calls", () => {
     for (const t of ["`${n} invoice(s) are late`", "{n} day(s) late", "\"Lot(s)\"", "`${n} box(es).`", "scan(s): x"]) expect(PLURAL.test(t), t).toBe(true);
-    for (const t of ["includes(s));", "syncLabel(s);", "btoa(s).replace(", "map((s) => s)", "cadenceOf(s))", "structuredClone(s), keep"]) expect(PLURAL.test(t), t).toBe(false);
+    for (const t of ["includes(s));", "indicatorOf(s);", "btoa(s).replace(", "map((s) => s)", "cadenceOf(s))", "structuredClone(s), keep"]) expect(PLURAL.test(t), t).toBe(false);
   });
 
   it("no screen, message or paper says \"(s)\"", () => {

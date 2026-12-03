@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { AuthContext } from "@/lib/auth/context";
 import { listConflicts, listMyConflicts } from "@/lib/offline/server/conflicts";
-import { REASON_LABEL, commandLabel, type SyncConflictReason } from "@/lib/offline/protocol";
+import { commandLabel, type SyncConflictReason } from "@/lib/offline/protocol";
+import { REASON_WORD } from "@/lib/offline/words";
 import { fmtDateTime } from "@/lib/qty";
 import { Card, CardTitle, EmptyState, LinkButton } from "@/ui/core";
 import { Chip } from "@/ui/status";
@@ -16,7 +17,7 @@ export async function SyncConflictSummary({ ctx }: { ctx: AuthContext }) {
         {reviewer ? "Offline changes waiting for review" : "Your offline changes waiting for review"}
       </CardTitle>
       {rows.length === 0 ? (
-        <EmptyState title="Nothing to review">Changes made offline that the server could not apply appear here until someone resolves them.</EmptyState>
+        <EmptyState title="Nothing to review">Changes made without internet that could not be saved show here until a supervisor decides.</EmptyState>
       ) : (
         <ul className="divide-y divide-line">
           {rows.map((c) => (
@@ -30,7 +31,7 @@ export async function SyncConflictSummary({ ctx }: { ctx: AuthContext }) {
                   {c.userName} · {c.siteCode} · captured {fmtDateTime(c.clientCreatedAt)} · {c.reasonMessage}
                 </p>
               </div>
-              <Chip tone="bad">{REASON_LABEL[c.reasonCode as SyncConflictReason] ?? c.reasonCode}</Chip>
+              <Chip tone="bad">{REASON_WORD[c.reasonCode as SyncConflictReason] ?? REASON_WORD.other}</Chip>
             </li>
           ))}
         </ul>

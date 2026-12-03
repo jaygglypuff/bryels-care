@@ -58,7 +58,7 @@ old words ("sync", "conflict", "queue", "snapshot", "workflow", "IndexedDB", "pe
 | Part | Where | Rule |
 |---|---|---|
 | Person's store | IndexedDB `bc-offline-u-<userId>` (`OfflineDb`, Dexie) | One database per person: outbox, meta, reference data, paper packs, log. A person's code only opens their own database. |
-| Device store | IndexedDB `bc-offline-device` (`DeviceDb`) | The device key (moved from `localStorage` `bc.device.v1`, kept in sync for old pages), the person last signed in (`activeUserId`) for the No internet page and the service worker. No business data. |
+| Device store | IndexedDB `bc-offline-device` (`DeviceDb`) | The device key (moved from `localStorage` `bc.device.v1`, kept in sync for old pages), the person last signed in (`activeUserId`) for the Offline page and the service worker. No business data. |
 | Old store | IndexedDB `bryels-care-offline` (W4D) | Moved once on start: unsent commands go to the database of the person who queued them (their `authSnapshotUserId`), the old database is deleted. |
 | Command | `OutboxEntry` | `id` UUIDv7, `idempotencyKey` (never changes on resend), `type` (allow-list), `payload` (zod-checked), `siteId`, `createdAt` (device time), `sequence` (per person, from a counter in the same IndexedDB transaction as the add — atomic across tabs), `recordKey` (the record it changes: `batch_material:<id>`, `count:<id>:<location>`), `ownerUserId`, snapshot fields, state. |
 | Order | `dueBatch` | FIFO per person by `sequence`; a command waits while an earlier command with the same `recordKey` is not decided (FIFO per record). Independent records do not wait for each other. A refused command does not block later ones (the server re-checks them). |
@@ -103,7 +103,7 @@ a change, open a problem report, or draft a stock correction (unchanged, audited
 ## 6. Practice offline (for IT)
 
 On Waiting to send › For IT, **Check this phone for no-internet work** runs, on the phone, with no server change:
-service worker active and controlling the page; the No internet page saved; IndexedDB can save and read a test row;
+service worker active and controlling the page; the Offline page saved; IndexedDB can save and read a test row;
 storage kept (`navigator.storage.persist`) and space left; Background Sync available; offline data for the site and its
 age; the server reachable and the clock difference. Each line says OK or what to do ("Open the app once with Wi-Fi").
 A walk-through for IT: turn on airplane mode, weigh, reload, turn it off, see it sent (help page §IT).
@@ -133,8 +133,8 @@ person; the server already checks the person's current permission and site for e
 | O-02 | One store per person; never sent as another; server holds `OTHER_PERSON` | done |
 | O-03 | Weigh page reads the outbox: a saved line stays "Saved on this phone" after reload; no second weighing | done |
 | O-04 | Registration optional; the refusal reason is shown, never a generic "No signal" | done |
-| O-05 | The No internet page needs no registration and gets data by itself | done |
-| O-06 | One weighing rule set: the No internet page keeps its capture for reloads; the Weigh page is the main one; both use the same command, words and outbox | partly (two screens remain, same command and rules) |
+| O-05 | The Offline page needs no registration and gets data by itself | done |
+| O-06 | One weighing rule set: the Offline page keeps its capture for reloads; the Weigh page is the main one; both use the same command, words and outbox | partly (two screens remain, same command and rules) |
 | O-07 | One word table and page names: Waiting to send, No internet | done |
 | O-08 | Plain why / what to do / who per reason | done |
 | O-09 | Indicator always visible + strip offline | done |

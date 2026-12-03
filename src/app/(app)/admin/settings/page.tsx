@@ -35,7 +35,7 @@ function sentence(description: string | undefined, value: unknown): string {
 /** Plain group names (ADR-088). */
 const GROUP_TEXT: Record<string, string> = {
   Platform: "System",
-  Offline: "Working without signal",
+  Offline: "Working without internet",
   Fulfilment: "Packing and sending",
   Procurement: "Buying from suppliers",
   Retention: "Keeping and deleting old records",

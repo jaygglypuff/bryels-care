@@ -58,7 +58,7 @@ function phoneSnapshot(now: Date): AuthSnapshot {
     sites: [{ id: kit.nfd.id, code: "NFD", name: kit.nfd.name }],
     permissions: { [kit.nfd.id]: ["production.dispense_record.create"] },
     siteWorkflows: { [kit.nfd.id]: ["dispensing"] },
-    anonymousMovementRequests: { [kit.nfd.id]: false },
+    requireRegisteredDevice: false,
     device: { id: deviceId, status: "active", label: "Weigh tablet", siteId: kit.nfd.id, siteCode: "NFD", allowedWorkflows: ["dispensing"] },
     policy: { retryScheduleSeconds: [5, 30, 120, 600, 1800], maxAttempts: 3, maxQueueAgeHours: 72, snapshotMaxAgeHours: 12, fullRefreshAfterHours: 24, clockSkewFlagMinutes: 10 },
     serverTime: now.toISOString(),

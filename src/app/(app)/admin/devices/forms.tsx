@@ -7,7 +7,7 @@ type Device = { id: string; label: string; status: "pending" | "active" | "suspe
 
 /** Approve / change grants, suspend and remove (US-7-06). The server checks `platform.device.admin` at the device's site. */
 export function DeviceForms({ device, workflows }: { device: Device; workflows: { code: string; label: string }[] }) {
-  const approve = device.status === "pending" ? "Approve device" : device.status === "suspended" ? "Reactivate" : "Save offline workflows";
+  const approve = device.status === "pending" ? "Approve device" : device.status === "suspended" ? "Reactivate" : "Save tasks without internet";
   return (
     <div className="mt-2 flex flex-wrap gap-4">
       <details className="w-full sm:w-auto" open={device.status === "pending"}>
@@ -15,10 +15,10 @@ export function DeviceForms({ device, workflows }: { device: Device; workflows: 
         <div className="mt-2 sm:w-80">
           <ActionForm action={activateDeviceAction} hidden={{ deviceId: device.id }} submit={approve}>
             <fieldset className="space-y-1.5">
-              <legend className="mb-1 text-[13px] font-medium">Offline workflows on this device</legend>
+              <legend className="mb-1 text-[13px] font-medium">Tasks this phone may do without internet (used only when the site requires registered phones)</legend>
               {workflows.map((w) => (
                 <label key={w.code} className="flex min-h-[44px] items-center gap-2 text-[14px]">
-                  <input type="checkbox" name="workflows" value={w.code} defaultChecked={device.status === "pending" ? w.code !== "movement_request" : device.workflows.includes(w.code)} className="size-5" />
+                  <input type="checkbox" name="workflows" value={w.code} defaultChecked={device.status === "pending" ? true : device.workflows.includes(w.code)} className="size-5" />
                   {w.label}
                 </label>
               ))}

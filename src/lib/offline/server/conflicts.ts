@@ -45,6 +45,7 @@ const listColumns = {
   userName: queuer.displayName,
   deviceLabel: deviceRegistrations.label,
   clientCreatedAt: syncCommands.clientCreatedAt,
+  errorCode: syncCommands.errorCode,
 };
 
 /** The site queue for reviewers (open first by default). */
