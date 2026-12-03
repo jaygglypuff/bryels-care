@@ -1129,14 +1129,23 @@ export const SETTINGS = {
   "offline.workflows": {
     scopes: ["organization", "site"],
     schema: z.array(z.enum(["movement_request", "dispensing", "process_steps", "stock_count", "receiving", "pick_pack"])).max(6),
-    default: ["movement_request", "dispensing", "stock_count"] as string[],
-    assumption: "A-OFF-03, A-OFF-04, A-W4D-01",
+    default: ["dispensing", "stock_count"] as string[],
+    assumption: "A-OFF-10 (ADR-146), A-W4D-01",
     group: "Offline",
-    label: "Workflows allowed offline at the site",
-    description: "A registered device runs a workflow offline only when it is listed here and granted to the device. Process steps, receiving and pick/pack are not built for offline use yet.",
+    label: "Tasks allowed without internet at the site",
+    description: "ADR-146: weighing (dispensing) and counting (stock_count) are the only offline tasks; other codes are kept for old settings and do nothing.",
     requiresApproval: true,
   },
-  "offline.anonymous_movement_requests": { scopes: ["organization", "site"], schema: z.boolean(), default: true, assumption: "A-OFF-03", group: "Offline", label: "Unregistered browsers may queue stock moves offline" },
+  "offline.require_registered_device": {
+    scopes: ["organization", "site"],
+    schema: z.boolean(),
+    default: false,
+    assumption: "A-OFF-11 (ADR-146)",
+    group: "Offline",
+    label: "Only registered phones may work without internet",
+    description: "Off: anyone signed in may weigh and count without internet; the server checks every save again. On: only a phone an administrator registered for the task (Phones and tablets).",
+    requiresApproval: true,
+  },
   "offline.allow_self_resolve_discard": { scopes: ["organization"], schema: z.boolean(), default: false, assumption: "A-DM-11", group: "Offline", label: "People may discard their own sync conflicts", requiresApproval: true },
 } as const satisfies Record<string, SettingDefinition>;
 

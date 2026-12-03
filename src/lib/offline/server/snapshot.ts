@@ -1,7 +1,7 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { sessions } from "@/db/schema";
+import { sessions, syncConflicts } from "@/db/schema";
 import type { AuthContext } from "@/lib/auth/context";
 import type { Permission } from "@/lib/permissions";
 import { getSetting } from "@/lib/settings";
@@ -41,12 +41,13 @@ export async function buildAuthSnapshot(ctx: AuthContext, deviceKey: string | nu
   const expiresAt = s && s.expiresAt < validity ? s.expiresAt : validity;
   const permissions: Record<string, string[]> = {};
   const siteWorkflows: Record<string, OfflineWorkflow[]> = {};
-  const anonymousMovementRequests: Record<string, boolean> = {};
   for (const site of ctx.allowedSites) {
     permissions[site.id] = OFFLINE_PERMISSIONS.filter((p) => ctx.canAt(p, site.id));
     siteWorkflows[site.id] = (await getSetting(db, ctx.organizationId, "offline.workflows", site.id)) as OfflineWorkflow[];
-    anonymousMovementRequests[site.id] = await getSetting(db, ctx.organizationId, "offline.anonymous_movement_requests", site.id);
   }
+  const requireRegisteredDevice = (await getSetting(db, ctx.organizationId, "offline.require_registered_device", ctx.currentSiteId)) as boolean;
+  // ADR-146: the indicator's "could not be saved" is the person's open list on the server.
+  const [open] = await db.select({ n: count() }).from(syncConflicts).where(and(eq(syncConflicts.organizationId, ctx.organizationId), eq(syncConflicts.userId, ctx.userId), eq(syncConflicts.status, "open")));
   const device = await findDeviceByKey(ctx.organizationId, deviceKey);
   if (device && device.status !== "removed") await touchDevice(device.id, {});
   return {
@@ -61,7 +62,8 @@ export async function buildAuthSnapshot(ctx: AuthContext, deviceKey: string | nu
     sites: ctx.allowedSites.map((x) => ({ id: x.id, code: x.code, name: x.name })),
     permissions,
     siteWorkflows,
-    anonymousMovementRequests,
+    requireRegisteredDevice,
+    openProblems: Number(open?.n ?? 0),
     device: device ? await deviceInfo(device) : null,
     policy,
     serverTime: now.toISOString(),

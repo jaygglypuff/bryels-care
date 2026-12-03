@@ -23,6 +23,8 @@ export async function saveReference(db: OfflineDb, ref: ReferencePayload, now = 
     }
     const at = (await getMeta<Record<string, string>>(db, META.reference)) ?? {};
     await setMeta(db, META.reference, { ...at, [ref.siteId]: ref.generatedAt });
+    const cut = (await getMeta<Record<string, boolean>>(db, META.truncated)) ?? {};
+    await setMeta(db, META.truncated, { ...cut, [ref.siteId]: !!ref.truncated });
   });
   await log(db, "refresh", `reference for site ${ref.siteId}: ${ref.lots?.length ?? 0} lots, ${ref.counts?.length ?? 0} counts, ${ref.batches?.length ?? 0} batches`, now);
 }

@@ -1,17 +1,18 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Cloud, CloudOff, CloudUpload, GitMerge, LogOut, RefreshCw } from "lucide-react";
-import { SERVER_STATE, type SyncState, syncAgent } from "@/lib/offline/agent";
+import { Cloud, CloudOff, CloudUpload, LogOut, RefreshCw, TriangleAlert, Wifi } from "lucide-react";
+import { SERVER_STATE, type SyncState, indicatorCounts, syncAgent } from "@/lib/offline/agent";
 import type { OutboxEntry } from "@/lib/offline/store";
+import { ITEM_WORD, type Tone, freshness, indicator, signOutWarning } from "@/lib/offline/words";
 import { fmtDateTime } from "@/lib/qty";
 import { Button, cx } from "./core";
 import { Chip } from "./status";
 
 /**
- * Sync status components (docs/ux-system.md 5.21, docs/offline-sync.md §8): the chip in the top bar,
- * the freshness badge for cached data, the "Pending sync" chip of a queued row, and the sign-out
- * button that warns about unsent changes and clears the device (US-7-06).
+ * Working with no internet, the shared parts (ADR-146, docs/offline/design.md §3): the one connection line in the top
+ * bar (always visible), the strip under it when the person must know something, the item chip, the "Saved on this
+ * phone" freshness, Send now, and the sign-out that keeps unsent work for the person. Words: `src/lib/offline/words.ts`.
  */
 export function useSync(expectedUserId: string | null = null): SyncState {
   const state = useSyncExternalStore(syncAgent().subscribe, syncAgent().getState, () => SERVER_STATE);
@@ -21,111 +22,121 @@ export function useSync(expectedUserId: string | null = null): SyncState {
   return state;
 }
 
-export function syncLabel(s: SyncState): { text: string; tone: "ok" | "info" | "warn" | "bad"; icon: React.ReactNode } {
-  const pending = s.stats.pending + s.stats.syncing;
-  if (!s.supported) return { text: "Offline not supported", tone: "warn", icon: <CloudOff size={16} /> };
-  if (s.stats.conflict) return { text: `Conflicts ${s.stats.conflict}`, tone: "bad", icon: <GitMerge size={16} /> };
-  if (s.stats.failed) return { text: `Failed ${s.stats.failed}`, tone: "bad", icon: <CloudOff size={16} /> };
-  if (s.needsSignIn && pending) return { text: `Sign in to sync · ${pending}`, tone: "warn", icon: <CloudOff size={16} /> };
-  if (!s.online) return { text: pending ? `Offline · ${pending} pending` : "Offline", tone: "warn", icon: <CloudOff size={16} /> };
-  if (s.syncing && pending) return { text: `Syncing · ${pending}`, tone: "info", icon: <CloudUpload size={16} /> };
-  if (pending) return { text: `${pending} pending`, tone: "info", icon: <CloudUpload size={16} /> };
-  return { text: "Synced", tone: "ok", icon: <Cloud size={16} /> };
+export function indicatorOf(s: SyncState) {
+  return indicator({ supported: s.supported, online: s.online, sending: s.syncing, needsSignIn: s.needsSignIn, ...indicatorCounts(s) });
 }
 
-const TONE: Record<string, string> = {
+const TONE: Record<Tone, string> = {
   ok: "text-fg-2",
   info: "text-[var(--info-fg)] bg-[var(--info-bg)]",
   warn: "text-[var(--warn-fg)] bg-[var(--warn-bg)]",
   bad: "text-[var(--bad-fg)] bg-[var(--bad-bg)]",
 };
 
+function Icon({ tone, online, sending }: { tone: Tone; online: boolean; sending: boolean }) {
+  if (tone === "bad") return <TriangleAlert size={16} aria-hidden />;
+  if (!online) return <CloudOff size={16} aria-hidden />;
+  if (sending || tone === "info" || tone === "warn") return <CloudUpload size={16} aria-hidden />;
+  return <Wifi size={16} aria-hidden />;
+}
+
 /**
- * Top-bar chip: Syncing / Offline · n pending / Failed n / Conflicts n; opens the sync page. Round 5 (ADR-129, B report
- * #1): shown only when something waits or there is no signal; "all saved" (and a browser that cannot work offline) shows
- * nothing, so an unlabelled cloud never sits in the top bar. The drawer still shows the line in words.
+ * The connection line in the top bar: always there, in words ("Online", "Offline · 3", "Sending 3…", "2 not saved").
+ * Phones get the short words; wider screens the full ones. Opens Waiting to send.
  */
-export function SyncChip({ userId }: { userId: string }) {
+export function ConnectionIndicator({ userId }: { userId: string | null }) {
   const s = useSync(userId);
-  const l = syncLabel(s);
-  const quiet = l.tone === "ok";
-  if (quiet || !s.supported) return null;
-  // Phones show the icon and a number only, so the top bar never scrolls sideways at 360 px.
-  const n = s.stats.conflict || s.stats.failed || s.stats.pending + s.stats.syncing;
+  const i = indicatorOf(s);
   return (
     <Link
       href="/sync"
-      className={cx("flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-[6px] bg-surface px-2.5 text-[12.5px] font-medium shadow-[var(--shadow-card)] hover:text-fg sm:px-3", TONE[l.tone])}
-      aria-label={`Sync status: ${l.text}. Open sync`}
-      title={s.lastSyncAt ? `Last sync ${fmtDateTime(s.lastSyncAt)}` : "Sync status"}
-      data-testid="sync-chip"
+      className={cx("flex h-11 items-center gap-1.5 rounded-[6px] px-2.5 text-[12.5px] font-medium hover:text-fg sm:px-3", i.tone === "ok" ? "text-fg-2" : cx("shadow-[var(--shadow-card)]", TONE[i.tone]))}
+      aria-label={`${i.text}. Open Waiting to send`}
+      title={s.lastSyncAt ? `Last sent ${fmtDateTime(s.lastSyncAt)}` : i.text}
+      data-testid="connection"
+      data-state={!s.online ? "offline" : i.tone}
+      suppressHydrationWarning
     >
-      {l.icon}
-      {!quiet && n > 0 && <span className="sm:hidden">{n}</span>}
-      <span className={cx("hidden", quiet ? "lg:inline xl:hidden 2xl:inline" : "sm:inline")}>{l.text}</span>
+      {i.tone === "ok" ? <span className="size-2 shrink-0 rounded-full bg-[var(--ok-fg)]" aria-hidden /> : <Icon tone={i.tone} online={s.online} sending={s.syncing} />}
+      <span className="whitespace-nowrap sm:hidden" suppressHydrationWarning>
+        {i.short}
+      </span>
+      <span className="hidden whitespace-nowrap sm:inline" suppressHydrationWarning>
+        {i.text}
+      </span>
     </Link>
   );
 }
 
-/** "Data as of <time>" for cached data; warns when older than the full-refresh window (A-OFF-01). */
-export function FreshnessBadge({ at, staleAfterHours = 24, label = "Data as of" }: { at: string | null | undefined; staleAfterHours?: number; label?: string }) {
+/** The strip under the top bar: shown only when the person must know something (offline, not saved, sign in again). */
+export function ConnectionStrip({ userId }: { userId: string | null }) {
+  const s = useSync(userId);
+  const i = indicatorOf(s);
+  if (!s.ready || !i.strip) return null;
+  return (
+    <div role="status" className={cx("no-print flex min-h-[40px] items-center gap-2 border-b px-4 py-2 text-[14px] font-medium sm:px-6 lg:px-8", i.tone === "bad" ? "border-[var(--bad-bd)] bg-[var(--bad-bg)] text-[var(--bad-fg)]" : "border-[var(--warn-bd)] bg-[var(--warn-bg)] text-[var(--warn-fg)]")} data-testid="connection-strip">
+      <Icon tone={i.tone} online={s.online} sending={false} />
+      <span className="min-w-0 flex-1">{i.strip}</span>
+      <Link href="/sync" className="shrink-0 underline">
+        Open
+      </Link>
+    </div>
+  );
+}
+
+/** One line of the drawer menu, same words as the top bar. */
+export function ConnectionLine({ userId }: { userId: string | null }) {
+  const s = useSync(userId);
+  const i = indicatorOf(s);
+  return (
+    <Link href="/sync" className={cx("flex min-h-[44px] items-center gap-2 rounded-[6px] border px-3 text-[14px] font-medium", i.tone === "ok" ? "border-line bg-surface-2 text-fg-2" : cx("border-transparent", TONE[i.tone]))} data-testid="drawer-sync">
+      {i.tone === "ok" ? <Cloud size={16} aria-hidden /> : <Icon tone={i.tone} online={s.online} sending={s.syncing} />}
+      <span>{i.text}</span>
+    </Link>
+  );
+}
+
+/** "Saved on this phone 08:14" for offline data; warns when older than the full-refresh window (A-OFF-01). */
+export function FreshnessBadge({ at, staleAfterHours = 24 }: { at: string | null | undefined; staleAfterHours?: number }) {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(t);
   }, []);
-  if (!at) return <Chip tone="warn">No offline data yet</Chip>;
-  const stale = now !== null && now - new Date(at).getTime() > staleAfterHours * 3_600_000;
+  const stale = !!at && now !== null && now - new Date(at).getTime() > staleAfterHours * 3_600_000;
   return (
     <span data-testid="freshness-badge">
-      <Chip tone={stale ? "warn" : "info"}>
-        {label} {fmtDateTime(at)}
-        {stale ? " · may be outdated" : ""}
-      </Chip>
+      <Chip tone={!at || stale ? "warn" : "info"}>{freshness(at ? fmtDateTime(at) : null, stale)}</Chip>
     </span>
   );
 }
 
-const ENTRY_CHIP: Record<OutboxEntry["status"], { tone: "info" | "ok" | "bad" | "warn"; label: string }> = {
-  pending: { tone: "info", label: "Pending sync" },
-  syncing: { tone: "info", label: "Syncing" },
-  synced: { tone: "ok", label: "Synced" },
-  failed: { tone: "bad", label: "Could not reach the server" },
-  conflict: { tone: "bad", label: "Needs review" },
-};
-
+/** The state of one saved thing, in words. */
 export function OutboxChip({ entry }: { entry: Pick<OutboxEntry, "status" | "attempts"> }) {
-  const c = ENTRY_CHIP[entry.status];
-  return <Chip tone={c.tone}>{entry.status === "failed" ? `${c.label} · ${entry.attempts} attempts` : c.label}</Chip>;
+  const c = ITEM_WORD[entry.status];
+  return <Chip tone={c.tone === "ok" ? "ok" : c.tone === "bad" ? "bad" : c.tone === "warn" ? "warn" : "info"}>{c.word}</Chip>;
 }
 
 /**
- * Sign-out with the logout warning (A-OFF-06, `offline.logout_clears_cache`): unsent changes are
- * listed first; the person may download a support bundle, then discard them (audited
- * `platform.sync_command.discarded`) and sign out. The device store is deleted before the server
- * session ends, so the next person on a shared device sees nothing.
+ * Sign-out (ADR-146, A-OFF-12): unsent work is listed and KEPT on this phone for this person; it is sent the next time
+ * they sign in here. Their offline data and paper copies are deleted. Works with no internet.
  */
 export function SignOutButton({ signOut, variant }: { signOut: () => Promise<void>; variant: "menu" | "rail" }) {
   const [unsent, setUnsent] = useState<OutboxEntry[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  async function proceed(discard: OutboxEntry[]) {
+  async function proceed() {
     setBusy(true);
-    setError(null);
     try {
-      await syncAgent().clearForSignOut(discard);
+      await syncAgent().signOut();
     } catch {
-      setBusy(false);
-      setError("Could not record the discarded changes. Connect to the network and try again; nothing was removed.");
-      return;
+      // Clearing the phone's copy must never stop a sign-out.
     }
     await signOut();
   }
 
   async function start() {
-    setError(null);
     let list: OutboxEntry[] = [];
     try {
       await syncAgent().start();
@@ -135,19 +146,10 @@ export function SignOutButton({ signOut, variant }: { signOut: () => Promise<voi
       list = [];
     }
     if (list.length) setUnsent(list);
-    else await proceed([]);
+    else await proceed();
   }
 
-  async function bundle() {
-    const blob = await syncAgent().supportBundle();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `bryels-care-unsent-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
+  const w = unsent ? signOutWarning(unsent.length) : null;
   return (
     <>
       {variant === "menu" ? (
@@ -159,35 +161,27 @@ export function SignOutButton({ signOut, variant }: { signOut: () => Promise<voi
           <LogOut size={18} />
         </button>
       )}
-      {unsent && (
+      {unsent && w && (
         <div className="fixed inset-0 z-[60] grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="unsent-title">
           <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[8px] bg-surface p-5 shadow-[var(--shadow-pop)]">
             <h2 id="unsent-title" className="font-display text-[18px] font-semibold text-fg">
-              {unsent.length} change{unsent.length === 1 ? "" : "s"} not sent yet
+              {w.title}
             </h2>
-            <p className="mt-1 text-[13px] text-muted">Signing out deletes this device&apos;s offline data. These changes have not reached the server and will be lost. Connect and sync first if you can.</p>
+            <p className="mt-1 text-[14px] text-fg-2">{w.body}</p>
             <ul className="mt-3 divide-y divide-line rounded-[8px] border border-line" data-testid="unsent-list">
               {unsent.map((e) => (
-                <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[13px]">
+                <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[14px]">
                   <span className="min-w-0 break-words">{e.summary}</span>
                   <OutboxChip entry={e} />
                 </li>
               ))}
             </ul>
-            {error && (
-              <p role="alert" className="mt-3 rounded-[6px] border border-[var(--bad-bd)] bg-[var(--bad-bg)] px-3 py-2 text-[13px] text-[var(--bad-fg)]">
-                {error}
-              </p>
-            )}
             <div className="mt-4 flex flex-wrap gap-2">
-              <Button variant="secondary" onClick={() => setUnsent(null)} disabled={busy}>
-                Keep and stay signed in
+              <Button variant="primary" onClick={() => setUnsent(null)} disabled={busy}>
+                Stay signed in
               </Button>
-              <Button variant="secondary" onClick={() => void bundle()} disabled={busy}>
-                Download support file
-              </Button>
-              <Button variant="danger" onClick={() => void proceed(unsent)} disabled={busy}>
-                {busy ? "Signing out…" : "Discard and sign out"}
+              <Button variant="secondary" onClick={() => void proceed()} disabled={busy}>
+                {busy ? "Signing out…" : "Sign out (keep them)"}
               </Button>
             </div>
           </div>
@@ -197,9 +191,9 @@ export function SignOutButton({ signOut, variant }: { signOut: () => Promise<voi
   );
 }
 
-/** Small "Sync now" button for panels. */
-export function SyncNowButton({ siteId }: { siteId?: string }) {
-  const s = useSync();
+/** "Send now" for the pages: what was tried many times gets a fresh try; offline data is saved again. */
+export function SyncNowButton({ siteId, userId = null }: { siteId?: string; userId?: string | null }) {
+  const s = useSync(userId);
   const [busy, setBusy] = useState(false);
   return (
     <Button
@@ -212,9 +206,10 @@ export function SyncNowButton({ siteId }: { siteId?: string }) {
           setBusy(false);
         }
       }}
-      disabled={busy || s.syncing}
+      disabled={busy || s.syncing || !s.online}
+      data-testid="send-now"
     >
-      <RefreshCw size={16} className={cx((busy || s.syncing) && "animate-spin")} /> {busy || s.syncing ? "Syncing…" : "Sync now"}
+      <RefreshCw size={16} className={cx((busy || s.syncing) && "animate-spin")} aria-hidden /> {busy || s.syncing ? "Sending…" : "Send now"}
     </Button>
   );
 }

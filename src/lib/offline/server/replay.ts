@@ -1,13 +1,13 @@
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { db } from "@/db/client";
-import { sessions, sites, syncCommands, syncConflicts, users } from "@/db/schema";
+import { sessions, sites, syncCommands, syncConflicts } from "@/db/schema";
 import { type ApiError, type ApiResult, errorResult, executeCommand } from "@/lib/api/server";
 import { audit } from "@/lib/audit";
 import { AuthContext } from "@/lib/auth/context";
 import { getSetting } from "@/lib/settings";
-import { OFFLINE_COMMANDS, SyncBatchWire, isOfflineCommandType, type OfflineCommandType, type SyncCommandWire, type SyncConflictReason, type SyncItemResult } from "../protocol";
+import { OFFLINE_COMMANDS, SyncBatchWire, isOfflineCommandType, recordKeyOf, type OfflineCommandType, type SyncCommandWire, type SyncConflictReason, type SyncItemResult } from "../protocol";
 import { OFFLINE_HANDLERS, type RelatedRecord } from "./commands";
 import { type DeviceRow, effectiveWorkflows, findDeviceByKey, touchDevice } from "./devices";
 import { buildAuthSnapshot, offlinePolicy } from "./snapshot";
@@ -29,6 +29,11 @@ import { buildAuthSnapshot, offlinePolicy } from "./snapshot";
  * Transient server problems (read-only window, a concurrent duplicate) answer `retry` and leave the
  * row `received`, so the device resends the same command later. Nothing is ever applied silently
  * under another person's identity or an expired authorization.
+ *
+ * ADR-146: a command saved by another person than the session's is held (`retry`, `OTHER_PERSON`, nothing recorded)
+ * so it waits on the phone for its owner; once a command of a record answers `retry`, later commands of the same record
+ * in the batch wait too (`WAITING_FOR_EARLIER`, FIFO per record); a registered device is needed only when
+ * `offline.require_registered_device` is on.
  */
 
 type Outcome = {
@@ -96,9 +101,7 @@ async function evaluate(
   }
 
   if (!o.serverCreated) {
-    if (cmd.authSnapshotUserId !== ctx.userId) {
-      return refuse("session_revoked", "DEVICE_USER_CHANGED", "This change was queued by another person on this device. It was not applied under your sign-in; a supervisor reviews it.");
-    }
+    // Another person's command never gets here: `replaySyncBatch` holds it for its owner (ADR-146).
     const issued = new Date(cmd.authSnapshotIssuedAt).getTime();
     const created = new Date(cmd.clientCreatedAt).getTime();
     const maxAge = o.policy.snapshotMaxAgeHours * 3_600_000;
@@ -128,15 +131,14 @@ async function evaluate(
 
   if (!o.serverCreated) {
     const siteWorkflows = (await getSetting(db, ctx.organizationId, "offline.workflows", cmd.siteId)) as string[];
-    if (!siteWorkflows.includes(def.workflow)) return refuse("permission_denied", "WORKFLOW_NOT_ALLOWED", "This workflow is not allowed offline at this site.", { related });
+    if (!siteWorkflows.includes(def.workflow)) return refuse("permission_denied", "WORKFLOW_NOT_ALLOWED", "This cannot be done without internet at this site.", { related });
     const d = o.device;
-    if (d && (d.status === "suspended" || d.status === "removed")) return refuse("permission_denied", "DEVICE_NOT_ACTIVE", `This device is ${d.status}; offline work from it is not applied.`, { related });
-    const active = d && d.status === "active" ? d : null;
-    if (def.workflow === "movement_request") {
-      const ok = active ? active.siteId === cmd.siteId && (await effectiveWorkflows(active)).includes(def.workflow) : await getSetting(db, ctx.organizationId, "offline.anonymous_movement_requests", cmd.siteId);
-      if (!ok) return refuse("permission_denied", "DEVICE_NOT_ALLOWED", "Stock moves offline need a device registered for them at this site.", { related });
-    } else if (!active || active.siteId !== cmd.siteId || !(await effectiveWorkflows(active)).includes(def.workflow)) {
-      return refuse("permission_denied", "DEVICE_NOT_ALLOWED", "This workflow runs offline only on a device registered for it at this site.", { related });
+    if (d && (d.status === "suspended" || d.status === "removed")) return refuse("permission_denied", "DEVICE_NOT_ACTIVE", `This device is ${d.status}; work saved on it is not applied.`, { related });
+    if (await getSetting(db, ctx.organizationId, "offline.require_registered_device", cmd.siteId)) {
+      const active = d && d.status === "active" ? d : null;
+      if (!active || active.siteId !== cmd.siteId || !(await effectiveWorkflows(active)).includes(def.workflow)) {
+        return refuse("permission_denied", "DEVICE_NOT_ALLOWED", "This site needs a registered device for work without internet.", { related });
+      }
     }
   }
 
@@ -281,25 +283,31 @@ export async function replaySyncBatch(ctx: AuthContext | null, input: { body: un
   const skewFlagged = Math.abs(skewSeconds) > policy.clockSkewFlagMinutes * 60;
 
   const ordered = [...parsed.data.commands].sort((a, b) => a.clientSequence - b.clientSequence);
-  const queuers = [...new Set(ordered.map((c) => c.authSnapshotUserId))];
-  const known = new Set(
-    (await db.select({ id: users.id }).from(users).where(and(eq(users.organizationId, ctx.organizationId), inArray(users.id, queuers)))).map((u) => u.id),
-  );
 
   const orgSites = new Set((await db.select({ id: sites.id }).from(sites).where(eq(sites.organizationId, ctx.organizationId))).map((x) => x.id));
 
   const results: SyncItemResult[] = [];
   let permissionsChanged = false;
+  /** Records with a command answered `retry` in this batch: later commands of the same record wait (FIFO per record). */
+  const held = new Set<string>();
   for (const [position, cmd] of ordered.entries()) {
-    const [inserted] = await db
-      .insert(syncCommands)
-      .values({
+    // ADR-146: never applied, never parked under another person's sign-in: it waits on the phone for its owner.
+    if (cmd.authSnapshotUserId !== ctx.userId) {
+      results.push({ id: cmd.id, status: "retry", errorCode: "OTHER_PERSON", errorMessage: "Saved by another person on this device; it waits for them to sign in." });
+      continue;
+    }
+    const recordKey = recordKeyOf(cmd.type, cmd.payload, cmd.id);
+    if (held.has(recordKey)) {
+      results.push({ id: cmd.id, status: "retry", errorCode: "WAITING_FOR_EARLIER", errorMessage: "Waiting for an earlier change of the same record." });
+      continue;
+    }
+    const values = {
         id: cmd.id,
         organizationId: ctx.organizationId,
         // A site outside the organization is recorded against the session's site (the command is refused below).
         siteId: orgSites.has(cmd.siteId) ? cmd.siteId : ctx.currentSiteId,
         deviceRegistrationId: device?.id ?? null,
-        userId: known.has(cmd.authSnapshotUserId) ? cmd.authSnapshotUserId : ctx.userId,
+        userId: ctx.userId,
         sessionId: ctx.sessionId,
         commandType: cmd.type,
         payload: cmd.payload,
@@ -314,12 +322,17 @@ export async function replaySyncBatch(ctx: AuthContext | null, input: { body: un
         clockSkewSeconds: skewSeconds,
         isClockSkewFlagged: skewFlagged,
         dependsOnCommandId: cmd.dependsOn ?? null,
-        status: "received",
+        status: "received" as const,
         correlationId: uuidv7(),
-      })
-      .onConflictDoNothing()
-      .returning();
-    let row = inserted;
+      };
+    let [row] = await db.insert(syncCommands).values(values).onConflictDoNothing().returning();
+    if (!row && values.clientSequence !== null) {
+      const [sameId] = await db.select({ id: syncCommands.id }).from(syncCommands).where(eq(syncCommands.id, cmd.id)).limit(1);
+      const [keyUsed] = sameId ? [] : await db.select({ id: syncCommands.id }).from(syncCommands).where(and(eq(syncCommands.organizationId, ctx.organizationId), eq(syncCommands.idempotencyKey, cmd.idempotencyKey))).limit(1);
+      // ADR-146 (audit O-12): the device number was taken by another command (two tabs, a reset phone). The command is
+      // still recorded and checked, without the number, instead of being refused with no row for anyone to see.
+      if (!sameId && !keyUsed) [row] = await db.insert(syncCommands).values({ ...values, clientSequence: null }).onConflictDoNothing().returning();
+    }
     if (!row) {
       const [existing] = await db.select().from(syncCommands).where(eq(syncCommands.id, cmd.id)).limit(1);
       if (!existing) {
@@ -338,7 +351,9 @@ export async function replaySyncBatch(ctx: AuthContext | null, input: { body: un
     }
     const out = await evaluate(ctx, { cmd, row }, { device, serverCreated: false, requestId, now, policy });
     if (out.permissionsChanged) permissionsChanged = true;
-    results.push(await finalize(ctx, row, out, now));
+    const result = await finalize(ctx, row, out, now);
+    if (result.status === "retry") held.add(recordKey);
+    results.push(result);
   }
   if (device && device.status !== "removed") await touchDevice(device.id, { synced: true, skewSeconds });
   const snapshot = await buildAuthSnapshot(ctx, input.deviceKey, now);

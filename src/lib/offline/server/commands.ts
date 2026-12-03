@@ -1,11 +1,12 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { batchMaterials, batches, inventoryBalances, inventoryLots, materials, stockCounts } from "@/db/schema";
-import { type CommandContract, commands } from "@/lib/api/contract";
+import { batchMaterials, batches, inventoryLots, materials, stockCounts } from "@/db/schema";
+import type { CommandContract } from "@/lib/api/contract";
 import type { ApiError } from "@/lib/api/server";
 import type { AuthContext } from "@/lib/auth/context";
-import { recordCount, transferStock } from "@/modules/inventory";
+import { DomainError } from "@/lib/errors";
+import { findLotForCount, recordCount } from "@/modules/inventory";
 import { recordDispense } from "@/modules/production";
 import { openDeviation } from "@/modules/quality";
 import { OFFLINE_COMMANDS, type OfflineCommandType, type SyncConflictReason } from "../protocol";
@@ -45,27 +46,21 @@ const offlineContract = (type: OfflineCommandType, summary: string): CommandCont
 
 const str = (v: unknown) => (typeof v === "string" ? v : null);
 
-async function lotState(lotId: string | null, locationId: string | null): Promise<RelatedRecord> {
-  if (!lotId) return null;
-  const [lot] = await db.select().from(inventoryLots).where(eq(inventoryLots.id, lotId)).limit(1);
-  if (!lot) return null;
-  const [bal] = locationId ? await db.select({ q: inventoryBalances.qtyBase }).from(inventoryBalances).where(and(eq(inventoryBalances.lotId, lotId), eq(inventoryBalances.locationId, locationId))).limit(1) : [];
-  return { type: "inventory_lot", id: lot.id, number: lot.lotNumber, state: { qualityStatus: lot.qualityStatus, expiresOn: lot.expiresOn, onHandAtSource: bal?.q ?? "0", baseUom: lot.baseUom } };
-}
-
 export const OFFLINE_HANDLERS: Record<OfflineCommandType, OfflineHandler> = {
-  "inventory.movement.transfer": {
-    contract: commands.transferStock,
-    run: (ctx, p, meta) => transferStock(ctx, { ...(p as Parameters<typeof transferStock>[1]), idempotencyKey: meta.idempotencyKey }),
-    applied: async (r) => {
-      const x = r as { movementId: string; number: string };
-      return { type: "stock_movement", id: x.movementId, number: x.number || null };
-    },
-    related: (p) => lotState(str(p.lotId), str(p.fromLocationId)),
-  },
   "inventory.stock_count.record": {
     contract: offlineContract("inventory.stock_count.record", "Record a blind count entry captured offline (replayed through recordCount)."),
-    run: (ctx, p, meta) => recordCount(ctx, { ...(p as Omit<Parameters<typeof recordCount>[1], "idempotencyKey">), idempotencyKey: meta.idempotencyKey }),
+    // ADR-146: the online shelf form saves the label or number it was given (`lotRef`) and the unit typed (`qtyUom`);
+    // both are resolved here exactly like the online action (findLotForCount, recordCount's unit conversion).
+    run: async (ctx, p, meta) => {
+      const { lotRef, qtyUom, ...rest } = p as Record<string, unknown> & { lotRef?: string | null; qtyUom?: string | null };
+      let lotId = (rest.lotId as string | null | undefined) ?? null;
+      if (!lotId && lotRef) {
+        const lot = await findLotForCount(ctx, String(rest.countId), lotRef);
+        if (!lot) throw new DomainError("validation", `No lot ${lotRef} at this site. If the item has no label, describe it instead.`, { field: "lotCode" });
+        lotId = lot.id;
+      }
+      return recordCount(ctx, { ...(rest as Omit<Parameters<typeof recordCount>[1], "idempotencyKey">), lotId, qtyUom: qtyUom ?? undefined, idempotencyKey: meta.idempotencyKey });
+    },
     applied: async (r, p) => {
       const x = r as { entryId: string };
       const [c] = await db.select({ n: stockCounts.countNumber }).from(stockCounts).where(eq(stockCounts.id, String(p.countId))).limit(1);
@@ -112,7 +107,12 @@ export const OFFLINE_HANDLERS: Record<OfflineCommandType, OfflineHandler> = {
     // opened for QA (when the operator may open deviations) and the capture waits in conflict review.
     onRejected: async (ctx, p, e, reason, meta) => {
       if (reason !== "out_of_tolerance" || !ctx.canAt("quality.deviation.create", ctx.currentSiteId)) return null;
-      const lot = await db.select({ id: inventoryLots.id }).from(inventoryLots).where(eq(inventoryLots.lotNumber, String(p.lotRef ?? "").toUpperCase().replace(/^BC:LOT:/, ""))).limit(1);
+      // ADR-146 (audit O-19): the lot of the person's organisation only.
+      const lot = await db
+        .select({ id: inventoryLots.id })
+        .from(inventoryLots)
+        .where(and(eq(inventoryLots.organizationId, ctx.organizationId), eq(inventoryLots.lotNumber, String(p.lotRef ?? "").toUpperCase().replace(/^BC:LOT:/, ""))))
+        .limit(1);
       try {
         const d = await openDeviation(ctx, {
           batchId: String(p.batchId),

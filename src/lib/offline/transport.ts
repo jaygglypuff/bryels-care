@@ -71,7 +71,7 @@ export const requestRegistration = (body: { deviceKey: string; label: string; pl
 export const postDiscards = (body: { reason: "signed_out" | "removed_from_queue" | "device_reset"; commands: { id: string; type: string; siteId: string; clientCreatedAt: string; summary?: string; status?: string }[] }, deviceKey: string | null) =>
   post<{ discarded: number }>("/api/v1/sync/discards", body, deviceKey);
 
-type ReplayData = { results: SyncItemResult[]; snapshot: AuthSnapshot; permissionsChanged: boolean };
+type ReplayData = { results: SyncItemResult[]; snapshot: AuthSnapshot; permissionsChanged: boolean; serverTime?: string };
 
 /** The outbox transport: one POST per batch, mapped to the outbox's result kinds. */
 export function httpTransport(deviceKey: () => string | null): Transport {
@@ -86,6 +86,6 @@ export function httpTransport(deviceKey: () => string | null): Transport {
     if (isTransientStatus(r.status) || !r.body) return { kind: "transient", message: `HTTP ${r.status}` };
     if (!r.body.ok) return { kind: "refused", status: r.status, message: r.body.error.message };
     const data = r.body.data;
-    return { kind: "ok", results: data.results, snapshot: data.snapshot, permissionsChanged: data.permissionsChanged };
+    return { kind: "ok", results: data.results, snapshot: data.snapshot, permissionsChanged: data.permissionsChanged, serverTime: data.serverTime };
   };
 }

@@ -72,7 +72,7 @@ export const commands = {
     permission: "inventory.movement.post",
     payload: z.object({ lotId: z.uuid(), fromLocationId: z.uuid(), toLocationId: z.uuid(), qty: QTY, reason: REASON }).strict(),
     idempotent: true,
-    offline: "queueable",
+    offline: "online_only", // ADR-146: stock moves are not an offline task
   },
   reverseMovement: {
     kind: "command",
@@ -145,7 +145,7 @@ export const commands = {
     permission: null,
     payload: z.object({ notificationId: z.uuid() }).strict(),
     idempotent: true,
-    offline: "queueable",
+    offline: "online_only", // ADR-146: only the tasks in OFFLINE_TASKS are queueable
   },
   // Wave 3 W3D (US-4-05)
   submitSalesOrder: {

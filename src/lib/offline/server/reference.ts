@@ -178,5 +178,7 @@ export async function buildReference(ctx: AuthContext, siteId: string, deviceKey
 
   const device = await findDeviceByKey(ctx.organizationId, deviceKey);
   if (device && device.status === "active" && device.siteId === siteId) await touchDevice(device.id, { referenceRefreshed: true });
-  return { siteId, generatedAt: now.toISOString(), full: true, cursor: now.toISOString(), materials: materialsOut, locations: locationsOut, lots: lotsOut, counts: countsOut, batches: batchesOut };
+  // ADR-146: a cap that cut a list is shown on the phone ("Some items are not on this phone").
+  const truncated = (materialsOut?.length ?? 0) >= MAX_MATERIALS || (lotsOut?.length ?? 0) >= MAX_LOTS || (batchesOut?.length ?? 0) >= 50;
+  return { siteId, generatedAt: now.toISOString(), full: true, cursor: now.toISOString(), materials: materialsOut, locations: locationsOut, lots: lotsOut, counts: countsOut, batches: batchesOut, truncated };
 }

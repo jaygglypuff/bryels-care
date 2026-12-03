@@ -52,7 +52,7 @@
       "summary": "Move a quantity of one lot between two locations of its site (scan-to-move).",
       "permission": "inventory.movement.post",
       "idempotent": true,
-      "offline": "queueable",
+      "offline": "online_only",
       "payload": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -289,7 +289,7 @@
       "summary": "Acknowledge one of your own notifications.",
       "permission": null,
       "idempotent": true,
-      "offline": "queueable",
+      "offline": "online_only",
       "payload": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

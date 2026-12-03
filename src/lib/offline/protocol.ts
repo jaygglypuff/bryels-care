@@ -203,6 +203,8 @@ export type AuthSnapshot = {
   siteWorkflows: Record<string, OfflineWorkflow[]>;
   /** ADR-146 (setting `offline.require_registered_device`): when true, only an active registered device may queue. Absent (older snapshot) = false. */
   requireRegisteredDevice?: boolean;
+  /** ADR-146: how many of this person's offline saves the server could not accept and are still open (the indicator's "could not be saved"). */
+  openProblems?: number;
   device: DeviceInfo | null;
   policy: { retryScheduleSeconds: number[]; maxAttempts: number; maxQueueAgeHours: number; snapshotMaxAgeHours: number; fullRefreshAfterHours: number; clockSkewFlagMinutes: number };
   serverTime: string;
