@@ -52,6 +52,8 @@ export const GUIDE_FILES: Record<string, string> = {
   "production.bmr": "bmr.md",
   // ADR-134: print the batch record with no internet, type it in later
   "production.paper_record": "paper-record.md",
+  // ADR-146: weigh and count with no internet, Waiting to send, sign-out with unsent work, the phone check for IT
+  "platform.offline": "offline.md",
   "sales.order": "order.md",
   // ADR-131: buying from shortage to delivery problem; invoices, payments, bills and month end
   "procurement.buying": "buying.md",

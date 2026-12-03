@@ -622,6 +622,25 @@ section 12) even when brief.
   variable is required.
 - `next dev` disables the service worker; test offline behaviour on a production build.
 
+### Service worker versioning and cache busting (ADR-146)
+
+| What | How it is versioned | What a deploy does on a phone |
+|---|---|---|
+| Build files (`/_next/static/**`) | Content-hashed file names (Next.js) | New names are fetched; the runtime cache `bc-static-v1` keeps the previous build's files so a page left open across a deploy still works. |
+| Precache (`/offline`, icons, manifest) | Revision = `RAILWAY_GIT_COMMIT_SHA` | `cleanupOutdatedCaches` removes the old precache when the new worker activates. |
+| The worker itself (`/sw.js`) | Served `no-cache, no-store`; `skipWaiting` + `clientsClaim` | Takes over at once. An open page keeps the code it loaded; the next navigation uses the new build. |
+| Runtime caches | `CACHE_VERSION` in `src/app/sw.ts` (cache names `bc-static-<v>`, `bc-media-<v>`) | Bump it when the caching scheme changes; `activate` deletes every `bc-*` cache with another version. |
+| Phone data (IndexedDB) | Dexie schema versions in `src/lib/offline/store.ts` (`bc-offline-u-<user>` v3, `bc-offline-device` v1) | Upgraded in place on first open. The old shared store `bryels-care-offline` is moved into each person's store and deleted (`migrate.ts`); unsent work is never deleted by a deploy. |
+| Wire protocol (`/api/v1/sync/*`) | Additive fields only (`lotRef`, `qtyUom` on counts are optional) | An old page still sends commands the new server accepts. Removing a command type answers `ONLINE_ONLY` and lists it for the person, never drops it. |
+
+Rules:
+
+1. Never rename or remove an offline command type, a payload field or an IndexedDB table in one deploy. Add first; remove after phones have sent their old work (the 72 h queue age, A-OFF-09, plus a margin).
+2. Changing `src/app/sw.ts` caching: bump `CACHE_VERSION`.
+3. After a deploy, IT can check one phone: Waiting to send › For IT › Check this phone (every line OK).
+4. Background Sync (tag `bc-send`) needs no configuration; it is used where the browser has it (Chrome on Android, A-OFF-14).
+5. No new environment variable and no migration for ADR-146.
+
 ## 12. Custom domain and TLS
 
 | Item | Value |

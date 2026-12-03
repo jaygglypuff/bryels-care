@@ -1,5 +1,14 @@
 # Offline and sync strategy
 
+> **Superseded in part by ADR-146 (2026-12-03).** The current design is `docs/offline/design.md`, the audit behind it
+> `docs/offline/audit.md`, and the person's help `docs/help/offline.md`. Changed here: stock moves are online only
+> (§3, A-OFF-10); a registered device is optional (`offline.require_registered_device`, A-OFF-11, replaces the
+> anonymous stock-move rule of §11); each person has their own store on the phone and unsent work is kept at sign-out
+> (§6, A-OFF-12, replaces "discard at logout"); work of another person is held, never sent or parked under a new
+> sign-in (A-OFF-15, replaces `DEVICE_USER_CHANGED`); FIFO per record on the phone and the server; the person-facing
+> words are in `src/lib/offline/words.ts` (§8). The protocol, idempotency, re-validation, conflict review and the
+> paper batch record (§4, §5, §12) still hold.
+
 Owner: `principal-architect` with `frontend-engineer` and `security-engineer`. Status (W4D): built for counting, weighing and stock moves; see §11 "As built". ADR-134: printing the paper batch record with no internet, typing it in later, and the floor audit of what stops: §12. Original status:
 Proposed (ADR-018). Implementation phase: 7 (PWA hardening), with the command API designed
 for replay from Phase 2.

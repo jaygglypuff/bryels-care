@@ -5,6 +5,8 @@
  * (tests/unit/frame-help.test.ts). Keys are the ones in GUIDE_FILES (src/ui/help/guides.ts).
  */
 export const SCREEN_GUIDES: readonly (readonly [RegExp, string])[] = [
+  // ADR-146: Waiting to send (the supervisor's list keeps the role guide)
+  [/^\/sync\/?$/, "platform.offline"],
   [/^\/inventory\/receive\/put-away/, "inventory.putaway"],
   // ADR-110 C0: How work flows and the list behind each number
   [/^\/operations\/flow/, "operations.work_flow"],
