@@ -107,7 +107,7 @@ describe("US-3-17 BMR template engine", () => {
     const r = await createTemplate(manager, { code: "BMR-LOTION-T", name: "Lotion BMR (test)", templateKind: "bmr" });
     const [v] = await db.select().from(documentTemplateVersions).where(eq(documentTemplateVersions.id, r.versionId));
     const def = v.definition as ReturnType<typeof defaultBmrDefinition>;
-    expect(def.renderer).toEqual({ id: "bmr", version: 2 });
+    expect(def.renderer).toEqual({ id: "bmr", version: 3 }); // ADR-147: new BMR templates start on the print-frame layout
     for (const required of ["materials", "checklist", "qc", "disposition_signatures"]) {
       const bad = { ...def, sections: def.sections.map((s) => (s.id === required ? { ...s, enabled: false } : s)) };
       await expectCode(updateDraftDefinition(manager, v.id, JSON.stringify(bad)), "validation");

@@ -866,7 +866,7 @@ export const SETTINGS = {
   },
   "documents.print.form_controls": {
     scopes: ["organization"],
-    schema: z.record(
+    schema: z.partialRecord(
       z.enum(["bmr", "bmr_paper_page", "dispensing_sheet", "traveler", "boxing_note", "count_sheet"]),
       z.object({ code: z.string().trim().min(1).max(40), version: z.string().trim().max(10), effective: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")) }).strict(),
     ),
