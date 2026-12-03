@@ -1,8 +1,8 @@
 ---
 key: production.paper_record
 title: No internet? Use the paper batch record
-version: 2
-updated_at: 2026-11-20
+version: 3
+updated_at: 2026-12-03
 sop: Not yet mapped. The QA document controller enters the SOP number in the SOP register (docs/training-plan.md §4)
 ---
 
