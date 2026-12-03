@@ -6,7 +6,7 @@ import { D, fmtDate, fmtDateTime, fmtMoney } from "@/lib/qty";
 import { documentQr, printSettings } from "@/modules/documents";
 import { getCreditNote } from "@/modules/finance";
 import { EmptyState } from "@/ui/core";
-import { Parties, PrintDocument, PrintTable, Signatures, Totals } from "@/ui/print";
+import { Parties, PrintDocument, PrintTable, Signatures, Totals, PrintNothingYet } from "@/ui/print";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Credit note" };
@@ -32,9 +32,9 @@ export default async function CreditNotePrint({ params }: { params: Promise<{ id
   const c = d.creditNote;
   if (!c.creditNoteNumber) {
     return (
-      <main className="mx-auto max-w-xl p-6">
-        <EmptyState title="Not issued yet">A credit note can be printed once it is issued.</EmptyState>
-      </main>
+      <PrintNothingYet title="Not issued yet" back={{ href: "/dashboard", label: "Back" }}>
+        A credit note can be printed once it is issued.
+      </PrintNothingYet>
     );
   }
   const ps = await printSettings(ctx, c.siteId);

@@ -7,7 +7,7 @@ import { documentQr, printSettings } from "@/modules/documents";
 import { getInvoice } from "@/modules/finance";
 import { EmptyState } from "@/ui/core";
 import { LineName } from "@/ui/line-name";
-import { Notes, Parties, PrintDocument, PrintTable, Signatures, Totals } from "@/ui/print";
+import { Notes, Parties, PrintDocument, PrintTable, Signatures, Totals, PrintNothingYet } from "@/ui/print";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Invoice" };
@@ -37,9 +37,9 @@ export default async function InvoicePrint({ params }: { params: Promise<{ id: s
   const i = d.invoice;
   if (!i.invoiceNumber) {
     return (
-      <main className="mx-auto max-w-xl p-6">
-        <EmptyState title="Not issued yet">An invoice can be printed once it is issued (numbered and posted).</EmptyState>
-      </main>
+      <PrintNothingYet title="Not issued yet" back={{ href: "/dashboard", label: "Back" }}>
+        An invoice can be printed once it is issued (numbered and posted).
+      </PrintNothingYet>
     );
   }
   const ps = await printSettings(ctx, i.siteId);

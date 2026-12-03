@@ -7,7 +7,7 @@ import { documentQr, printSettings } from "@/modules/documents";
 import { getQuote } from "@/modules/sales";
 import { EmptyState } from "@/ui/core";
 import { LineName } from "@/ui/line-name";
-import { Notes, Parties, PrintDocument, PrintTable, Signatures, Totals } from "@/ui/print";
+import { Notes, Parties, PrintDocument, PrintTable, Signatures, Totals, PrintNothingYet } from "@/ui/print";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Quotation" };
@@ -36,9 +36,9 @@ export default async function QuotationPrint({ params }: { params: Promise<{ id:
   const q = d.quote;
   if (!["sent", "accepted", "converted"].includes(q.status)) {
     return (
-      <main className="mx-auto max-w-xl p-6">
-        <EmptyState title="Not issued yet">A quotation can be printed once it is issued (sent).</EmptyState>
-      </main>
+      <PrintNothingYet title="Not issued yet" back={{ href: "/dashboard", label: "Back" }}>
+        A quotation can be printed once it is issued (sent).
+      </PrintNothingYet>
     );
   }
   const ps = await printSettings(ctx, q.siteId);

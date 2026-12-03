@@ -1,7 +1,7 @@
 /**
  * Print fixtures (ADR-147, tests/e2e/print.cjs): adds to the lite demo, after `tests/e2e/demo-rehearsal.cjs`, the
- * records the storyline does not make, so every printed document can be checked: a quotation, a stock count, a
- * complaint, a customer return and a credit note (draft). Everything goes through the module services as the demo
+ * records the storyline does not make, so every printed document can be checked: a quotation (sent), a stock count, a
+ * complaint, a customer return and a credit note (issued). Everything goes through the module services as the demo
  * people (fictional data); it refuses to run outside demo mode.
  *   DATABASE_URL=… DEMO_MODE=true pnpm -s tsx --require ./scripts/worker-preload.cjs scripts/print-fixtures.ts
  */
@@ -10,10 +10,10 @@ import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { db } from "../src/db/client";
 import * as s from "../src/db/schema";
 import { buildContextForUser } from "../src/lib/auth/context";
-import { createCreditNote } from "../src/modules/finance/credit-notes";
+import { createCreditNote, decideCreditNote, issueCreditNote, submitCreditNote } from "../src/modules/finance/credit-notes";
 import { createCount } from "../src/modules/inventory/counts";
 import { logComplaint } from "../src/modules/quality/complaints";
-import { createQuote } from "../src/modules/sales/quotations";
+import { createQuote, submitQuote } from "../src/modules/sales/quotations";
 import { createCustomerReturn } from "../src/modules/sales/returns";
 
 async function as(email: string) {
@@ -46,7 +46,9 @@ async function main() {
 
   await step("quotation", async () => {
     if (!customer || !product) throw new Error("no customer or product");
-    await createQuote(sales, { customerId: customer.id, lines: [{ productId: product.id, qtyUnits: "48" }], notesCustomer: "Prices valid for the quantities above (demo).", idempotencyKey: randomUUID() });
+    const q = await createQuote(sales, { customerId: customer.id, lines: [{ productId: product.id, qtyUnits: "48" }], notesCustomer: "Prices valid for the quantities above (demo).", idempotencyKey: randomUUID() });
+    // At the usual prices the quotation goes straight to "sent" (printable).
+    await submitQuote(sales, q.id, { idempotencyKey: randomUUID() });
   });
   await step("stock count", async () => {
     const shelves = await db.select({ id: s.locations.id }).from(s.locations).where(eq(s.locations.siteId, warehouse.currentSiteId!)).orderBy(asc(s.locations.code)).limit(3);
@@ -62,9 +64,14 @@ async function main() {
     if (!shipment) throw new Error("no shipped order");
     await createCustomerReturn(sales, { shipmentId: shipment.id, reasonCode: "damaged_in_transit", reasonNote: "Loose caps (demo).", idempotencyKey: randomUUID() });
   });
-  await step("credit note (draft)", async () => {
+  await step("credit note", async () => {
     if (!invoice) throw new Error("no issued invoice");
-    await createCreditNote(finance, { invoiceId: invoice.id, amount: "100.00", reasonCode: "damaged_goods", reason: "Two bottles with loose caps (demo).", idempotencyKey: randomUUID() });
+    const cn = (await createCreditNote(finance, { invoiceId: invoice.id, amount: "100.00", reasonCode: "damaged_goods", reason: "Two bottles with loose caps (demo).", idempotencyKey: randomUUID() })) as { creditNoteId: string };
+    const cnId = cn.creditNoteId;
+    // Submitted by finance, approved by the owner (another person), issued by finance: numbered and printable.
+    await submitCreditNote(finance, cnId);
+    await decideCreditNote(await as("owner@bryels-care.test"), cnId, { decision: "approved", note: "OK (demo)" });
+    await issueCreditNote(finance, cnId, { password: "demo1234", idempotencyKey: randomUUID() });
   });
 }
 
