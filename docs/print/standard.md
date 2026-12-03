@@ -139,7 +139,7 @@ Label v3 applies the minimum sizes and the wrapping (A-PRINT-07); v1 and v2 stay
 | Credit note | `/print/credit-note/[id]` | Prepared by · Approved by · Received by | copy notice; DRAFT; VOID | React frame |
 | Return receipt | `/print/return-receipt/[returnId]` | Received by · Checked by · Customer | — | React frame |
 | Complaint acknowledgement | `/print/complaint-acknowledgement/[complaintId]` | Received by | — | React frame |
-| Stock count sheet | `/inventory/counts/[id]/sheet` | Counted by · Checked by | GMP form control | React frame |
+| Stock count sheet | `/print/count-sheet/[id]` (the old `/inventory/counts/[id]/sheet` redirects) | Counted by · Checked by | GMP form control | React frame |
 | Report | `/print/reports/[code]` | — | — | React frame (landscape) |
 | Portal copies | `/portal/documents/[kind]/[id]` | — | CUSTOMER COPY + copy notice | React frame |
 | Purchase order | `/print/purchase-order/[id]` | Prepared by · Approved by · Supplier conforme | SUPPLIER COPY; DRAFT | `purchase_order` v2 |
@@ -151,6 +151,10 @@ Label v3 applies the minimum sizes and the wrapping (A-PRINT-07); v1 and v2 stay
 | BMR | `/print/bmr/[batchId]` | per part, QA release | GMP; CONTROLLED COPY | `bmr` v3 |
 | Paper batch record pages | batch page "Print the paper record" | per step | GMP | `bmr_paper_page` v2 |
 | Labels | `/print/labels/[jobId]` and label screens | — | REPRINT n | `label` v3 |
+| Receiving labels | `/print/labels/receipt/[grId]?jobs=…` | — | REPRINT n | `label` v3 |
+
+The lot page's "Print label" (`/print/lot-label/[lotId]`) and the box label link (`/print/box-label/[containerId]`) open
+the label request; what they print is a label job. `/print/lot-label/receipt/[grId]` asks for printer and copies only.
 
 Not built yet (each needs its process owner first; when built it uses this frame): goods receipt report, supplier
 return note, QA release / certificate of analysis, take-out sheet, product request summary.
