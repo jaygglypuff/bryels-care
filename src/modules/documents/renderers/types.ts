@@ -1,3 +1,4 @@
+import type { CompanyBlock, DocControl, PaperSize } from "@/lib/print/frame";
 import type { SafeHtml } from "../html";
 import type { TemplateDefinition } from "../schemas";
 
@@ -24,6 +25,11 @@ export type DocumentMeta = {
   organizationName: string;
   /** Short reference printed on labels for reprint tracing (first 8 hex of the job / document id). */
   traceRef: string;
+  /**
+   * ADR-147: frozen when recorded (absent on documents recorded before it): the company block, the paper size and,
+   * for GMP records, the controlled form identity. Only the frame renderers read it.
+   */
+  print?: { company: CompanyBlock; paperSize: PaperSize; docControl: DocControl | null };
 };
 
 /** Everything a renderer reads. Renderers are pure: same input, same output, no I/O. */
@@ -41,6 +47,8 @@ export type RenderOutput = {
 export interface Renderer {
   id: string;
   version: number;
+  /** ADR-147: lays out the document in the shared print frame (`renderers/frame.ts`). Older versions stay for checksums. */
+  frame?: true;
   /** Template kinds this renderer can lay out. */
   kinds: readonly string[];
   /** Dataset ids accepted (definition.dataset). */

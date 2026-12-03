@@ -62,6 +62,25 @@ const manilaDay = (offset = 0) => new Date(Date.now() + offset * DAY).toLocaleDa
 const key = () => randomUUID();
 
 /** [email, name, role, organization-wide] — the same addresses as the full demo, so sign-in habits keep working. */
+/** ADR-147: fictional company block and QA form codes printed on the demo's documents. */
+export const LITE_PRINT_SETTINGS: [string, unknown][] = [
+  ["documents.company.name", "Bryel's Care Corporation (demo)"],
+  ["documents.company.address", "Lot 7 Sampaguita Road, North Fields Industrial Park, Calamba, Laguna 4027 (fictional)"],
+  ["documents.company.tin", "000-000-000-00000 (demo)"],
+  ["documents.company.contact", "+63 49 555 0100 · orders@bryels-care.test"],
+  [
+    "documents.print.form_controls",
+    {
+      bmr: { code: "BC-PRD-F-001", version: "02", effective: "2026-11-06" },
+      bmr_paper_page: { code: "BC-PRD-F-002", version: "01", effective: "2026-11-13" },
+      dispensing_sheet: { code: "BC-PRD-F-003", version: "01", effective: "2026-11-01" },
+      traveler: { code: "BC-PRD-F-004", version: "01", effective: "2026-11-01" },
+      boxing_note: { code: "BC-WH-F-001", version: "01", effective: "2026-11-01" },
+      count_sheet: { code: "BC-WH-F-002", version: "01", effective: "2026-11-01" },
+    },
+  ],
+];
+
 export const LITE_PEOPLE: [string, string, keyof typeof ROLE_BUNDLES, boolean][] = [
   ["owner@bryels-care.test", "Ana Villanueva", "owner_director", true],
   ["admin@bryels-care.test", "Paolo Reyes", "system_admin", true],
@@ -548,6 +567,10 @@ async function setup(dbx: Db) {
   await seedW1e(dbx);
   await seedW2d(dbx);
   await seedW3e(dbx);
+  // ADR-147: what the print frame shows (fictional; the owner, the accountant and QA set the real values, A-PRINT-01..05).
+  for (const [key, value] of LITE_PRINT_SETTINGS) {
+    await db.insert(s.settings).values({ organizationId: O, scope: "organization", siteId: null, key, value: value as object, updatedBy: U["admin@bryels-care.test"] });
+  }
   const approvedAt = new Date(Date.now() - 10 * DAY);
   for (const [code, name, kind, renderer] of [
     ["DISP-SHEET", "Dispensing sheet (A4 landscape)", "dispensing_sheet", dispensingSheetRendererV1],

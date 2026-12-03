@@ -17,6 +17,7 @@ import { shortHash } from "./renderers/shared";
 import type { DocumentMeta, FrozenDataset } from "./renderers/types";
 import { reprintInput } from "./schemas";
 import { isUuid } from "./templates";
+import { printSettings } from "./print-settings";
 
 /**
  * Generated documents (US-2-11; docs/reports-and-templates.md §1.4–1.6).
@@ -51,6 +52,15 @@ async function siteCode(tx: DbOrTx, siteId: string | null) {
   if (!siteId) return null;
   const [s] = await tx.select({ code: sites.code }).from(sites).where(eq(sites.id, siteId)).limit(1);
   return s?.code ?? null;
+}
+
+/**
+ * ADR-147: the company block, paper size and form control frozen into the document when it is recorded, so a
+ * reprint shows what was printed then (a later change of address or form version prints on new documents only).
+ */
+async function framePrintMeta(tx: DbOrTx, ctx: AuthContext, siteId: string | null, documentKind: string): Promise<NonNullable<DocumentMeta["print"]>> {
+  const ps = await printSettings(ctx, siteId, tx);
+  return { company: ps.company, paperSize: ps.paperSize, docControl: ps.formControls[documentKind] ?? null };
 }
 
 /** Inserts a generated_documents row and renders it in the caller's transaction. */
@@ -98,6 +108,7 @@ export async function insertAndRender(tx: DbOrTx, ctx: AuthContext, p: GenerateP
     siteCode: await siteCode(tx, p.siteId),
     organizationName: org?.name ?? "",
     traceRef: p.traceRef ?? shortHash(id),
+    print: await framePrintMeta(tx, ctx, p.siteId, p.documentKind),
   };
   const dataset: FrozenDataset = { meta, data: p.data };
   await tx.insert(generatedDocuments).values({

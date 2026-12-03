@@ -167,6 +167,14 @@ async function printOne([key, what, email, url, words, kind]) {
   try {
     const res = await page.goto(BASE + url, { waitUntil: 'networkidle', timeout: 120000 });
     assert(res && res.status() < 400, `HTTP ${res && res.status()} for ${url}`);
+    // A recorded document not recorded yet (pick list, dispensing sheet, traveler): record it first, as a person would.
+    const record = page.getByRole('button', { name: /^(Record the pick list|Generate dispensing sheet|Generate traveler)$/ });
+    if (await record.count()) {
+      await record.first().click();
+      await page.waitForLoadState('networkidle');
+      await page.waitForTimeout(1500);
+      await page.reload({ waitUntil: 'networkidle' });
+    }
     const text = await page.locator('body').innerText();
     for (const bad of ['Application error', 'Internal Server Error', 'This page could not be found', "We can't find this page", "You don't have access"]) assert(!text.includes(bad), `"${bad}" on ${url}`);
     await page.emulateMedia({ media: 'print' });
@@ -178,7 +186,7 @@ async function printOne([key, what, email, url, words, kind]) {
       const chromeShown = await page.evaluate(() => [...document.querySelectorAll('.no-print, nav, [data-app-chrome]')].filter((el) => getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0).length);
       assert(chromeShown === 0, `${what}: ${chromeShown} screen-only element(s) visible in print`);
       if (kind !== 'label') {
-        assert(/PAGE\s+\d+\s+OF\s+\d+|data-page-of/i.test(await page.content()), `${what}: no "Page x of y"`);
+        assert(/counter\(page\)\s*" of "\s*counter\(pages\)/.test(await page.content()), `${what}: no "Page x of y" in the page box`);
       }
     }
     const sizes = kind === 'label' ? [['label', { preferCSSPageSize: true }]] : [['A4', { format: 'A4', landscape: kind === 'a4l', preferCSSPageSize: true }], ...(process.env.LETTER ? [['Letter', { format: 'Letter', landscape: kind === 'a4l', preferCSSPageSize: false }]] : [])];

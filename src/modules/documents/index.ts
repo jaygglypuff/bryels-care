@@ -69,3 +69,4 @@ export { pickListDataSchema, type PickListData } from "./renderers/pick-list-v1"
 export { deliveryReceiptDataSchema, type DeliveryReceiptData } from "./renderers/delivery-receipt-v1";
 // Wave 4 W4A: purchase order document (US-6-02)
 export { purchaseOrderDataSchema, type PurchaseOrderData } from "./renderers/purchase-order-v1";
+export { printSettings, documentQr, type PrintSettings } from "./print-settings"; // ADR-147

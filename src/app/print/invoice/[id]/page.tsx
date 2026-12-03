@@ -1,23 +1,21 @@
 import { notFound } from "next/navigation";
-import { Logo } from "@/ui/brand";
 import { requireContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
-import { D, fmtDate, fmtMoney, fmtQty } from "@/lib/qty";
+import { frameMarking, printedLine } from "@/lib/print/frame";
+import { D, fmtDate, fmtDateTime, fmtMoney, fmtQty } from "@/lib/qty";
+import { documentQr, printSettings } from "@/modules/documents";
 import { getInvoice } from "@/modules/finance";
 import { EmptyState } from "@/ui/core";
 import { LineName } from "@/ui/line-name";
-import { PrintButton } from "../../delivery-receipt/[shipmentId]/print-button";
+import { Notes, Parties, PrintDocument, PrintTable, Signatures, Totals } from "@/ui/print";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Invoice" };
 
-/** Demo company block; the real address, TIN and statutory wording are accountant-validated configuration (A-RPT-12, A-FIN-28). */
-const COMPANY = { address: "Lot 7 Sampaguita Road, North Fields Industrial Park, Laguna (demo address)", phone: "+63 2 8000 0000 (demo)" };
-
 /**
- * Printable invoice (US-6-10, browser print per ADR-026). Printed only once issued: the posted lines and
- * amounts are immutable, so every print shows the same figures. Labelled "Billing invoice" until the
- * accountant confirms whether this document is the official tax invoice (A-FIN-28, Q-FIN-03).
+ * Printable invoice (US-6-10, browser print per ADR-026, frame per ADR-147). Printed only once issued: the posted
+ * lines and amounts are immutable, so every print shows the same figures. Titled "Billing invoice" and marked with the
+ * copy notice until the accountant confirms whether this document is the official tax invoice (A-FIN-28, A-PRINT-03).
  */
 export default async function InvoicePrint({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireContext();
@@ -44,104 +42,48 @@ export default async function InvoicePrint({ params }: { params: Promise<{ id: s
       </main>
     );
   }
+  const ps = await printSettings(ctx, i.siteId);
+  const money = (v: string | null | undefined) => fmtMoney(v, { currency: i.currency });
+  const settled = D(i.paidAmount).plus(i.creditedAmount);
   return (
-    <main className="min-h-dvh bg-[#e9e7e1] py-6 print:bg-white print:py-0">
-      <style>{`@page { size: A4 portrait; margin: 15mm; } @media print { thead { display: table-header-group; } tr { break-inside: avoid; } }`}</style>
-      <div className="no-print mx-auto mb-4 flex max-w-[210mm] items-center justify-between gap-3 px-4">
-        <a href={`/finance/invoices/${i.id}`} className="inline-flex min-h-[44px] items-center text-[14px] text-primary-text hover:underline">
-          ← Back to {i.invoiceNumber}
-        </a>
-        <PrintButton />
-      </div>
-      <article className="print-page relative mx-auto w-full max-w-[210mm] bg-white p-[15mm] text-[12px] leading-snug text-black shadow-sm print:p-0 print:shadow-none">
-        {i.status === "voided" && <p className="pointer-events-none absolute inset-x-0 top-[40%] text-center text-[64px] font-bold tracking-widest text-black/10">VOIDED</p>}
-        <header className="flex items-start justify-between gap-6 border-b-2 border-black pb-4">
-          <div>
-            <Logo tagline className="mb-2 h-[48px] w-auto" />
-            <p>{COMPANY.address}</p>
-            <p>{COMPANY.phone}</p>
-          </div>
-          <div className="text-right">
-            <p className="text-[18px] font-bold uppercase tracking-wide">Billing invoice</p>
-            <p className="mt-1 text-[14px] font-semibold">{i.invoiceNumber}</p>
-            <p>Date: {fmtDate(i.issueDate)}</p>
-            <p>Due: {fmtDate(i.dueDate)}</p>
-            {i.paymentTermsDays !== null && <p>Terms: {i.paymentTermsDays} days</p>}
-          </div>
-        </header>
-        <section className="grid grid-cols-2 gap-6 border-b border-black py-4">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wide">Bill to</p>
-            <p className="text-[13px] font-semibold">{d.customer.name}</p>
-            <p>{i.billToText}</p>
-            {d.customer.taxIdentifier && <p>TIN: {d.customer.taxIdentifier}</p>}
-          </div>
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wide">References</p>
-            <p>Sales order {d.order.orderNumber}</p>
-            {i.customerPoNumber && <p>Your PO {i.customerPoNumber}</p>}
-            {d.shipment.drNumber && <p>Delivery receipt {d.shipment.drNumber}</p>}
-          </div>
-        </section>
-        <table className="mt-4 w-full border-collapse">
-          <thead>
-            <tr className="border-b border-black text-left">
-              <th className="py-1.5 pr-2">#</th>
-              <th className="py-1.5 pr-2">Item</th>
-              <th className="py-1.5 pr-2 text-right">Qty</th>
-              <th className="py-1.5 pr-2 text-right">Unit price</th>
-              <th className="py-1.5 pr-2 text-right">Tax</th>
-              <th className="py-1.5 text-right">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {d.lines.map((l) => (
-              <tr key={l.id} className="border-b border-[#ccc]">
-                <td className="py-1.5 pr-2">{l.lineNo}</td>
-                <td className="py-1.5 pr-2"><LineName description={l.description} print /></td>
-                <td className="py-1.5 pr-2 text-right">{fmtQty(l.qty, l.uom, 0)}</td>
-                <td className="py-1.5 pr-2 text-right">{fmtMoney(l.unitAmount)}</td>
-                <td className="py-1.5 pr-2 text-right">{l.taxCode ? `${Number(l.taxRatePct)} %` : "—"}</td>
-                <td className="py-1.5 text-right">{fmtMoney(l.lineAmount)}</td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <td colSpan={5} className="pt-2 text-right font-semibold">
-                Subtotal
-              </td>
-              <td className="pt-2 text-right">{fmtMoney(i.subtotalAmount)}</td>
-            </tr>
-            {Number(i.taxAmount) > 0 && (
-              <tr>
-                <td colSpan={5} className="text-right">
-                  Tax (rates configured by the company&apos;s accountant)
-                </td>
-                <td className="text-right">{fmtMoney(i.taxAmount)}</td>
-              </tr>
-            )}
-            <tr>
-              <td colSpan={5} className="text-right text-[13px] font-bold">
-                Total ({i.currency})
-              </td>
-              <td className="text-right text-[13px] font-bold">{fmtMoney(i.totalAmount)}</td>
-            </tr>
-            {(Number(i.paidAmount) > 0 || Number(i.creditedAmount) > 0) && (
-              <tr>
-                <td colSpan={5} className="text-right">
-                  Paid and credited
-                </td>
-                <td className="text-right">{fmtMoney(D(i.paidAmount).plus(i.creditedAmount))}</td>
-              </tr>
-            )}
-          </tfoot>
-        </table>
-        {i.notes && <p className="mt-4">{i.notes}</p>}
-        <p className="mt-6 text-[10px] text-[#555]">
-          Billing invoice issued by the operational system. Whether this document is the official tax invoice, its registered series and its statutory wording are confirmed by the company&apos;s accountant (configuration). Demo document — fictional data.
-        </p>
-      </article>
-    </main>
+    <PrintDocument
+      company={ps.company}
+      paperSize={ps.paperSize}
+      title="Billing invoice"
+      number={i.invoiceNumber}
+      idRows={[
+        ["Date", fmtDate(i.issueDate)],
+        ["Due", fmtDate(i.dueDate)],
+        ["Terms", i.paymentTermsDays !== null ? `${i.paymentTermsDays} days` : null],
+      ]}
+      marking={frameMarking({ state: i.status === "voided" ? "void" : "issued", money: true, copyNotice: ps.copyNotice })}
+      qr={documentQr(i.invoiceNumber)}
+      bottomLeft={printedLine(fmtDateTime(new Date()), ctx.displayName)}
+      footLines={[printedLine(fmtDateTime(new Date()), ctx.displayName), "Taxes follow the rates configured by the company's accountant."]}
+      back={{ href: `/finance/invoices/${i.id}`, label: `Back to ${i.invoiceNumber}` }}
+      testId="invoice-print"
+    >
+      <Parties
+        blocks={[
+          { label: "Bill to", name: d.customer.name, lines: [i.billToText, d.customer.taxIdentifier ? `TIN ${d.customer.taxIdentifier}` : null] },
+          { label: "References", lines: [`Customer order ${d.order.orderNumber}`, i.customerPoNumber ? `Your PO ${i.customerPoNumber}` : null, d.shipment.drNumber ? `Delivery receipt ${d.shipment.drNumber}` : null] },
+        ]}
+      />
+      <PrintTable
+        testId="invoice-lines"
+        cols={[{ head: "#", width: "7mm" }, { head: "Item" }, { head: "Quantity", num: true }, { head: "Unit price", num: true }, { head: "Tax", num: true }, { head: "Amount", num: true }]}
+        rows={d.lines.map((l) => [l.lineNo, <LineName key="n" description={l.description} print />, fmtQty(l.qty, l.uom, 0), money(l.unitAmount), l.taxCode ? `${D(l.taxRatePct ?? 0).toString()} %` : "—", money(l.lineAmount)])}
+      />
+      <Totals
+        rows={[
+          { label: "Subtotal", value: money(i.subtotalAmount) },
+          ...(D(i.taxAmount).gt(0) ? [{ label: "Tax", value: money(i.taxAmount) }] : []),
+          { label: `Total (${i.currency})`, value: money(i.totalAmount), grand: true },
+          ...(settled.gt(0) ? [{ label: "Paid and credited", value: money(settled.toString()) }, { label: "Still to pay", value: money(D(i.totalAmount).minus(settled).toString()) }] : []),
+        ]}
+      />
+      <Notes lines={[i.notes]} />
+      <Signatures items={[{ role: "Prepared by" }, { role: "Approved by" }, { role: "Received by (customer)" }]} />
+    </PrintDocument>
   );
 }
