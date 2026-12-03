@@ -6,6 +6,7 @@ import { sessions, sites, syncCommands, syncConflicts } from "@/db/schema";
 import { type ApiError, type ApiResult, errorResult, executeCommand } from "@/lib/api/server";
 import { audit } from "@/lib/audit";
 import { AuthContext } from "@/lib/auth/context";
+import { SIGNED_OUT_REASON } from "@/lib/auth/session-store";
 import { getSetting } from "@/lib/settings";
 import { OFFLINE_COMMANDS, SyncBatchWire, isOfflineCommandType, recordKeyOf, type OfflineCommandType, type SyncCommandWire, type SyncConflictReason, type SyncItemResult } from "../protocol";
 import { OFFLINE_HANDLERS, type RelatedRecord } from "./commands";
@@ -113,9 +114,12 @@ async function evaluate(
       return refuse("auth_snapshot_expired", "QUEUE_AGE_EXCEEDED", `Queued more than ${o.policy.maxQueueAgeHours} h ago. Review before applying.`);
     }
     if (cmd.authSnapshotSessionId && cmd.authSnapshotSessionId !== ctx.sessionId) {
-      const [s] = await db.select({ userId: sessions.userId, revokedAt: sessions.revokedAt, revokedReason: sessions.revokedReason, expiresAt: sessions.expiresAt }).from(sessions).where(eq(sessions.id, cmd.authSnapshotSessionId)).limit(1);
+      const [s] = await db.select({ userId: sessions.userId, revokedAt: sessions.revokedAt, revokedBy: sessions.revokedBy, revokedReason: sessions.revokedReason, expiresAt: sessions.expiresAt }).from(sessions).where(eq(sessions.id, cmd.authSnapshotSessionId)).limit(1);
       if (!s || s.userId !== ctx.userId) return refuse("session_revoked", "SESSION_UNKNOWN", "The sign-in this change was captured under is unknown. Review before applying.");
-      if (s.revokedAt) return refuse("session_revoked", "SESSION_REVOKED", `The sign-in this change was captured under was ended (${s.revokedReason ?? "revoked"}). Review before applying.`);
+      // ADR-146 (A-OFF-12): the person's own sign-out keeps what they saved before it; it is sent under their next
+      // sign-in like an idle-expired session (A-W4D-02). A sign-in ended by an administrator or the system still parks it.
+      const ownSignOut = s.revokedAt && !s.revokedBy && s.revokedReason === SIGNED_OUT_REASON && created <= s.revokedAt.getTime();
+      if (s.revokedAt && !ownSignOut) return refuse("session_revoked", "SESSION_REVOKED", `The sign-in this change was captured under was ended (${s.revokedReason ?? "revoked"}). Review before applying.`);
       if (created > s.expiresAt.getTime()) return refuse("session_revoked", "SESSION_EXPIRED", "Captured after the sign-in had expired. Review before applying.");
     }
   }

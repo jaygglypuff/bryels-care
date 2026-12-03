@@ -12,7 +12,7 @@ Readers: the owner and floor leads (§1, §2, §3 in plain words) and engineers 
 A short, fixed list of floor tasks works with no internet: **weigh an ingredient**, **count stock** and **print the
 paper batch record**. What you do in those tasks is saved on your phone and sent by itself when Wi-Fi is back. Every
 other screen says plainly **"No internet. Nothing was saved."** and keeps what you typed. One line in the top bar always
-says how things are ("Online", "No internet · 3 waiting to send"). One page, **Waiting to send**, lists what your phone
+says how things are ("Online", "Offline · 3 waiting to send"). One page, **Waiting to send**, lists what your phone
 still has to send, what was sent, and what could not be saved with why and what to do. Your saved work belongs to you:
 it is never sent under someone else's name, and signing out keeps it for you. The server checks everything again when it
 arrives, exactly like online; QA decisions, approvals and money never happen offline.
@@ -21,9 +21,9 @@ arrives, exactly like online; QA decisions, approvals and money never happen off
 
 | Task | Who | Where on the phone | What the server re-checks when it arrives |
 |---|---|---|---|
-| Weigh an ingredient | operators (`production.dispense_record.create`) | Weigh page of the batch; the **No internet** page (Weigh) | batch state, the line, the lot (right material, reserved, OK to use, not expired), tolerance on the line total, the scale, how the lot was confirmed; stock taken through `postMovement` with row locks; the checker signs online afterwards |
-| Count stock | counters (`inventory.stock_count.submit`) | the shelf form of an open count; the **No internet** page (Count) | count still open, the person is a counter, the lot is at the site, unit conversion |
-| Print the paper batch record | anyone who can see the batch | batch page; the **No internet** page (Paper record) | nothing is sent (a printout); typing it in later is online (ADR-134) |
+| Weigh an ingredient | operators (`production.dispense_record.create`) | Weigh page of the batch; the **Offline** page (Weigh) | batch state, the line, the lot (right material, reserved, OK to use, not expired), tolerance on the line total, the scale, how the lot was confirmed; stock taken through `postMovement` with row locks; the checker signs online afterwards |
+| Count stock | counters (`inventory.stock_count.submit`) | the shelf form of an open count; the **Offline** page (Count) | count still open, the person is a counter, the lot is at the site, unit conversion |
+| Print the paper batch record | anyone who can see the batch | batch page; the **Offline** page (Paper record) | nothing is sent (a printout); typing it in later is online (ADR-134) |
 
 Everything else needs internet and says so. In particular **never offline**: QA decisions (OK to use, hold, reject),
 approvals, anything with money, put-away, moving stock, picking, sending out, labels, Finish. The list lives in code
@@ -39,13 +39,13 @@ waiting area for an hour are safe and still counted. The help page tells the war
 |---|---|---|
 | Online, nothing waiting | **Online** (green dot) | top bar, every page |
 | Online, sending | **Sending 3…** | top bar |
-| No internet | **No internet** · and the number waiting | top bar; plus a strip under it: "No internet. 3 things will be sent when Wi-Fi is back." |
+| No internet | **Offline** · and the number waiting (phone: "Offline · 3"; wider: "Offline · 3 waiting to send") | top bar; plus a strip under it: "Offline — 3 things will be sent when Wi-Fi is back." |
 | Waiting but online (server slow) | **3 waiting to send** | top bar |
 | Signed out by the system while work waits | **Sign in to send 3** | top bar, strip |
 | Something could not be saved | **2 could not be saved** (red) | top bar, strip; tap → Waiting to send |
 | Saved a weighing with no internet | "Purified Water: saved on this phone. It will be sent when Wi-Fi is back." The ingredient shows a cloud and **Saved on this phone** even after a reload | Weigh page |
 | Pressed Save on a screen not on the list | "No internet. Nothing was saved. What you typed is still here. Try again when Wi-Fi is back." (+ "Making a batch? Write it on the paper batch record." on production screens) | the form |
-| Reloaded a page with no internet | The **No internet** page: what you can do now (Weigh, Count, Paper record), what is waiting, "Go back when Wi-Fi is back" | full page |
+| Reloaded a page with no internet | The **Offline** page: what you can do now (Weigh, Count, Paper record), what is waiting, "Go back when Wi-Fi is back" | full page |
 | Signs out with unsent work | "3 things are not sent yet. They stay on this phone for you. They are sent the next time you sign in here." **Sign out (keep them)** / **Stay signed in** | dialog |
 | Another person signs in on the same phone | Their own list only. Nothing of the first person is shown or sent | all |
 | Could not save (server said no) | **Could not save** · what · **Why:** plain reason · **What to do:** plain step · who acts next (you, or your supervisor) | Waiting to send |
@@ -95,6 +95,11 @@ Changed:
 6. **Count by lot number and unit.** The count command also accepts `lotRef` (the label or number, resolved like the
    online form) and `qtyUom`, so the online shelf form can save to the phone with no internet.
 7. The deviation stub for an out-of-tolerance weighing looks the lot up in the person's organisation only (O-19).
+8. **The person's own sign-out does not park their work.** Work saved before the person signed out themselves
+   (`sessions.revoked_reason = "signed out"`, no `revoked_by`) is accepted under their next sign-in, like an
+   idle-expired session (A-W4D-02); this is what makes A-OFF-12 work. A sign-in ended by an administrator or the system
+   (any other reason, or `revoked_by` set) still parks it as `SESSION_REVOKED` for the supervisor. Found by the e2e
+   (`tests/e2e/offline.cjs` step 3), tested in `tests/integration/platform/offline-adr146.test.ts`.
 
 Who resolves what: the person sees every refusal with why and what to do; the supervisor (`platform.sync_conflict.*`,
 "Phone changes to check") closes it: keep the server's version, save it again (as the person who did it), save it with
@@ -135,7 +140,7 @@ person; the server already checks the person's current permission and site for e
 | O-04 | Registration optional; the refusal reason is shown, never a generic "No signal" | done |
 | O-05 | The Offline page needs no registration and gets data by itself | done |
 | O-06 | One weighing rule set: the Offline page keeps its capture for reloads; the Weigh page is the main one; both use the same command, words and outbox | partly (two screens remain, same command and rules) |
-| O-07 | One word table and page names: Waiting to send, No internet | done |
+| O-07 | One word table and page names: Waiting to send, Offline | done |
 | O-08 | Plain why / what to do / who per reason | done |
 | O-09 | Indicator always visible + strip offline | done |
 | O-10 | Deploy notes §8; static cache keeps old files | done (notes) |

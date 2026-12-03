@@ -3,7 +3,7 @@ import { cookies, headers } from "next/headers";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
 import { sessions } from "@/db/schema";
-import { type DeviceClass, createSessionRecord, validateSessionToken } from "./session-store";
+import { type DeviceClass, SIGNED_OUT_REASON, createSessionRecord, validateSessionToken } from "./session-store";
 import { sha256 } from "./tokens";
 
 export const SESSION_COOKIE = "bc_session";
@@ -73,7 +73,7 @@ export async function readSession(): Promise<ReadSession | null> {
 }
 
 /** Signs out this device: the row is revoked (never deleted) and the cookie cleared. */
-export async function destroySession(reason = "signed out") {
+export async function destroySession(reason = SIGNED_OUT_REASON) {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   if (token) await db.update(sessions).set({ revokedAt: new Date(), revokedReason: reason }).where(eq(sessions.tokenHash, sha256(token)));

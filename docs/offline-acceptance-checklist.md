@@ -98,4 +98,4 @@ tablet. Record each row as Pass / Fail with a screen recording or photo (AC-20).
 
 Failures are logged in `docs/risk-register.md` or as a backlog defect with the row number, device,
 browser version and recording. Automated counterparts: `tests/integration/platform/offline-sync.test.ts`, `tests/integration/production/paper-batch-record.test.ts`, `tests/unit/offline/paper-packs.test.ts`, `tests/unit/offline/offline-words.test.ts`, `tests/unit/documents/paper-pack.test.ts`,
-`tests/unit/offline/outbox.test.ts`, `tests/e2e/offline-sync.cjs`.
+`tests/unit/offline/outbox.test.ts`, `tests/integration/platform/offline-adr146.test.ts`, `tests/e2e/offline.cjs` (ADR-146; replaces `offline-sync.cjs`).

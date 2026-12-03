@@ -18,6 +18,8 @@ import { newToken, sha256 } from "./tokens";
  * - `mfa_pending` sessions exist only between the password and the TOTP step and authorize nothing.
  */
 export const TOUCH_INTERVAL_MS = 5 * 60 * 1000;
+/** `sessions.revoked_reason` when the person signs out themselves (ADR-146: their unsent offline work is still theirs). */
+export const SIGNED_OUT_REASON = "signed out";
 export const MFA_PENDING_MINUTES = 10;
 
 export type DeviceClass = "standard" | "shared";

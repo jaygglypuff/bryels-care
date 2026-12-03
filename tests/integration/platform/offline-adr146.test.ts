@@ -16,9 +16,9 @@ import { and, count, eq } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/db/client";
-import { batchMaterials, batches, dispenseRecords, inventoryLots, stockCountEntries, syncCommands, syncConflicts, users } from "@/db/schema";
+import { batchMaterials, batches, dispenseRecords, inventoryLots, sessions, stockCountEntries, syncCommands, syncConflicts, users } from "@/db/schema";
 import { AuthContext, type SiteRef } from "@/lib/auth/context";
-import { createSessionRecord } from "@/lib/auth/session-store";
+import { SIGNED_OUT_REASON, createSessionRecord } from "@/lib/auth/session-store";
 import { ROLE_BUNDLES } from "@/lib/permissions";
 import { type Transport, enqueue, flush } from "@/lib/offline/outbox";
 import type { AuthSnapshot, SyncCommandWire } from "@/lib/offline/protocol";
@@ -250,6 +250,22 @@ describe("ADR-146 commands endpoint with the person's outbox", () => {
     await db.delete(syncCommands).where(and(eq(syncCommands.id, pending.id), eq(syncCommands.status, "received")));
     await db.delete(syncCommands).where(and(eq(syncCommands.id, first.id), eq(syncCommands.status, "received")));
     await cancelCount(manager.ctx, other.countId, "test done");
+  });
+
+  it("work saved before the person signed out themselves is sent under their next sign-in; an administrator's revocation still parks it (A-OFF-12)", async () => {
+    const before = await entries(count1.countId);
+    const own = await createSessionRecord({ userId: warehouse.ctx.userId });
+    const savedAt = new Date();
+    await db.update(sessions).set({ revokedAt: new Date(savedAt.getTime() + 1000), revokedReason: SIGNED_OUT_REASON }).where(eq(sessions.id, own.session.id));
+    const kept = { ...command(warehouse, "inventory.stock_count.record", { countId: count1.countId, locationId: count1.locationId, lotId, qty: "26" }), authSnapshotSessionId: own.session.id };
+    expect((await send(warehouse, [kept])).results[0].status).toBe("applied");
+    expect(await entries(count1.countId)).toBe(before + 1);
+    // Ended by an administrator (revokedBy set), even with the same words: parked for the supervisor.
+    const ended = await createSessionRecord({ userId: warehouse.ctx.userId });
+    await db.update(sessions).set({ revokedAt: new Date(Date.now() + 1000), revokedBy: manager.ctx.userId, revokedReason: SIGNED_OUT_REASON }).where(eq(sessions.id, ended.session.id));
+    const parked = { ...command(warehouse, "inventory.stock_count.record", { countId: count1.countId, locationId: count1.locationId, lotId, qty: "25" }), authSnapshotSessionId: ended.session.id };
+    expect((await send(warehouse, [parked])).results[0]).toMatchObject({ status: "rejected", errorCode: "SESSION_REVOKED" });
+    expect(await entries(count1.countId)).toBe(before + 1);
   });
 
   it("a device number already taken (two tabs, a reset phone) still records and checks the command", async () => {
