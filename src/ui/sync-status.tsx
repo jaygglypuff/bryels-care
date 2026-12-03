@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { Cloud, CloudOff, CloudUpload, LogOut, RefreshCw, TriangleAlert, Wifi } from "lucide-react";
 import { SERVER_STATE, type SyncState, indicatorCounts, syncAgent } from "@/lib/offline/agent";
 import type { OutboxEntry } from "@/lib/offline/store";
@@ -125,6 +126,7 @@ export function OutboxChip({ entry }: { entry: Pick<OutboxEntry, "status" | "att
 export function SignOutButton({ signOut, variant }: { signOut: () => Promise<void>; variant: "menu" | "rail" }) {
   const [unsent, setUnsent] = useState<OutboxEntry[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
 
   async function proceed() {
     setBusy(true);
@@ -145,23 +147,26 @@ export function SignOutButton({ signOut, variant }: { signOut: () => Promise<voi
     } catch {
       list = [];
     }
-    if (list.length) setUnsent(list);
-    else await proceed();
+    if (list.length) {
+      // The question is shown over the page (a portal), so the account menu it was asked from can close.
+      button.current?.closest("details")?.removeAttribute("open");
+      setUnsent(list);
+    } else await proceed();
   }
 
   const w = unsent ? signOutWarning(unsent.length) : null;
   return (
     <>
       {variant === "menu" ? (
-        <button type="button" onClick={() => void start()} disabled={busy} className="flex min-h-[44px] w-full items-center gap-1.5 text-[13px] font-medium text-primary-text hover:underline">
+        <button ref={button} type="button" onClick={() => void start()} disabled={busy} className="flex min-h-[44px] w-full items-center gap-1.5 text-[13px] font-medium text-primary-text hover:underline">
           <LogOut size={14} /> {busy ? "Signing out…" : "Sign out"}
         </button>
       ) : (
-        <button type="button" onClick={() => void start()} disabled={busy} className="mt-2 grid size-11 place-items-center rounded-[6px] bg-surface text-fg-2 shadow-[var(--shadow-card)] hover:text-fg" title="Sign out" aria-label="Sign out">
+        <button ref={button} type="button" onClick={() => void start()} disabled={busy} className="mt-2 grid size-11 place-items-center rounded-[6px] bg-surface text-fg-2 shadow-[var(--shadow-card)] hover:text-fg" title="Sign out" aria-label="Sign out">
           <LogOut size={18} />
         </button>
       )}
-      {unsent && w && (
+      {unsent && w && createPortal(
         <div className="fixed inset-0 z-[60] grid place-items-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="unsent-title">
           <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[8px] bg-surface p-5 shadow-[var(--shadow-pop)]">
             <h2 id="unsent-title" className="font-display text-[18px] font-semibold text-fg">
@@ -185,7 +190,8 @@ export function SignOutButton({ signOut, variant }: { signOut: () => Promise<voi
               </Button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

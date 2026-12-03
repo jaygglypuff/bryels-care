@@ -77,7 +77,8 @@ export function OfflineWorkspace() {
           <Logo className="h-8 w-auto shrink-0" />
           <h1 className="font-display text-[16px] font-semibold">{PAGE_NO_INTERNET}</h1>
           <span className={cx("ml-auto flex h-11 items-center gap-1.5 rounded-[6px] bg-surface px-3 text-[13px] font-medium shadow-[var(--shadow-card)]", i.tone === "bad" ? "text-[var(--bad-fg)]" : i.tone === "warn" ? "text-[var(--warn-fg)]" : "text-fg-2")} data-testid="connection" suppressHydrationWarning>
-            {i.text}
+            <span className="sm:hidden">{i.short}</span>
+            <span className="hidden sm:inline">{i.text}</span>
           </span>
         </div>
       </header>

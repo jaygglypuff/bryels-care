@@ -10,6 +10,7 @@ const autoConfirm = require('./auto-confirm.cjs');
  *    the same words and discards it with a note; nothing is consumed twice.
  * 3. Sign-out with unsent work. Sending is blocked; Sign out lists what is not sent and keeps it for the person. The
  *    next person on the phone does not see or send it; when the first person signs in again it is sent as them.
+ * 4. For IT (tablet): Waiting to send › For IT › Check this phone answers line by line.
  *
  * Every page checked at its width has no sideways scroll. Optional screenshots (deviceScaleFactor 2) with SHOTS=<dir>.
  *
@@ -326,6 +327,28 @@ const lineOf = async (batchId, materialName) =>
     if (row.n !== 1) throw new Error('dispense records: ' + row.n);
     const by = await sql`select d.operator_id from dispense_records d where d.batch_material_id = ${row.id}`;
     if (by[0].operator_id !== opId) throw new Error('not recorded as the operator');
+  });
+
+  await step('For IT: Check this phone says OK line by line (tablet 820)', async () => {
+    const itCtx = await ctxFor(TABLET);
+    const it = await itCtx.newPage();
+    watched.push(it);
+    await signIn(it, SUPERVISOR);
+    await swReady(it);
+    await it.goto(BASE + '/sync');
+    await it.getByTestId('for-it').locator('summary').click();
+    await it.getByTestId('phone-check').click();
+    const result = it.getByTestId('phone-check-result');
+    await result.waitFor();
+    const text = await result.innerText();
+    for (const label of ['App saved on this phone', 'Offline page saved', 'Phone can keep your work', 'Offline data for this site']) {
+      if (!text.includes(label)) throw new Error('missing line ' + label + ': ' + text);
+    }
+    if (!/App saved on this phone\s+OK/.test(text) || !/Phone can keep your work\s+OK/.test(text)) throw new Error('phone check: ' + text);
+    await noSideScroll(it, 'waiting to send 820');
+    await result.scrollIntoViewIfNeeded();
+    await shot(it, 'after-6-phone-check-for-it-tablet');
+    await itCtx.close();
   });
 
   await browser.close();
