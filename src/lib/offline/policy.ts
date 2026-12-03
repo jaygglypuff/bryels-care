@@ -3,6 +3,7 @@
  * no fetch, no clock of their own, so the unit tests drive them with fixed times.
  */
 import { BUILT_OFFLINE_WORKFLOWS, OFFLINE_COMMANDS, type AuthSnapshot, type OfflineCommandType, type OfflineWorkflow } from "./protocol";
+import { CANNOT_SAVE_FOR_LATER } from "./words";
 
 export const DEFAULT_RETRY_SCHEDULE_SECONDS = [5, 30, 120, 600, 1800];
 export const TRANSPORT_TIMEOUT_MS = 30_000;
@@ -24,43 +25,33 @@ export function isTransientStatus(status: number): boolean {
   return status === 408 || status === 429 || status >= 500;
 }
 
-export type QueueDecision = { ok: true } | { ok: false; code: "no_snapshot" | "snapshot_expired" | "session_expired" | "workflow_not_allowed" | "device_not_registered" | "permission_missing" | "site_not_allowed" | "not_offline_capable"; message: string };
+export type QueueCode = "no_snapshot" | "snapshot_expired" | "session_expired" | "workflow_not_allowed" | "device_not_registered" | "device_blocked" | "permission_missing" | "site_not_allowed" | "not_offline_capable";
+export type QueueDecision = { ok: true } | { ok: false; code: QueueCode; message: string };
+
+const no = (code: QueueCode): QueueDecision => ({ ok: false, code, message: CANNOT_SAVE_FOR_LATER[code] });
 
 /**
- * May a new offline command be queued now? Mirrors what the server re-checks on replay; a "no"
- * here only prevents work the server would park anyway (A-OFF-02 snapshot age, expired session,
- * device grant, site policy, permission at the site).
+ * May this be saved on the phone for later, now? Mirrors what the server re-checks when it arrives; a "no" here only
+ * prevents work the server would refuse anyway (A-OFF-02 offline time limit, expired sign-in, the task list, the place,
+ * the permission there). ADR-146: a registered device is needed only when `requireRegisteredDevice` is on; a device an
+ * administrator suspended or removed is always refused.
  */
 export function canQueueOffline(snapshot: AuthSnapshot | null, type: string, siteId: string, now: Date): QueueDecision {
-  if (!snapshot) return { ok: false, code: "no_snapshot", message: "This device has no offline sign-in yet. Connect, sign in and open Sync once." };
-  if (!(type in OFFLINE_COMMANDS)) return { ok: false, code: "not_offline_capable", message: "Needs a connection: this action is online-only." };
+  if (!snapshot) return no("no_snapshot");
+  if (!(type in OFFLINE_COMMANDS)) return no("not_offline_capable");
   const def = OFFLINE_COMMANDS[type as OfflineCommandType];
-  if (now.getTime() > new Date(snapshot.expiresAt).getTime()) {
-    return { ok: false, code: "snapshot_expired", message: `Offline sign-in is older than ${snapshot.policy.snapshotMaxAgeHours} h. Connect to the network to continue; your queued changes are kept.` };
-  }
-  if (snapshot.sessionExpiresAt && now.getTime() > new Date(snapshot.sessionExpiresAt).getTime()) {
-    return { ok: false, code: "session_expired", message: "Your sign-in has expired. Connect and sign in to continue; your queued changes are kept." };
-  }
-  if (!snapshot.sites.some((s) => s.id === siteId)) return { ok: false, code: "site_not_allowed", message: "This site is not one of your sites." };
+  if (now.getTime() > new Date(snapshot.expiresAt).getTime()) return no("snapshot_expired");
+  if (snapshot.sessionExpiresAt && now.getTime() > new Date(snapshot.sessionExpiresAt).getTime()) return no("session_expired");
+  if (!snapshot.sites.some((s) => s.id === siteId)) return no("site_not_allowed");
   const workflow: OfflineWorkflow = def.workflow;
-  if (!BUILT_OFFLINE_WORKFLOWS.includes(workflow) || !(snapshot.siteWorkflows[siteId] ?? []).includes(workflow)) {
-    return { ok: false, code: "workflow_not_allowed", message: "Needs a connection: this workflow is not allowed offline at this site." };
-  }
+  if (!BUILT_OFFLINE_WORKFLOWS.includes(workflow) || !(snapshot.siteWorkflows[siteId] ?? []).includes(workflow)) return no("workflow_not_allowed");
   const device = snapshot.device;
-  const deviceGrants = device && device.status === "active" && device.siteId === siteId ? device.allowedWorkflows : null;
-  if (device && (device.status === "suspended" || device.status === "removed")) {
-    return { ok: false, code: "device_not_registered", message: "This device was suspended or removed by an administrator. Connect to continue." };
+  if (device && (device.status === "suspended" || device.status === "removed")) return no("device_blocked");
+  if (snapshot.requireRegisteredDevice) {
+    const granted = device && device.status === "active" && device.siteId === siteId ? device.allowedWorkflows : [];
+    if (!granted.includes(workflow)) return no("device_not_registered");
   }
-  if (workflow === "movement_request") {
-    if (!(deviceGrants?.includes(workflow) || (!deviceGrants && snapshot.anonymousMovementRequests[siteId]))) {
-      return { ok: false, code: "device_not_registered", message: "Needs a connection: stock moves offline need a registered device here." };
-    }
-  } else if (!deviceGrants?.includes(workflow)) {
-    return { ok: false, code: "device_not_registered", message: "Needs a connection: this device is not registered for this workflow offline." };
-  }
-  if (!(snapshot.permissions[siteId] ?? []).includes(def.permission)) {
-    return { ok: false, code: "permission_missing", message: "You do not have permission for this action at this site." };
-  }
+  if (!(snapshot.permissions[siteId] ?? []).includes(def.permission)) return no("permission_missing");
   return { ok: true };
 }
 
@@ -76,6 +67,9 @@ export function queueAgeWarning(clientCreatedAt: string, now: Date, maxQueueAgeH
   if (left <= Math.max(limit / 4, 12 * HOUR)) return { hoursLeft: Math.ceil(left / HOUR), expired: false };
   return null;
 }
+
+/** ADR-146 (A-OFF-13): offline data is saved again by itself while online when older than this. */
+export const REFERENCE_AUTO_REFRESH_MS = 60 * 60_000;
 
 /** True when cached reference data is older than the full-refresh window (A-OFF-01). */
 export function isReferenceStale(refreshedAt: string | null | undefined, now: Date, fullRefreshAfterHours: number): boolean {

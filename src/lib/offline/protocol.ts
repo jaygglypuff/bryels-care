@@ -23,8 +23,18 @@ export const WORKFLOW_LABEL: Record<OfflineWorkflow, string> = {
   receiving: "Receiving",
   pick_pack: "Pick and pack scans",
 };
-/** Workflows that have an offline capture screen and a replay handler in this release (A-W4D-01). */
-export const BUILT_OFFLINE_WORKFLOWS: readonly OfflineWorkflow[] = ["movement_request", "dispensing", "stock_count"];
+/** Workflows that have an offline task and a replay handler (ADR-146: weighing and counting only). */
+export const BUILT_OFFLINE_WORKFLOWS: readonly OfflineWorkflow[] = ["dispensing", "stock_count"];
+
+/**
+ * ADR-146: the short list of floor tasks that work with no internet. Everything else says "No internet. Nothing was
+ * saved." A unit test keeps OFFLINE_COMMANDS inside this list and keeps QA decisions, approvals and money out of it.
+ */
+export const OFFLINE_TASKS = [
+  { key: "weigh", label: "Weigh an ingredient", command: "production.dispense_record.create", where: "the Weigh page of the batch, or the No internet page" },
+  { key: "count", label: "Count stock", command: "inventory.stock_count.record", where: "the shelf of an open count, or the No internet page" },
+  { key: "paper", label: "Print the paper batch record", command: null, where: "the batch page, or the No internet page" },
+] as const;
 
 export const SYNC_CONFLICT_REASONS = [
   "validation_failed",
@@ -69,25 +79,24 @@ const optText = (max: number) => z.string().trim().max(max).nullable().optional(
 const VIA = z.enum(["scan", "typed", "tap"]).nullable().optional();
 
 /**
- * Commands a device may queue (docs/offline-sync.md §3). Everything else is online-only: the server
- * rejects it with `ONLINE_ONLY` and the UI shows "Needs a connection".
+ * Commands a person may save on the phone with no internet (ADR-146, OFFLINE_TASKS). Everything else is online-only:
+ * the server refuses it with `ONLINE_ONLY` and the screen says "No internet. Nothing was saved."
  */
 export const OFFLINE_COMMANDS = {
-  "inventory.movement.transfer": {
-    workflow: "movement_request",
-    permission: "inventory.movement.post",
-    label: "Stock move",
-    payload: z.object({ lotId: z.uuid(), fromLocationId: z.uuid(), toLocationId: z.uuid(), qty: QTY, reason: z.string().trim().min(3, "Give a reason of at least 3 characters.").max(500) }).strict(),
-  },
   "inventory.stock_count.record": {
     workflow: "stock_count",
     permission: "inventory.stock_count.submit",
     label: "Count entry",
+    recordKey: (p: Record<string, unknown>) => `count:${String(p.countId)}:${String(p.locationId)}`,
     payload: z
       .object({
         countId: z.uuid(),
         locationId: z.uuid(),
         lotId: z.uuid().nullable().optional(),
+        /** ADR-146: the label or lot number as the online shelf form takes it (resolved on the server like online). */
+        lotRef: z.string().trim().max(120).nullable().optional(),
+        /** ADR-146: the unit typed (kg, g, L, mL, pcs); the server converts like the online form. Absent = the lot's base unit. */
+        qtyUom: z.string().trim().max(10).nullable().optional(),
         unlabelledDescription: optText(500),
         qty: QTY,
         note: optText(500),
@@ -100,6 +109,7 @@ export const OFFLINE_COMMANDS = {
     workflow: "dispensing",
     permission: "production.dispense_record.create",
     label: "Weighing",
+    recordKey: (p: Record<string, unknown>) => `batch_material:${String(p.batchMaterialId)}`,
     payload: z
       .object({
         batchId: z.uuid(),
@@ -115,12 +125,14 @@ export const OFFLINE_COMMANDS = {
       })
       .strict(),
   },
-} as const satisfies Record<string, { workflow: OfflineWorkflow; permission: Permission; label: string; payload: z.ZodType }>;
+} as const satisfies Record<string, { workflow: OfflineWorkflow; permission: Permission; label: string; recordKey: (p: Record<string, unknown>) => string; payload: z.ZodType }>;
 
 export type OfflineCommandType = keyof typeof OFFLINE_COMMANDS;
 export type OfflinePayload<T extends OfflineCommandType> = z.input<(typeof OFFLINE_COMMANDS)[T]["payload"]>;
 export const isOfflineCommandType = (t: string): t is OfflineCommandType => Object.prototype.hasOwnProperty.call(OFFLINE_COMMANDS, t);
 export const commandLabel = (t: string) => (isOfflineCommandType(t) ? OFFLINE_COMMANDS[t].label : t);
+/** The record a command changes (FIFO per record, ADR-146). Unknown types get their own key, so they never wait. */
+export const recordKeyOf = (type: string, payload: Record<string, unknown>, id: string): string => (isOfflineCommandType(type) ? OFFLINE_COMMANDS[type].recordKey(payload) : `cmd:${id}`);
 
 const isoTime = z.iso.datetime({ offset: true });
 
@@ -189,7 +201,8 @@ export type AuthSnapshot = {
   permissions: Record<string, string[]>;
   /** siteId → workflows the site policy allows offline. */
   siteWorkflows: Record<string, OfflineWorkflow[]>;
-  anonymousMovementRequests: Record<string, boolean>;
+  /** ADR-146 (setting `offline.require_registered_device`): when true, only an active registered device may queue. Absent (older snapshot) = false. */
+  requireRegisteredDevice?: boolean;
   device: DeviceInfo | null;
   policy: { retryScheduleSeconds: number[]; maxAttempts: number; maxQueueAgeHours: number; snapshotMaxAgeHours: number; fullRefreshAfterHours: number; clockSkewFlagMinutes: number };
   serverTime: string;
@@ -247,4 +260,6 @@ export type ReferencePayload = {
   lots: ReferenceLot[] | null;
   counts: ReferenceCount[] | null;
   batches: ReferenceBatch[] | null;
+  /** ADR-146: true when a cap cut the list ("Some items are not on this phone"). */
+  truncated?: boolean;
 };

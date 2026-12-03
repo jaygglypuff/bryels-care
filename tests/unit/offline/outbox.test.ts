@@ -1,19 +1,20 @@
 /**
- * W4D device outbox and retry rules (US-7-02, US-7-03; docs/offline-sync.md §4.1, §4.2) on
- * fake-indexeddb with a fixed clock: persistence across restarts, FIFO batches with stable ids and
- * keys, the A-OFF-08 backoff and attempt limit, terminal server decisions, dependency_failed,
- * expired-session and snapshot-age blocking, and the wipe at sign-out.
+ * Phone outbox and retry rules (ADR-146; US-7-02, US-7-03; docs/offline/design.md §4) on fake-indexeddb with a
+ * fixed clock: persistence across restarts, FIFO per person and per record with stable ids and keys, duplicate taps,
+ * the A-OFF-08 backoff and attempt limit, terminal server decisions, dependency_failed, person scoping (never sent as
+ * another person, kept at sign-out), the device key and sequence, and the move from the W4D store.
  */
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { uuidv7 } from "uuidv7";
 import { OFFLINE_WORKFLOWS as SCHEMA_WORKFLOWS, SYNC_CONFLICT_REASONS as SCHEMA_REASONS } from "@/db/schema/offline";
-import { OfflineRefused, type Transport, type TransportResult, dueBatch, enqueue, flush, outboxStats, recoverInterrupted, resetForSyncNow, unsentCommands } from "@/lib/offline/outbox";
+import { OfflineRefused, type Transport, type TransportResult, dueBatch, enqueue, flush, outboxStats, pruneSynced, recoverInterrupted, resetForSyncNow, unsentCommands, waitingFor } from "@/lib/offline/outbox";
 import { canQueueOffline, isReferenceStale, isTransientStatus, queueAgeWarning, retryDelayMs } from "@/lib/offline/policy";
 import { OFFLINE_WORKFLOWS, SYNC_CONFLICT_REASONS, type AuthSnapshot, type SyncCommandWire } from "@/lib/offline/protocol";
-import { deviceIdentity, nextSequence, resetDeviceIdentity } from "@/lib/offline/device";
+import { deviceKeyOf, resetDeviceKey } from "@/lib/offline/device";
+import { migrateLegacyStore } from "@/lib/offline/migrate";
 import { saveReference } from "@/lib/offline/reference-cache";
-import { META, OfflineDb, setMeta, wipe } from "@/lib/offline/store";
+import { DeviceDb, LEGACY_DB_NAME, META, OfflineDb, clearForSignOut, nextDeviceSequence, personDbName, setMeta, wipe } from "@/lib/offline/store";
 
 const SITE = "0199f6a2-1c2b-7d3e-8f40-123456789abc";
 const OTHER = "0199f6a2-1c2b-7d3e-8f40-123456789abd";
@@ -31,9 +32,8 @@ function snapshot(o: Partial<AuthSnapshot> = {}, at = T0): AuthSnapshot {
     sessionExpiresAt: new Date(at.getTime() + 24 * H).toISOString(),
     currentSiteId: SITE,
     sites: [{ id: SITE, code: "NFD", name: "North Fields Plant" }],
-    permissions: { [SITE]: ["inventory.stock_count.submit", "inventory.movement.post", "production.dispense_record.create"] },
-    siteWorkflows: { [SITE]: ["movement_request", "dispensing", "stock_count"] },
-    anonymousMovementRequests: { [SITE]: true },
+    permissions: { [SITE]: ["inventory.stock_count.submit", "production.dispense_record.create"] },
+    siteWorkflows: { [SITE]: ["dispensing", "stock_count"] },
     device: { id: "0199f6a2-1c2b-7d3e-8f40-0000000000dd", status: "active", label: "Tablet 1", siteId: SITE, siteCode: "NFD", allowedWorkflows: ["stock_count", "dispensing"] },
     policy: { retryScheduleSeconds: [5, 30, 120, 600, 1800], maxAttempts: 3, maxQueueAgeHours: 72, snapshotMaxAgeHours: 12, fullRefreshAfterHours: 24, clockSkewFlagMinutes: 10 },
     serverTime: at.toISOString(),
@@ -53,6 +53,8 @@ let seq = 0;
 const countPayload = () => ({ countId: uuidv7(), locationId: uuidv7(), lotId: uuidv7(), qty: "12" });
 const add = (db: OfflineDb, now = T0, extra: Partial<Parameters<typeof enqueue>[1]> = {}) =>
   enqueue(db, { type: "inventory.stock_count.record", payload: countPayload(), siteId: SITE, summary: "Count line", ...extra }, { now, sequence: () => ++seq });
+const weigh = (db: OfflineDb, batchMaterialId: string, now = T0, extra: Partial<Parameters<typeof enqueue>[1]> = {}) =>
+  enqueue(db, { type: "production.dispense_record.create", payload: { batchId: uuidv7(), batchMaterialId, lotRef: "BC:LOT:L-2612-00010", lotVia: "scan", qty: "500", uom: "g" }, siteId: SITE, summary: "Purified Water 500 g", ...extra }, { now, sequence: () => ++seq });
 
 /** A transport that records what it was sent and answers from a script. */
 function scripted(answers: ((cmds: SyncCommandWire[]) => TransportResult)[]) {
@@ -88,13 +90,18 @@ describe("retry schedule and policy (A-OFF-08, A-OFF-02)", () => {
     expect(canQueueOffline(snapshot({ sessionExpiresAt: new Date(T0.getTime() + H).toISOString() }), "inventory.stock_count.record", SITE, new Date(T0.getTime() + 2 * H))).toMatchObject({ ok: false, code: "session_expired" });
     expect(canQueueOffline(s, "quality.disposition.approve", SITE, T0)).toMatchObject({ ok: false, code: "not_offline_capable" });
     expect(canQueueOffline(s, "inventory.stock_count.record", OTHER, T0)).toMatchObject({ ok: false, code: "site_not_allowed" });
-    // The device is granted counting and weighing but not moves; moves fall back to nothing because the device is registered.
-    expect(canQueueOffline(s, "inventory.movement.transfer", SITE, T0)).toMatchObject({ ok: false, code: "device_not_registered" });
-    // Unregistered browser: moves only (A-OFF-03), never counting.
+    // ADR-146: stock moves are not an offline task any more.
+    expect(canQueueOffline(s, "inventory.movement.transfer", SITE, T0)).toMatchObject({ ok: false, code: "not_offline_capable" });
+    // ADR-146 (A-OFF-11): no registered device needed unless the site turns it on; a stopped device is always refused.
     const anon = snapshot({ device: null });
-    expect(canQueueOffline(anon, "inventory.movement.transfer", SITE, T0).ok).toBe(true);
-    expect(canQueueOffline(anon, "inventory.stock_count.record", SITE, T0)).toMatchObject({ ok: false, code: "device_not_registered" });
-    expect(canQueueOffline(snapshot({ device: { ...s.device!, status: "suspended" } }), "inventory.stock_count.record", SITE, T0)).toMatchObject({ ok: false, code: "device_not_registered" });
+    expect(canQueueOffline(anon, "inventory.stock_count.record", SITE, T0).ok).toBe(true);
+    expect(canQueueOffline(anon, "production.dispense_record.create", SITE, T0).ok).toBe(true);
+    expect(canQueueOffline(snapshot({ device: null, requireRegisteredDevice: true }), "inventory.stock_count.record", SITE, T0)).toMatchObject({ ok: false, code: "device_not_registered" });
+    expect(canQueueOffline(snapshot({ requireRegisteredDevice: true }), "inventory.stock_count.record", SITE, T0).ok).toBe(true);
+    expect(canQueueOffline(snapshot({ device: { ...s.device!, status: "suspended" } }), "inventory.stock_count.record", SITE, T0)).toMatchObject({ ok: false, code: "device_blocked" });
+    expect(canQueueOffline(snapshot({ device: { ...s.device!, status: "removed" } }), "inventory.stock_count.record", SITE, T0)).toMatchObject({ ok: false, code: "device_blocked" });
+    // The reason is in plain words (ADR-146).
+    expect(canQueueOffline(null, "inventory.stock_count.record", SITE, T0)).toMatchObject({ message: expect.stringMatching(/Open the app once with Wi-Fi/) });
     expect(canQueueOffline(snapshot({ siteWorkflows: { [SITE]: ["dispensing"] } }), "inventory.stock_count.record", SITE, T0)).toMatchObject({ ok: false, code: "workflow_not_allowed" });
     expect(canQueueOffline(snapshot({ permissions: { [SITE]: [] } }), "inventory.stock_count.record", SITE, T0)).toMatchObject({ ok: false, code: "permission_missing" });
   });
@@ -238,7 +245,7 @@ describe("outbox (US-7-02)", () => {
     expect(await db.outbox.get(a.id)).toMatchObject({ status: "conflict", errorCode: "HTTP_422" });
   });
 
-  it("offline.logout_clears_cache: wipe leaves no business rows; the device identity survives with a monotonic sequence", async () => {
+  it("wipe leaves no rows (device removed by an administrator)", async () => {
     const { db } = await freshDb();
     await add(db);
     await saveReference(db, {
@@ -255,14 +262,178 @@ describe("outbox (US-7-02)", () => {
     expect(await db.materials.count()).toBe(1);
     await wipe(db);
     for (const t of [db.outbox, db.meta, db.materials, db.locations, db.lots, db.counts, db.batches, db.syncLog]) expect(await t.count()).toBe(0);
+  });
+});
 
-    const store = new Map<string, string>();
+describe("ADR-146: order, duplicate taps and the person", () => {
+  it("FIFO per record: a later weighing of the same ingredient waits while an earlier one is not decided; other ingredients go on", async () => {
+    const { db } = await freshDb();
+    const line = uuidv7();
+    const a = await weigh(db, line);
+    const b = await weigh(db, line);
+    const c = await weigh(db, uuidv7());
+    expect(a.recordKey).toBe(`batch_material:${line}`);
+    // Both of the same record go in order in one batch; the server holds the later one if the first must wait.
+    expect((await dueBatch(db, T0)).map((x) => x.id)).toEqual([a.id, b.id, c.id]);
+    // The first one backs off: the second one of the same record waits too; the other ingredient is sent.
+    await db.outbox.update(a.id, { nextAttemptAt: T0.getTime() + 60_000 });
+    expect((await dueBatch(db, T0)).map((x) => x.id)).toEqual([c.id]);
+    // A `retry` answer for the first keeps the second back on the next send as well.
+    await db.outbox.update(a.id, { nextAttemptAt: T0.getTime() });
+    const s = scripted([
+      (cmds) => ({
+        kind: "ok",
+        results: [
+          { id: cmds[0].id, status: "retry", errorCode: "IDEMPOTENCY_IN_PROGRESS" },
+          { id: cmds[1].id, status: "retry", errorCode: "WAITING_FOR_EARLIER" },
+          { id: cmds[2].id, status: "applied" },
+        ],
+        snapshot: snapshot(),
+        permissionsChanged: false,
+      }),
+      allApplied,
+    ]);
+    await flush(db, { transport: s.t, now: () => T0, random: () => 0.5 });
+    expect((await db.outbox.get(c.id))?.status).toBe("synced");
+    expect((await dueBatch(db, new Date(T0.getTime() + 1000))).map((x) => x.id)).toEqual([]);
+    await flush(db, { transport: s.t, now: () => new Date(T0.getTime() + 60_000), random: () => 0.5 });
+    expect(s.calls[1].map((x) => x.id)).toEqual([a.id, b.id]);
+    expect(await waitingFor(db, `batch_material:${line}`)).toHaveLength(0);
+  });
+
+  it("a refused command does not block later ones of the same record (the server re-checks them)", async () => {
+    const { db } = await freshDb();
+    const line = uuidv7();
+    const a = await weigh(db, line);
+    const b = await weigh(db, line);
+    await db.outbox.update(a.id, { status: "conflict" });
+    expect((await dueBatch(db, T0)).map((x) => x.id)).toEqual([b.id]);
+  });
+
+  it("duplicate taps: the same form key gives the same entry; a new key gives a new one", async () => {
+    const { db } = await freshDb();
+    const key = crypto.randomUUID();
+    const line = uuidv7();
+    const [x, y] = await Promise.all([weigh(db, line, T0, { idempotencyKey: key }), weigh(db, line, T0, { idempotencyKey: key })]);
+    expect(x.id).toBe(y.id);
+    expect(x.idempotencyKey).toBe(key);
+    expect(await db.outbox.count()).toBe(1);
+    await weigh(db, line, T0, { idempotencyKey: crypto.randomUUID() });
+    expect(await db.outbox.count()).toBe(2);
+    expect(await waitingFor(db, `batch_material:${line}`)).toHaveLength(2);
+  });
+
+  it("the device sequence is atomic: many saves at once never share a number", async () => {
+    const d = new DeviceDb(`device-${++dbSeq}`);
+    const nums = await Promise.all(Array.from({ length: 40 }, () => nextDeviceSequence(d)));
+    expect(new Set(nums).size).toBe(40);
+    expect(Math.min(...nums)).toBe(1);
+    const { db } = await freshDb();
+    const saved = await Promise.all(
+      Array.from({ length: 10 }, () => enqueue(db, { type: "inventory.stock_count.record", payload: countPayload(), siteId: SITE, summary: "x" }, { now: T0, sequence: () => nextDeviceSequence(d) })),
+    );
+    expect(new Set(saved.map((e) => e.sequence)).size).toBe(10);
+  });
+
+  it("never sent as another person: only the owner's entries are taken; the server's OTHER_PERSON hold keeps them, untouched", async () => {
+    const { db } = await freshDb();
+    const mine = await add(db);
+    const theirs = await add(db);
+    await db.outbox.update(theirs.id, { authSnapshotUserId: "0199f6a2-1c2b-7d3e-8f40-0000000000ff" });
+    const owner = snapshot().userId;
+    expect((await dueBatch(db, T0, 50, owner)).map((x) => x.id)).toEqual([mine.id]);
+    const s = scripted([
+      (cmds) => ({ kind: "ok", results: cmds.map((c) => ({ id: c.id, status: "retry" as const, errorCode: "OTHER_PERSON" })), snapshot: snapshot({ userId: "0199f6a2-1c2b-7d3e-8f40-0000000000ee" }), permissionsChanged: false }),
+    ]);
+    const sum = await flush(db, { transport: s.t, now: () => T0, owner });
+    expect(s.calls[0].map((x) => x.id)).toEqual([mine.id]);
+    expect(sum.otherPerson).toBe(true);
+    expect(await db.outbox.get(mine.id)).toMatchObject({ status: "pending", attempts: 0 });
+    // The other person's snapshot is not stored in this person's store.
+    expect(((await db.meta.get(META.snapshot))?.value as AuthSnapshot).userId).toBe(owner);
+  });
+
+  it("A-OFF-12: sign-out keeps unsent work for the person and removes their offline data, sent and refused rows", async () => {
+    const { db } = await freshDb();
+    const waiting = await add(db);
+    const sent = await add(db);
+    const refused = await add(db);
+    const flying = await add(db);
+    await db.outbox.update(sent.id, { status: "synced" });
+    await db.outbox.update(refused.id, { status: "conflict" });
+    await db.outbox.update(flying.id, { status: "syncing" });
+    await saveReference(db, {
+      siteId: SITE,
+      generatedAt: T0.toISOString(),
+      full: true,
+      cursor: T0.toISOString(),
+      materials: [],
+      locations: [{ id: uuidv7(), siteId: SITE, code: "A-01", name: "Oils rack", kind: "storage", isActive: true }],
+      lots: [],
+      counts: [],
+      batches: [],
+    });
+    expect(await clearForSignOut(db)).toBe(2);
+    expect((await unsentCommands(db)).map((e) => e.id)).toEqual([waiting.id, flying.id]);
+    expect(await db.locations.count()).toBe(0);
+    expect(await db.meta.count()).toBe(0);
+    // Signed out: nothing new can be saved for later in this person's name.
+    await expect(add(db)).rejects.toMatchObject({ code: "no_snapshot" });
+  });
+
+  it("each person has their own store: one person's work is not in another person's list", async () => {
+    const a = new OfflineDb(personDbName("0199f6a2-1c2b-7d3e-8f40-00000000a001"));
+    const b = new OfflineDb(personDbName("0199f6a2-1c2b-7d3e-8f40-00000000b002"));
+    await setMeta(a, META.snapshot, snapshot());
+    await setMeta(b, META.snapshot, snapshot({ userId: "0199f6a2-1c2b-7d3e-8f40-00000000b002" }));
+    await add(a);
+    expect(await unsentCommands(b)).toHaveLength(0);
+    expect(await unsentCommands(a)).toHaveLength(1);
+  });
+
+  it("decided rows are pruned after a day; waiting ones never", async () => {
+    const { db } = await freshDb();
+    const w = await add(db);
+    const s = await add(db);
+    const r = await add(db);
+    await db.outbox.update(s.id, { status: "synced", updatedAt: T0.toISOString() });
+    await db.outbox.update(r.id, { status: "conflict", updatedAt: T0.toISOString() });
+    await pruneSynced(db, new Date(T0.getTime() + 25 * H));
+    expect((await db.outbox.toArray()).map((e) => e.id)).toEqual([w.id]);
+  });
+
+  it("the device key survives, takes over the W4D key and sequence once, and is replaced when the device is removed", async () => {
+    const store = new Map<string, string>([["bc.device.v1", JSON.stringify({ key: "k".repeat(43), nextSequence: 41 })]]);
     const ls = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
-    const id = deviceIdentity(ls);
-    expect(id.key).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect([nextSequence(ls), nextSequence(ls), nextSequence(ls)]).toEqual([1, 2, 3]);
-    resetDeviceIdentity(ls);
-    expect(deviceIdentity(ls).key).not.toBe(id.key);
-    expect(nextSequence(ls)).toBe(4);
+    const d = new DeviceDb(`device-${++dbSeq}`);
+    expect(await deviceKeyOf(d, ls)).toBe("k".repeat(43));
+    expect(await nextDeviceSequence(d)).toBe(41);
+    expect(await deviceKeyOf(d, ls)).toBe("k".repeat(43));
+    const fresh = await resetDeviceKey(d, ls);
+    expect(fresh).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(await deviceKeyOf(d, ls)).toBe(fresh);
+    expect(await nextDeviceSequence(d)).toBe(42);
+    const other = new DeviceDb(`device-${++dbSeq}`);
+    expect(await deviceKeyOf(other, null)).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  });
+
+  it("the W4D store is moved once: unsent work goes to the store of the person who saved it; the old store is deleted", async () => {
+    const old = new OfflineDb(LEGACY_DB_NAME);
+    await setMeta(old, META.snapshot, snapshot());
+    const a = await add(old);
+    const b = await add(old);
+    const c = await add(old);
+    const rhea = snapshot().userId;
+    const jun = "0199f6a2-1c2b-7d3e-8f40-00000000c003";
+    await old.outbox.update(b.id, { authSnapshotUserId: jun, status: "syncing" });
+    await old.outbox.update(c.id, { status: "synced" });
+    await old.outbox.update(a.id, { recordKey: undefined });
+    old.close();
+    expect(await migrateLegacyStore()).toEqual({ moved: 2, people: 2 });
+    const r = new OfflineDb(personDbName(rhea));
+    const j = new OfflineDb(personDbName(jun));
+    expect((await r.outbox.toArray()).map((e) => [e.id, e.recordKey?.startsWith("count:")])).toEqual([[a.id, true]]);
+    expect(await j.outbox.get(b.id)).toMatchObject({ status: "pending", authSnapshotUserId: jun });
+    expect(await migrateLegacyStore()).toEqual({ moved: 0, people: 0 });
   });
 });

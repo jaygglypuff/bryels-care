@@ -1,14 +1,16 @@
 /**
- * Device identity (docs/offline-sync.md §6, data-model §11.1): a random key and a monotonic command
- * sequence, kept in localStorage so they survive sign-out (the registration belongs to the device,
- * not to the person). The key identifies the installation; it never authenticates anyone.
+ * Device identity (ADR-146, data-model §11.1): a random key that names this installation, kept in the device store
+ * (`bc-offline-device`) so the pages and the service worker read the same one. It survives sign-out (it belongs to the
+ * device, not the person) and never authenticates anyone: the session cookie does. The W4D key in `localStorage`
+ * (`bc.device.v1`) is taken over once, so a registered device stays registered.
  */
+import { DEVICE_KEYS, type DeviceDb, deviceGet, deviceSet } from "./store";
+
 export type KeyValueStorage = { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void };
 
-const KEY = "bc.device.v1";
-type Identity = { key: string; nextSequence: number };
+export const LEGACY_DEVICE_KEY = "bc.device.v1";
 
-function randomKey(): string {
+export function randomKey(): string {
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
   let s = "";
@@ -16,32 +18,33 @@ function randomKey(): string {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function read(storage: KeyValueStorage): Identity | null {
+function legacyIdentity(storage: KeyValueStorage | null): { key: string; nextSequence: number } | null {
+  if (!storage) return null;
   try {
-    const v = JSON.parse(storage.getItem(KEY) ?? "null") as Identity | null;
-    return v && typeof v.key === "string" && Number.isSafeInteger(v.nextSequence) ? v : null;
+    const v = JSON.parse(storage.getItem(LEGACY_DEVICE_KEY) ?? "null") as { key?: unknown; nextSequence?: unknown } | null;
+    return v && typeof v.key === "string" && Number.isSafeInteger(v.nextSequence) ? { key: v.key, nextSequence: v.nextSequence as number } : null;
   } catch {
     return null;
   }
 }
 
-export function deviceIdentity(storage: KeyValueStorage): Identity {
-  const existing = read(storage);
-  if (existing) return existing;
-  const fresh = { key: randomKey(), nextSequence: 1 };
-  storage.setItem(KEY, JSON.stringify(fresh));
-  return fresh;
+/** The device key; created (or taken over from the W4D localStorage key) on first use. */
+export async function deviceKeyOf(d: DeviceDb, storage: KeyValueStorage | null = null): Promise<string> {
+  return d.transaction("rw", d.kv, async () => {
+    const have = await deviceGet<string>(d, DEVICE_KEYS.deviceKey);
+    if (have) return have;
+    const old = legacyIdentity(storage);
+    const key = old?.key ?? randomKey();
+    await deviceSet(d, DEVICE_KEYS.deviceKey, key);
+    if (old && !(await deviceGet<number>(d, DEVICE_KEYS.sequence))) await deviceSet(d, DEVICE_KEYS.sequence, old.nextSequence);
+    return key;
+  });
 }
 
-/** Reserves the next command sequence number (gaps are harmless; order is what matters). */
-export function nextSequence(storage: KeyValueStorage): number {
-  const id = deviceIdentity(storage);
-  storage.setItem(KEY, JSON.stringify({ ...id, nextSequence: id.nextSequence + 1 }));
-  return id.nextSequence;
-}
-
-/** A removed device starts again with a new key (it must be registered again). */
-export function resetDeviceIdentity(storage: KeyValueStorage) {
-  const old = read(storage);
-  storage.setItem(KEY, JSON.stringify({ key: randomKey(), nextSequence: old?.nextSequence ?? 1 }));
+/** A removed device starts again with a new key (it must be registered again if the site requires it). */
+export async function resetDeviceKey(d: DeviceDb, storage: KeyValueStorage | null = null): Promise<string> {
+  const key = randomKey();
+  await deviceSet(d, DEVICE_KEYS.deviceKey, key);
+  storage?.removeItem(LEGACY_DEVICE_KEY);
+  return key;
 }
