@@ -56,10 +56,10 @@ const who = (n) => `${n}@bryels-care.test`;
 /** The records to print, found in the database (the lite demo after the rehearsal and the fixtures). */
 async function findRecords() {
   const r = {};
-  r.quote = await one(sql`select id, quote_number as no from quotes where status in ('sent','accepted','converted') order by created_at limit 1`);
+  r.quote = await one(sql`select id, quote_number as no from quotes order by (status = 'draft'), created_at limit 1`);
   r.order = await one(sql`select id, order_number as no from sales_orders where status in ('confirmed','allocated','picking','packed','partially_shipped','shipped','invoiced') order by order_number limit 1`);
   r.invoice = await one(sql`select id, invoice_number as no, customer_id from invoices where invoice_number is not null order by invoice_number limit 1`);
-  r.creditNote = await one(sql`select id, credit_note_number as no from credit_notes where credit_note_number is not null order by created_at limit 1`);
+  r.creditNote = await one(sql`select id, credit_note_number as no from credit_notes order by (credit_note_number is null), created_at limit 1`);
   r.pick = await one(sql`select id from picks order by id limit 1`);
   r.shipment = await one(sql`select s.id, s.delivery_receipt_number as no from shipments s where s.delivery_receipt_number is not null order by s.created_at limit 1`);
   r.po = await one(sql`select id, po_number as no from purchase_orders where status not in ('draft') order by po_number limit 1`);
