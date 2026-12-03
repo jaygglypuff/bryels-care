@@ -16,7 +16,7 @@ When the internet stops, the work does not stop. You print the batch record, wri
 
 ## When there is no internet
 
-1. Open the batch and tap **Print the paper record**. If the batch page does not open, open the **Offline workspace**, tap **Paper records**, then **Print the paper record**.
+1. Open the batch and tap **Print the paper record**. If the batch page does not open, open the **Offline** page, tap **Paper batch record**, then **Print the paper record**.
 2. Write with a pen: the lot number, the weight, the time on the clock, your name. The checker writes their name too.
 3. Weighing on paper is allowed only when the system cannot be reached. Write why on the page (for example: no internet).
 4. If a weight is outside the allowed range, do not hide it. Write what the scale shows.

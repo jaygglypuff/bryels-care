@@ -54,12 +54,12 @@ async function waitFor(fn, label, timeout = 30000) {
   }
 }
 
-/** The pack HTML the device saved (IndexedDB `bryels-care-offline`, table `paperPacks`). */
-const savedPack = (page, batchId) =>
+/** The pack HTML the device saved (the person's IndexedDB `bc-offline-u-<userId>` since ADR-146, table `paperPacks`). */
+const savedPack = (page, batchId, userId) =>
   page.evaluate(
-    (id) =>
+    ([id, name]) =>
       new Promise((res) => {
-        const r = indexedDB.open('bryels-care-offline');
+        const r = indexedDB.open(name);
         r.onsuccess = () => {
           const db = r.result;
           if (![...db.objectStoreNames].includes('paperPacks')) return res(null);
@@ -69,7 +69,7 @@ const savedPack = (page, batchId) =>
         };
         r.onerror = () => res(null);
       }),
-    batchId,
+    [batchId, 'bc-offline-u-' + userId],
   );
 
 /** The print frame the button made, and what it holds. */
@@ -92,6 +92,7 @@ async function printedFrame(page) {
   try {
     const [batch] = await sql`select b.id, b.batch_number from batches b join sites s on s.id = b.site_id where s.code = 'NFD' and b.status = 'planned' order by b.planned_start_on limit 1`;
     if (!batch) throw new Error('no planned NFD batch in the demo');
+    const [{ id: operatorId }] = await sql`select id from users where email = 'operator.nfd@bryels-care.test'`;
     let pages = 0;
 
     await step('the operator makes the paper record; the device saves it ("Ready to print without internet")', async () => {
@@ -99,7 +100,7 @@ async function printedFrame(page) {
       await dev.goto(`${BASE}/production/${batch.id}`);
       await dev.getByRole('button', { name: 'Get the paper record ready' }).click();
       await dev.getByTestId('paper-pack-hint').getByText('Ready to print without internet').waitFor({ timeout: 30000 });
-      const saved = await savedPack(dev, batch.id);
+      const saved = await savedPack(dev, batch.id, operatorId);
       if (!saved || saved.pages < 3) throw new Error(`device copy ${JSON.stringify(saved && saved.pages)}`);
       pages = saved.pages;
       const rows = await sql`select count(*)::int n from batch_paper_records where batch_id = ${batch.id} and pack_id is not null`;
@@ -137,7 +138,7 @@ async function printedFrame(page) {
       await dev.getByTestId(`print-${batch.batch_number}`).click();
       const f = await printedFrame(dev);
       if (f.pages !== pages) throw new Error(`offline frame ${JSON.stringify(f)}`);
-      const saved = await savedPack(dev, batch.id);
+      const saved = await savedPack(dev, batch.id, operatorId);
       const pdfPage = await device.newPage();
       await pdfPage.setContent(saved.html, { waitUntil: 'load' });
       await pdfPage.emulateMedia({ media: 'print' });
@@ -190,7 +191,7 @@ async function printedFrame(page) {
       await dev.getByTestId('account-menu').click();
       await dev.getByRole('button', { name: 'Sign out' }).first().click();
       await dev.waitForURL('**/sign-in**', { timeout: 30000 });
-      const saved = await savedPack(dev, batch.id);
+      const saved = await savedPack(dev, batch.id, operatorId);
       if (saved) throw new Error('the paper record is still on the device after sign-out');
     });
   } finally {
