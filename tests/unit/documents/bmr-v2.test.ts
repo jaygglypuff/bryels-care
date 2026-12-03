@@ -69,7 +69,7 @@ const V2_CHECKSUM = "0aa09c52686a342fc9d3194a842d08109989068d492049d9221844c66e6
 
 describe("BMR renderer v2", () => {
   it("is the default for new BMR templates; v1 stays registered so printed BMRs keep their checksum", () => {
-    expect(renderersForKind("bmr")[0]).toBe(bmrRendererV2);
+    expect(renderersForKind("bmr")[1]).toBe(bmrRendererV2); // ADR-147: v3 (print frame) is first
     expect(findRenderer("bmr", 1)).not.toBeNull();
     expect(checkDefinition(defaultBmrDefinitionV2(), "bmr").ok).toBe(true);
     // An old v1 definition still renders with v1 (no data-renderer marker of v2).

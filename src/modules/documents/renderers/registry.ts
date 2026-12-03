@@ -13,6 +13,15 @@ import { pickListRendererV1 } from "./pick-list-v1"; // W3E
 import { deliveryReceiptRendererV1 } from "./delivery-receipt-v1"; // W3E
 import { deliveryReceiptRendererV2 } from "./delivery-receipt-v2"; // ADR-133: product name first
 import { purchaseOrderRendererV1 } from "./purchase-order-v1"; // W4A
+// ADR-147: the print-frame versions (registered first for their kind; the older versions stay for checksums).
+import { bmrRendererV3 } from "./bmr-v3";
+import { bmrPaperPageRendererV2 } from "./bmr-paper-page-v2";
+import { dispensingSheetRendererV2, travelerRendererV2 } from "./batch-sheets-v2";
+import { boxingNoteRendererV2 } from "./boxing-note-v2";
+import { pickListRendererV2 } from "./pick-list-v2";
+import { deliveryReceiptRendererV3 } from "./delivery-receipt-v3";
+import { purchaseOrderRendererV2 } from "./purchase-order-v2";
+import { labelRendererV3 } from "./label-v3";
 import type { FrozenDataset, RenderOutput, Renderer } from "./types";
 
 /**
@@ -20,19 +29,28 @@ import type { FrozenDataset, RenderOutput, Renderer } from "./types";
  * here (US-2-11 AC1); adding a document kind means adding a renderer file and a line below.
  */
 const RENDERERS: readonly Renderer[] = [
-  labelRendererV2, // first: new label layouts get v2 by default (ADR-099)
+  labelRendererV3, // ADR-147: first, readable minimum sizes
+  labelRendererV2, // ADR-099; kept: labels printed with v2 re-render to the same checksum
   labelRendererV1, // kept: labels printed with v1 re-render to the same checksum
   testPageRendererV1,
-  bmrRendererV2, // first: new BMR templates get v2 by default (seven parts, Chrome print)
+  bmrRendererV3, // ADR-147: first, the seven parts in the print frame
+  bmrRendererV2, // ADR-112; kept: BMRs printed with v2 re-render to the same checksum
   bmrRendererV1, // W2D (US-3-17); kept: BMRs printed with v1 re-render to the same checksum
-  bmrPaperPageRendererV1, // W2D (US-3-20)
-  dispensingSheetRendererV1, // W2A (US-3-08)
-  travelerRendererV1, // W2A (US-3-08)
-  boxingNoteRendererV1, // W3E (US-4-07, US-4-08, US-4-11)
-  pickListRendererV1, // W3E (US-4-10)
-  deliveryReceiptRendererV2, // first: new delivery receipt templates get v2 by default (ADR-133, name first)
+  bmrPaperPageRendererV2, // ADR-147
+  bmrPaperPageRendererV1, // W2D (US-3-20); kept
+  dispensingSheetRendererV2, // ADR-147
+  dispensingSheetRendererV1, // W2A (US-3-08); kept
+  travelerRendererV2, // ADR-147
+  travelerRendererV1, // W2A (US-3-08); kept
+  boxingNoteRendererV2, // ADR-147
+  boxingNoteRendererV1, // W3E (US-4-07, US-4-08, US-4-11); kept
+  pickListRendererV2, // ADR-147
+  pickListRendererV1, // W3E (US-4-10); kept
+  deliveryReceiptRendererV3, // ADR-147: first
+  deliveryReceiptRendererV2, // ADR-133, name first; kept
   deliveryReceiptRendererV1, // W3E (US-4-12, US-4-13); kept: receipts printed with v1 re-render to the same checksum
-  purchaseOrderRendererV1, // W4A (US-6-02)
+  purchaseOrderRendererV2, // ADR-147
+  purchaseOrderRendererV1, // W4A (US-6-02); kept
 ];
 
 export function findRenderer(id: string, version: number): Renderer | null {

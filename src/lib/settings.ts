@@ -3,6 +3,7 @@ import { and, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import type { DbOrTx } from "@/db/client";
 import { settings } from "@/db/schema";
+import { DEFAULT_COPY_NOTICE } from "@/lib/print/frame";
 
 /**
  * Typed settings registry (docs/data-model.md §3.1 `settings`). Each key has a schema and a
@@ -796,6 +797,87 @@ export const SETTINGS = {
   "documents.delivery_receipt.template_code": { scopes: ["organization", "site"], schema: z.string().regex(/^[A-Z0-9][A-Z0-9._-]{0,63}$/), default: "DR-STD", assumption: "A-W3E-03", group: "Documents and labels", label: "Delivery receipt template code" },
   "documents.pick_list.template_code": { scopes: ["organization", "site"], schema: z.string().regex(/^[A-Z0-9][A-Z0-9._-]{0,63}$/), default: "PICK-LIST", assumption: "A-W3E-03", group: "Documents and labels", label: "Pick list template code" },
   "documents.boxing_note.template_code": { scopes: ["organization", "site"], schema: z.string().regex(/^[A-Z0-9][A-Z0-9._-]{0,63}$/), default: "BOXING-NOTE", assumption: "A-W3E-03", group: "Documents and labels", label: "Boxing note / packing list template code" },
+  // ADR-147: the print frame (docs/print/standard.md). Company block, paper size, copy notice and GMP form codes.
+  "documents.company.name": {
+    scopes: ["organization", "site"],
+    schema: z.string().trim().max(200),
+    default: "",
+    assumption: "A-PRINT-01",
+    group: "Printing",
+    label: "Company name on printed documents",
+    description: "The registered business name printed at the top of every document. Empty: the organisation name.",
+    whoChanges: "The owner, as written on the business registration.",
+  },
+  "documents.company.address": {
+    scopes: ["organization", "site"],
+    schema: z.string().trim().max(300),
+    default: "",
+    assumption: "A-PRINT-01",
+    group: "Printing",
+    label: "Company address on printed documents",
+    description: "One line, as on the business registration. A site value is used for documents of that site (for example a second plant). Empty: no address is printed.",
+    whoChanges: "The owner.",
+  },
+  "documents.company.tin": {
+    scopes: ["organization", "site"],
+    schema: z.string().trim().max(40),
+    default: "",
+    assumption: "A-PRINT-02",
+    group: "Printing",
+    label: "Company TIN on printed documents",
+    description: "The taxpayer identification number with its branch code, exactly as the accountant gives it. Empty: no TIN is printed.",
+    whoChanges: "The owner, with the accountant. A second person approves the change.",
+    requiresApproval: true,
+  },
+  "documents.company.contact": {
+    scopes: ["organization", "site"],
+    schema: z.string().trim().max(200),
+    default: "",
+    assumption: "A-PRINT-01",
+    group: "Printing",
+    label: "Company phone and e-mail on printed documents",
+    description: "One line, for example “+63 49 000 0000 · orders@example.ph”. Empty: nothing is printed.",
+    whoChanges: "The owner.",
+  },
+  "documents.print.paper_size": {
+    scopes: ["organization", "site"],
+    schema: z.enum(["A4", "Letter"]),
+    default: "A4" as "A4" | "Letter",
+    assumption: "A-PRINT-04",
+    group: "Printing",
+    label: "Paper size of printed documents",
+    description: "The paper in the office printers. Labels always print at the label's own size. Recorded documents (BMR, delivery receipt, purchase order …) take the size when they are recorded.",
+    whoChanges: "The owner or the IT person.",
+    choices: [
+      { value: "A4", label: "A4 (210 × 297 mm, recommended)" },
+      { value: "Letter", label: "US Letter (8.5 × 11 in)" },
+    ],
+  },
+  "documents.print.copy_notice": {
+    scopes: ["organization"],
+    schema: z.string().trim().min(5).max(200),
+    default: DEFAULT_COPY_NOTICE,
+    assumption: "A-PRINT-03",
+    group: "Printing",
+    label: "Copy notice on invoices, statements and credit notes",
+    description: "Printed under the title of every money document this system prints, because the official BIR invoice or receipt is issued by the accountant. The accountant gives the exact words.",
+    whoChanges: "The owner, with the accountant. A second person approves the change.",
+    requiresApproval: true,
+  },
+  "documents.print.form_controls": {
+    scopes: ["organization"],
+    schema: z.partialRecord(
+      z.enum(["bmr", "bmr_paper_page", "dispensing_sheet", "traveler", "boxing_note", "count_sheet"]),
+      z.object({ code: z.string().trim().min(1).max(40), version: z.string().trim().max(10), effective: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")) }).strict(),
+    ),
+    default: {} as Record<string, { code: string; version: string; effective: string }>,
+    assumption: "A-PRINT-05",
+    group: "Printing",
+    label: "Form codes of GMP records (QA document control)",
+    description: "The controlled form code, version and effective date QA gives each production and QA record. They print in the footer of every page. A record without a code prints “Form code not set — QA to assign”.",
+    whoChanges: "QA (document control). A second person approves the change.",
+    requiresApproval: true,
+  },
   /** W09 exception path: unacknowledged delivery receipts older than this appear in the action centre. */
   "sales.delivery_receipt.unacknowledged_days": { scopes: ["organization", "site"], schema: z.number().int().min(1).max(60), default: 3, assumption: "A-W3E-04", group: "Fulfilment", label: "Remind about unacknowledged delivery receipts after (days)" },
   /** A-W3E-05: largest acknowledgment image embedded in the regenerated DR (bigger files are kept and referenced). */

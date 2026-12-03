@@ -42,7 +42,7 @@ describe("delivery receipt renderers", () => {
   it("v1 and v2 are both registered; new templates get v2 first", () => {
     expect(findRenderer("delivery_receipt", 1)).toBe(deliveryReceiptRendererV1);
     expect(findRenderer("delivery_receipt", 2)).toBe(deliveryReceiptRendererV2);
-    expect(renderersForKind("delivery_receipt").map((r) => r.version)).toEqual([2, 1]);
+    expect(renderersForKind("delivery_receipt").map((r) => r.version)).toEqual([3, 2, 1]); // ADR-147 v3 (print frame) is first
     expect(checkDefinition(deliveryReceiptRendererV2.defaultDefinition("delivery_receipt"), "delivery_receipt").ok).toBe(true);
   });
 
@@ -65,7 +65,7 @@ describe("delivery receipt renderers", () => {
 
   it("a v1 template can move to v2 only as a new version (newerLayoutDefinition); v2 has nothing newer", () => {
     const moved = newerLayoutDefinition("delivery_receipt", deliveryReceiptRendererV1.defaultDefinition("delivery_receipt"));
-    expect(moved?.renderer).toEqual({ id: "delivery_receipt", version: 2 });
-    expect(newerLayoutDefinition("delivery_receipt", deliveryReceiptRendererV2.defaultDefinition("delivery_receipt"))).toBeNull();
+    expect(moved?.renderer).toEqual({ id: "delivery_receipt", version: 3 }); // ADR-147: the newest layout is v3
+    expect(newerLayoutDefinition("delivery_receipt", deliveryReceiptRendererV2.defaultDefinition("delivery_receipt"))?.renderer).toEqual({ id: "delivery_receipt", version: 3 });
   });
 });

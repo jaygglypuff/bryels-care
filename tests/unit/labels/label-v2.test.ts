@@ -12,7 +12,7 @@ const render2 = (d: LabelData) => renderFrozen(def2, "label", frozen(d));
 
 describe("label renderer v2: name first, everything inside the label (ADR-099)", () => {
   it("new label layouts get v2 by default; v1 stays for labels already printed", () => {
-    expect(renderersForKind("label")[0]).toBe(labelRendererV2);
+    expect(renderersForKind("label")[1]).toBe(labelRendererV2); // ADR-147: v3 (minimum sizes) is first
     expect(def2.renderer).toEqual({ id: "label", version: 2 });
     expect(renderFrozen(def1, "label", frozen(SACK)).checksumSha256).toBe("fa2034305c0d5c0245db049bb1f32b772ae7895135e1c2f2f195248d2b92256b");
   });

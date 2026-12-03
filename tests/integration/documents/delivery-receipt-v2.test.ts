@@ -11,6 +11,7 @@ import { db } from "@/db/client";
 import { deliveryReceipts, documentTemplateVersions, documentTemplates, generatedDocuments } from "@/db/schema";
 import { approveVersion, createDraftVersion, getTemplate, renderForDisplay, reprintDocument, submitVersion, updateDraftDefinition } from "@/modules/documents";
 import { deliveryReceiptRendererV1 } from "@/modules/documents/renderers/delivery-receipt-v1";
+import { deliveryReceiptRendererV2 } from "@/modules/documents/renderers/delivery-receipt-v2";
 import { resetTestDatabase } from "../../support/db";
 import { expectCode } from "../../support/kit";
 import { loadW4b, shipNfdOrder, stockUp, type W4b } from "../../support/w4b";
@@ -61,8 +62,10 @@ describe("delivery receipt v2 (name first) by template approval; v1 receipts kee
 
   it("a newer-layout draft is offered, is never used before approval, and only QA approves it", async () => {
     const t = await getTemplate(w.manager, templateId);
-    expect(t.newerLayout).toMatchObject({ version: 2 });
-    const d = await createDraftVersion(w.manager, templateId, null, { newerLayout: true });
+    // ADR-147: the newest layout offered is now v3 (print frame); this test walks the v2 step through the same approval.
+    expect(t.newerLayout).toMatchObject({ version: 3 });
+    const d = await createDraftVersion(w.manager, templateId, "v2 layout (test)");
+    await updateDraftDefinition(w.manager, d.versionId, JSON.stringify(deliveryReceiptRendererV2.defaultDefinition("delivery_receipt")));
     expect(await rendererOf(d.versionId)).toBe(2);
     // Still v1 for new receipts while it is a draft or waiting.
     const s1 = await shipNfdOrder(w, "CUS-001", [{ sku: "ACS-135", qty: "6", price: "68" }]);
@@ -74,8 +77,8 @@ describe("delivery receipt v2 (name first) by template approval; v1 receipts kee
     expect(await rendererOf((await drDoc(s2.shipment.id)).documentTemplateVersionId)).toBe(1);
     await approveVersion(w.qa, d.versionId);
     expect(await rendererOf((await approved()).id)).toBe(2);
-    expect((await getTemplate(w.manager, templateId)).newerLayout).toBeNull();
-    await expectCode(createDraftVersion(w.manager, templateId, null, { newerLayout: true }), "state");
+    // v3 (ADR-147) is still offered as the newer layout; covered in adr147-print-frame.test.ts.
+    expect((await getTemplate(w.manager, templateId)).newerLayout).toMatchObject({ version: 3 });
   });
 
   it("new receipts use v2: the product name first, the code small after it", async () => {

@@ -1,20 +1,21 @@
 import { notFound } from "next/navigation";
-import { Logo } from "@/ui/brand";
 import { requireContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
-import { fmtDate, fmtMoney, fmtQty } from "@/lib/qty";
+import { frameMarking, printedLine } from "@/lib/print/frame";
+import { D, fmtDate, fmtDateTime, fmtMoney, fmtQty } from "@/lib/qty";
+import { documentQr, printSettings } from "@/modules/documents";
 import { getQuote } from "@/modules/sales";
 import { EmptyState } from "@/ui/core";
 import { LineName } from "@/ui/line-name";
-import { PrintButton } from "../../delivery-receipt/[shipmentId]/print-button";
+import { Notes, Parties, PrintDocument, PrintTable, Signatures, Totals, PrintNothingYet } from "@/ui/print";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Quotation" };
 
-/** Demo company block; the real address, TIN and statutory wording are accountant-validated configuration (A-RPT-12). */
-const COMPANY = { address: "Lot 7 Sampaguita Road, North Fields Industrial Park, Laguna (demo address)", phone: "+63 2 8000 0000 (demo)" };
-
-/** Printable quotation (US-4-04, browser print per ADR-026). Needs prices: sales.quote.view + sales.price_list.view. */
+/**
+ * Printable quotation (US-4-04, browser print per ADR-026, frame per ADR-147). Needs prices: sales.quote.view +
+ * sales.price_list.view. Printed once issued (sent, accepted, converted).
+ */
 export default async function QuotationPrint({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireContext();
   if (!ctx.can("sales.quote.view") || !ctx.can("sales.price_list.view"))
@@ -35,89 +36,51 @@ export default async function QuotationPrint({ params }: { params: Promise<{ id:
   const q = d.quote;
   if (!["sent", "accepted", "converted"].includes(q.status)) {
     return (
-      <main className="mx-auto max-w-xl p-6">
-        <EmptyState title="Not issued yet">A quotation can be printed once it is issued (sent).</EmptyState>
-      </main>
+      <PrintNothingYet title="Not issued yet" back={{ href: "/dashboard", label: "Back" }}>
+        A quotation can be printed once it is issued (sent).
+      </PrintNothingYet>
     );
   }
+  const ps = await printSettings(ctx, q.siteId);
+  const money = (v: string | null | undefined) => fmtMoney(v, { currency: q.currency });
+  const printed = printedLine(fmtDateTime(new Date()), ctx.displayName);
   return (
-    <main className="min-h-dvh bg-[#e9e7e1] py-6 print:bg-white print:py-0">
-      <style>{`@page { size: A4 portrait; margin: 15mm; } @media print { thead { display: table-header-group; } tr { break-inside: avoid; } }`}</style>
-      <div className="no-print mx-auto mb-4 flex max-w-[210mm] items-center justify-between gap-3 px-4">
-        <a href={`/sales/quotations/${q.id}`} className="inline-flex min-h-[44px] items-center text-[14px] text-primary-text hover:underline">
-          ← Back to {q.quoteNumber}
-        </a>
-        <PrintButton />
-      </div>
-      <article className="print-page mx-auto w-full max-w-[210mm] bg-white p-[15mm] text-[12px] leading-snug text-black shadow-sm print:p-0 print:shadow-none">
-        <header className="flex items-start justify-between gap-6 border-b-2 border-black pb-4">
-          <div>
-            <Logo tagline className="mb-2 h-[48px] w-auto" />
-            <p>{COMPANY.address}</p>
-            <p>{COMPANY.phone}</p>
-          </div>
-          <div className="text-right">
-            <p className="text-[18px] font-bold uppercase tracking-wide">Quotation</p>
-            <p className="mt-1 text-[14px] font-semibold">{q.quoteNumber}</p>
-            <p>Date: {fmtDate(q.sentAt ?? q.createdAt)}</p>
-            <p>Valid until: {fmtDate(q.validUntil)}</p>
-          </div>
-        </header>
-        <section className="border-b border-black py-4">
-          <p className="text-[10px] font-bold uppercase tracking-wide">Prepared for</p>
-          <p className="text-[13px] font-semibold">{d.customer.name}</p>
-          <p>{d.shipTo?.text ?? d.customer.shipToAddress}</p>
-          {d.customer.contactName && <p>Attn: {d.customer.contactName}</p>}
-        </section>
-        <table className="mt-4 w-full border-collapse">
-          <thead>
-            <tr className="border-b border-black text-left">
-              <th className="py-1.5 pr-2">#</th>
-              <th className="py-1.5 pr-2">Item</th>
-              <th className="py-1.5 pr-2 text-right">Qty</th>
-              <th className="py-1.5 pr-2 text-right">Unit price</th>
-              <th className="py-1.5 text-right">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {d.lines.map((l) => (
-              <tr key={l.id} className="border-b border-[#ccc]">
-                <td className="py-1.5 pr-2">{l.lineNo}</td>
-                <td className="py-1.5 pr-2">
-                  <LineName name={l.productName} code={l.sku} print />
-                </td>
-                <td className="py-1.5 pr-2 text-right">{fmtQty(l.qtyUnits, "pcs", 0)}</td>
-                <td className="py-1.5 pr-2 text-right">{fmtMoney(l.unitAmount)}</td>
-                <td className="py-1.5 text-right">{fmtMoney(l.value)}</td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <td colSpan={4} className="pt-2 text-right font-semibold">
-                Subtotal
-              </td>
-              <td className="pt-2 text-right">{fmtMoney(q.subtotalAmount)}</td>
-            </tr>
-            {q.taxAmount && Number(q.taxAmount) > 0 && (
-              <tr>
-                <td colSpan={4} className="text-right">
-                  Tax (rate set by the company&apos;s accountant)
-                </td>
-                <td className="text-right">{fmtMoney(q.taxAmount)}</td>
-              </tr>
-            )}
-            <tr>
-              <td colSpan={4} className="text-right text-[13px] font-bold">
-                Total ({q.currency})
-              </td>
-              <td className="text-right text-[13px] font-bold">{fmtMoney(q.totalAmount)}</td>
-            </tr>
-          </tfoot>
-        </table>
-        {q.notesCustomer && <p className="mt-4">{q.notesCustomer}</p>}
-        <p className="mt-6 text-[10px] text-[#555]">Prices in {q.currency}. Delivery terms, taxes and statutory wording follow the company&apos;s configured document template (to be validated by the accountant). Demo document — fictional data.</p>
-      </article>
-    </main>
+    <PrintDocument
+      company={ps.company}
+      paperSize={ps.paperSize}
+      title="Quotation"
+      number={q.quoteNumber}
+      idRows={[
+        ["Date", fmtDate(q.sentAt ?? q.createdAt)],
+        ["Valid until", fmtDate(q.validUntil)],
+      ]}
+      marking={frameMarking({ state: "issued" })}
+      qr={documentQr(q.quoteNumber)}
+      bottomLeft={printed}
+      footLines={[printed]}
+      back={{ href: `/sales/quotations/${q.id}`, label: `Back to ${q.quoteNumber}` }}
+      testId="quotation-print"
+    >
+      <Parties
+        blocks={[
+          { label: "Prepared for", name: d.customer.name, lines: [d.shipTo?.text ?? d.customer.shipToAddress, d.customer.contactName ? `Attention: ${d.customer.contactName}` : null] },
+          { label: "Offer", lines: [`Prices in ${q.currency}`, `Valid until ${fmtDate(q.validUntil)}`] },
+        ]}
+      />
+      <PrintTable
+        testId="quote-lines"
+        cols={[{ head: "#", width: "7mm" }, { head: "Item" }, { head: "Quantity", num: true }, { head: "Unit price", num: true }, { head: "Amount", num: true }]}
+        rows={d.lines.map((l) => [l.lineNo, <LineName key="n" name={l.productName} code={l.sku} print />, fmtQty(l.qtyUnits, "pcs", 0), money(l.unitAmount), money(l.value)])}
+      />
+      <Totals
+        rows={[
+          { label: "Subtotal", value: money(q.subtotalAmount) },
+          ...(q.taxAmount && D(q.taxAmount).gt(0) ? [{ label: "Tax", value: money(q.taxAmount) }] : []),
+          { label: `Total (${q.currency})`, value: money(q.totalAmount), grand: true },
+        ]}
+      />
+      <Notes lines={[q.notesCustomer, "Delivery terms, taxes and statutory wording follow the company's configured documents (validated by the accountant)."]} />
+      <Signatures items={[{ role: "Prepared by" }, { role: "Conforme (customer)" }]} />
+    </PrintDocument>
   );
 }

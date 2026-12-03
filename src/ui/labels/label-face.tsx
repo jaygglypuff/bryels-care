@@ -74,7 +74,7 @@ export function LabelFace({ face, show = "first", printable = false, fit = true,
 export function LabelSheet({ faces, captions, screen = "first" }: { faces: LabelFaceData[]; captions?: ReactNode[]; screen?: "first" | "all" }) {
   const sizes = [...new Set(faces.map((f) => `${f.widthMm}mm ${f.heightMm}mm`))];
   return (
-    <div className="lf-sheet flex flex-col items-center gap-6" data-testid="label-sheet">
+    <div className="lf-sheet flex flex-col items-center gap-6" data-testid="label-sheet" data-label-sheet="">
       {sizes.length === 1 && <style>{`@page { size: ${sizes[0]}; margin: 0; }`}</style>}
       {faces.map((f, i) => (
         <div key={i} className="grid w-full max-w-full justify-items-center gap-2">

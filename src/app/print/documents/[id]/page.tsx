@@ -5,8 +5,8 @@ import { DomainError } from "@/lib/errors";
 import { getGeneratedDocument, renderForDisplay, type GeneratedDocumentDetail } from "@/modules/documents";
 import { LinkButton } from "@/ui/core";
 import { Banner } from "@/ui/status";
-import { PrintButton } from "../../lot-label/print-button";
-import { RecordedDocument } from "../../recorded-document";
+import { PrintButton } from "@/ui/print-button";
+import { NotPrintableSheet, RecordedDocument } from "../../recorded-document";
 
 export const metadata = { title: "Print document" };
 export const dynamic = "force-dynamic";
@@ -44,6 +44,7 @@ export default async function PrintDocumentPage({ params }: { params: Promise<{ 
       {ok && render?.css && render.body && (
         <RecordedDocument css={render.css} body={render.body} />
       )}
+      {!ok && <NotPrintableSheet title={d.documentNumber} reason={"This copy cannot be reproduced exactly. Do not use it; ask an administrator."} />}
     </main>
   );
 }

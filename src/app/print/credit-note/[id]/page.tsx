@@ -1,18 +1,17 @@
 import { notFound } from "next/navigation";
-import { Logo } from "@/ui/brand";
 import { requireContext } from "@/lib/auth/context";
 import { DomainError } from "@/lib/errors";
-import { D, fmtDate, fmtMoney } from "@/lib/qty";
+import { frameMarking, printedLine } from "@/lib/print/frame";
+import { D, fmtDate, fmtDateTime, fmtMoney } from "@/lib/qty";
+import { documentQr, printSettings } from "@/modules/documents";
 import { getCreditNote } from "@/modules/finance";
 import { EmptyState } from "@/ui/core";
-import { PrintButton } from "../../delivery-receipt/[shipmentId]/print-button";
+import { Parties, PrintDocument, PrintTable, Signatures, Totals, PrintNothingYet } from "@/ui/print";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Credit note" };
 
-const COMPANY = { address: "Lot 7 Sampaguita Road, North Fields Industrial Park, Laguna (demo address)", phone: "+63 2 8000 0000 (demo)" };
-
-/** Printable credit note (US-6-12; printed once issued, so the figures are posted and immutable). */
+/** Printable credit note (US-6-11; browser print per ADR-026, frame per ADR-147). Its statutory treatment is the accountant's. */
 export default async function CreditNotePrint({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireContext();
   if (!ctx.can("finance.credit_note.view"))
@@ -33,63 +32,46 @@ export default async function CreditNotePrint({ params }: { params: Promise<{ id
   const c = d.creditNote;
   if (!c.creditNoteNumber) {
     return (
-      <main className="mx-auto max-w-xl p-6">
-        <EmptyState title="Not issued yet">A credit note can be printed once it is issued.</EmptyState>
-      </main>
+      <PrintNothingYet title="Not issued yet" back={{ href: "/dashboard", label: "Back" }}>
+        A credit note can be printed once it is issued.
+      </PrintNothingYet>
     );
   }
+  const ps = await printSettings(ctx, c.siteId);
+  const money = (v: string | null | undefined) => fmtMoney(v, { currency: c.currency });
+  const printed = printedLine(fmtDateTime(new Date()), ctx.displayName);
+  const state = c.status === "voided" ? "void" : c.status === "cancelled" ? "cancelled" : ["draft", "submitted"].includes(c.status) ? "draft" : "issued";
   return (
-    <main className="min-h-dvh bg-[#e9e7e1] py-6 print:bg-white print:py-0">
-      <style>{`@page { size: A4 portrait; margin: 15mm; }`}</style>
-      <div className="no-print mx-auto mb-4 flex max-w-[210mm] items-center justify-between gap-3 px-4">
-        <a href={`/finance/credit-notes/${c.id}`} className="inline-flex min-h-[44px] items-center text-[14px] text-primary-text hover:underline">
-          ← Back to {c.creditNoteNumber}
-        </a>
-        <PrintButton />
-      </div>
-      <article className="print-page relative mx-auto w-full max-w-[210mm] bg-white p-[15mm] text-[12px] leading-snug text-black shadow-sm print:p-0 print:shadow-none">
-        {c.status === "voided" && <p className="pointer-events-none absolute inset-x-0 top-[40%] text-center text-[64px] font-bold tracking-widest text-black/10">VOIDED</p>}
-        <header className="flex items-start justify-between gap-6 border-b-2 border-black pb-4">
-          <div>
-            <Logo tagline className="mb-2 h-[48px] w-auto" />
-            <p>{COMPANY.address}</p>
-            <p>{COMPANY.phone}</p>
-          </div>
-          <div className="text-right">
-            <p className="text-[18px] font-bold uppercase tracking-wide">Credit note</p>
-            <p className="mt-1 text-[14px] font-semibold">{c.creditNoteNumber}</p>
-            <p>Date: {fmtDate(c.issueDate)}</p>
-            <p>Against invoice {d.invoice.invoiceNumber}</p>
-          </div>
-        </header>
-        <section className="border-b border-black py-4">
-          <p className="text-[10px] font-bold uppercase tracking-wide">Customer</p>
-          <p className="text-[13px] font-semibold">{d.customer.name}</p>
-          <p>{d.customer.address}</p>
-        </section>
-        <table className="mt-4 w-full border-collapse">
-          <tbody>
-            <tr className="border-b border-[#ccc]">
-              <td className="py-2 pr-2">
-                {d.reasonLabel}: {c.reason}
-                {d.customerReturn ? ` (return ${d.customerReturn.number})` : ""}
-              </td>
-              <td className="py-2 text-right">{fmtMoney(D(c.amount).minus(c.taxAmount))}</td>
-            </tr>
-            {Number(c.taxAmount) > 0 && (
-              <tr>
-                <td className="py-1 pr-2 text-right">Tax share</td>
-                <td className="py-1 text-right">{fmtMoney(c.taxAmount)}</td>
-              </tr>
-            )}
-            <tr>
-              <td className="py-1 pr-2 text-right text-[13px] font-bold">Total credited ({c.currency})</td>
-              <td className="py-1 text-right text-[13px] font-bold">{fmtMoney(c.amount)}</td>
-            </tr>
-          </tbody>
-        </table>
-        <p className="mt-6 text-[10px] text-[#555]">Credit note issued by the operational system; its statutory treatment is confirmed by the company&apos;s accountant. Demo document — fictional data.</p>
-      </article>
-    </main>
+    <PrintDocument
+      company={ps.company}
+      paperSize={ps.paperSize}
+      title="Credit note"
+      number={c.creditNoteNumber}
+      idRows={[
+        ["Date", fmtDate(c.issueDate)],
+        ["Against invoice", d.invoice.invoiceNumber],
+      ]}
+      marking={frameMarking({ state, money: true, copyNotice: ps.copyNotice })}
+      qr={documentQr(c.creditNoteNumber)}
+      bottomLeft={printed}
+      footLines={[printed, "Credit note issued by the operational system; its statutory treatment is confirmed by the company's accountant."]}
+      back={{ href: `/finance/credit-notes/${c.id}`, label: `Back to ${c.creditNoteNumber}` }}
+      testId="credit-note-print"
+    >
+      <Parties
+        blocks={[
+          { label: "Customer", name: d.customer.name, lines: [d.customer.address] },
+          { label: "References", lines: [`Invoice ${d.invoice.invoiceNumber ?? "—"}`, d.customerReturn ? `Customer return ${d.customerReturn.number}` : null] },
+        ]}
+      />
+      <PrintTable cols={[{ head: "Reason" }, { head: "Amount", num: true }]} rows={[[`${d.reasonLabel}: ${c.reason}`, money(D(c.amount).minus(c.taxAmount).toString())]]} />
+      <Totals
+        rows={[
+          ...(D(c.taxAmount).gt(0) ? [{ label: "Tax share", value: money(c.taxAmount) }] : []),
+          { label: `Total credited (${c.currency})`, value: money(c.amount), grand: true },
+        ]}
+      />
+      <Signatures items={[{ role: "Prepared by" }, { role: "Approved by" }, { role: "Received by (customer)" }]} />
+    </PrintDocument>
   );
 }

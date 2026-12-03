@@ -6,8 +6,8 @@ import { renderForDisplay } from "@/modules/documents";
 import { currentPurchaseOrderDocument } from "@/modules/procurement";
 import { LinkButton } from "@/ui/core";
 import { Banner } from "@/ui/status";
-import { PrintButton } from "../../delivery-receipt/[shipmentId]/print-button";
-import { RecordedDocument } from "../../recorded-document";
+import { PrintButton } from "@/ui/print-button";
+import { NotPrintableSheet, RecordedDocument } from "../../recorded-document";
 
 export const metadata = { title: "Purchase order" };
 export const dynamic = "force-dynamic";
@@ -51,6 +51,7 @@ export default async function PurchaseOrderPrint({ params }: { params: Promise<{
       {ok && render?.css && render.body && (
         <RecordedDocument css={render.css} body={render.body} />
       )}
+      {!ok && <NotPrintableSheet title="Purchase order" reason={render ? "This copy cannot be reproduced exactly. Do not use it; ask an administrator." : "The PO document is recorded when the order is sent. Send the order (or record the PO document), then print."} />}
     </main>
   );
 }

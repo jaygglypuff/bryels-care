@@ -45,6 +45,7 @@ import { definitionChecksum } from "../../modules/documents/checksum";
 import { dispensingSheetRendererV1 } from "../../modules/documents/renderers/dispensing-sheet-v1";
 import { travelerRendererV1 } from "../../modules/documents/renderers/traveler-v1";
 import { purchaseOrderRendererV1 } from "../../modules/documents/renderers/purchase-order-v1";
+import { checkDefinition, renderersForKind } from "../../modules/documents/renderers/registry";
 import { DEFAULT_APPROVAL_RULES } from "../../modules/governance/default-rules";
 import { installReferenceData } from "../../modules/masterdata/org-reference";
 import { seedW1e } from "./w1e";
@@ -62,6 +63,25 @@ const manilaDay = (offset = 0) => new Date(Date.now() + offset * DAY).toLocaleDa
 const key = () => randomUUID();
 
 /** [email, name, role, organization-wide] — the same addresses as the full demo, so sign-in habits keep working. */
+/** ADR-147: fictional company block and QA form codes printed on the demo's documents. */
+export const LITE_PRINT_SETTINGS: [string, unknown][] = [
+  ["documents.company.name", "Bryel's Care Corporation (demo)"],
+  ["documents.company.address", "Lot 7 Sampaguita Road, North Fields Industrial Park, Calamba, Laguna 4027 (fictional)"],
+  ["documents.company.tin", "000-000-000-00000 (demo)"],
+  ["documents.company.contact", "+63 49 555 0100 · orders@bryels-care.test"],
+  [
+    "documents.print.form_controls",
+    {
+      bmr: { code: "BC-PRD-F-001", version: "02", effective: "2026-11-06" },
+      bmr_paper_page: { code: "BC-PRD-F-002", version: "01", effective: "2026-11-13" },
+      dispensing_sheet: { code: "BC-PRD-F-003", version: "01", effective: "2026-11-01" },
+      traveler: { code: "BC-PRD-F-004", version: "01", effective: "2026-11-01" },
+      boxing_note: { code: "BC-WH-F-001", version: "01", effective: "2026-11-01" },
+      count_sheet: { code: "BC-WH-F-002", version: "01", effective: "2026-11-01" },
+    },
+  ],
+];
+
 export const LITE_PEOPLE: [string, string, keyof typeof ROLE_BUNDLES, boolean][] = [
   ["owner@bryels-care.test", "Ana Villanueva", "owner_director", true],
   ["admin@bryels-care.test", "Paolo Reyes", "system_admin", true],
@@ -548,6 +568,10 @@ async function setup(dbx: Db) {
   await seedW1e(dbx);
   await seedW2d(dbx);
   await seedW3e(dbx);
+  // ADR-147: what the print frame shows (fictional; the owner, the accountant and QA set the real values, A-PRINT-01..05).
+  for (const [key, value] of LITE_PRINT_SETTINGS) {
+    await db.insert(s.settings).values({ organizationId: O, scope: "organization", siteId: null, key, value: value as object, updatedBy: U["admin@bryels-care.test"] });
+  }
   const approvedAt = new Date(Date.now() - 10 * DAY);
   for (const [code, name, kind, renderer] of [
     ["DISP-SHEET", "Dispensing sheet (A4 landscape)", "dispensing_sheet", dispensingSheetRendererV1],
@@ -558,6 +582,8 @@ async function setup(dbx: Db) {
     const [t] = await db.insert(s.documentTemplates).values({ organizationId: O, code, name, templateKind: kind, pageSize: definition.page.size, orientation: definition.page.orientation, createdBy: U["admin@bryels-care.test"], createdAt: approvedAt }).returning();
     await db.insert(s.documentTemplateVersions).values({ documentTemplateId: t.id, versionNo: 1, status: "approved", definition, definitionChecksum: definitionChecksum(definition), changeNote: "First version (demo)", createdBy: U["admin@bryels-care.test"], createdAt: approvedAt, submittedBy: U["manager.nfd@bryels-care.test"], submittedAt: approvedAt, approvedBy: U["qa.nfd@bryels-care.test"], approvedAt, effectiveFrom: approvedAt });
   }
+
+  await approveFrameLayouts(dbx, O, U["admin@bryels-care.test"], U["manager.nfd@bryels-care.test"], U["qa.nfd@bryels-care.test"]);
 
   // Equipment: a calibrated scale, the soap mixer and the lotion filler, all clean.
   for (const [code, name, kind, cal] of [
@@ -630,6 +656,44 @@ async function setup(dbx: Db) {
 type Setup = Awaited<ReturnType<typeof setup>>;
 
 /** Finished-product check plans: placeholder specifications for QA to confirm (A-PRD-18), approved by the second QA person. */
+/**
+ * ADR-147 (demo data only): QA approved the print-frame layout of every document template (labels v3, BMR v3, sheets,
+ * pick list, DR v3, PO v2 …) as the next version, which retired the earlier one, the same way ADR-133 moved the DR to
+ * v2. In a real company this happens only through the template approval ("Use newest layout", then QA approves).
+ */
+async function approveFrameLayouts(db: Db, O: string, admin: string, manager: string, qa: string) {
+  const at = new Date(Date.now() - 3 * DAY);
+  const rows = await db
+    .select({ v: s.documentTemplateVersions, kind: s.documentTemplates.templateKind })
+    .from(s.documentTemplateVersions)
+    .innerJoin(s.documentTemplates, eq(s.documentTemplates.id, s.documentTemplateVersions.documentTemplateId))
+    .where(and(eq(s.documentTemplates.organizationId, O), eq(s.documentTemplateVersions.status, "approved")));
+  for (const { v, kind } of rows) {
+    const cur = v.definition as { renderer: { id: string; version: number }; dataset?: string };
+    const newest = renderersForKind(kind).find((r) => r.id === cur.renderer.id && (!cur.dataset || r.datasets.includes(cur.dataset)));
+    if (!newest || newest.version <= cur.renderer.version) continue;
+    const check = checkDefinition({ ...cur, renderer: { id: newest.id, version: newest.version } }, kind);
+    if (!check.ok) throw new Error(`Demo seed: the print-frame layout of ${kind} does not validate: ${check.errors.join("; ")}`);
+    const definition = check.definition;
+    await db.update(s.documentTemplateVersions).set({ status: "retired", effectiveTo: at, retiredBy: qa, retiredAt: at, retireReason: "Superseded by the print-frame layout (ADR-147)" }).where(eq(s.documentTemplateVersions.id, v.id));
+    await db.insert(s.documentTemplateVersions).values({
+      documentTemplateId: v.documentTemplateId,
+      versionNo: v.versionNo + 1,
+      status: "approved",
+      definition,
+      definitionChecksum: definitionChecksum(definition),
+      changeNote: "Print-frame layout: company block, page x of y, signatures (demo, ADR-147)",
+      createdBy: admin,
+      createdAt: at,
+      submittedBy: manager,
+      submittedAt: at,
+      approvedBy: qa,
+      approvedAt: at,
+      effectiveFrom: at,
+    });
+  }
+}
+
 async function addCheckPlans(A: Setup, soapId: string, lotionId: string) {
   const U = A.users;
   const plans: [string, string, string, { testCode: string; name: string; method: string; valueKind: string; uom?: string; specMin?: string; specMax?: string; specText?: string }[]][] = [
